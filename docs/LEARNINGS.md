@@ -513,6 +513,8 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
 - **Gradient glows cut off at the map edge** in the pulled-back view, and the map sat high with an empty band below → the glows lived inside the moving map comp → background (grid + glows) is one full-frame layer under the camera; the moving map is transparent; a pulled-back map is centred unless other elements share the frame, and then the whole group (map + numbers) is centred.
 
   −14 LUFS under a −1 dBTP limit: the peak wins, so the mux prints what it measured.
+- **The narrator was heard twice** after a pause was inserted in one continuous read (UGC explainer v2, 2026-11-24) → the second half got `adelay` = the pause length (13 s) instead of its absolute start on the timeline (62.35 s), so it played over the first half → `adelay` takes the absolute start; check the gap with an RMS window (it must be silent) and transcribe a stretch of the render before calling it done.
+- **Cutting to a reference track, the cuts drifted half a beat by the end** → `audio_markers.py beats` read 122.3 BPM on a 120 BPM track (its grid also sits ~0.1 s off the hits) → check the tempo against the *hits* over the whole track (first to last hit / number of beats) and the phase against the reference's own cuts; put the grid on the first hit and cut on `first_hit + n × 60/BPM`, rounded to the frame per cut (never accumulate scene lengths).
 - **faster-whisper failed twice before it ran:** `open() got an unexpected keyword argument 'metadata_errors'` (a PyAV
   that does not match it) → decode with ffmpeg to 16 kHz mono and pass the array; then `cublas64_12.dll is not found`
   on an NVIDIA card without CUDA 12 libraries → retry on the CPU (a VO line takes seconds there).
