@@ -172,6 +172,7 @@ Not part of the plugin yet; Claude finds them through the `video-templates` skil
 | `research/video_prompts/fetch_sources.py` | Downloads the third-party prompt collection and the Skillry remakes into `source/` (git-ignored). |
 | `research/video_prompts/build_index.py` | Categorizes the 703 source prompts into `index.json` / `INDEX.md` (metadata only). |
 | `research/video_prompts/compare.py` · `make_reel.py` | Side-by-side test with the gradient-mapped remakes; one review reel of every template. |
+| `tools/notion_cover.py` | Turns a picture into a Notion page cover: `fit` scales the part that matters into the strip Notion shows (W/6, bottom-left free for the page icon) and outpaints the rest with Bria Expand on fal; `preview` shows the 6:1, 5:1 and 4:1 crops. |
 
 ## Notes
 

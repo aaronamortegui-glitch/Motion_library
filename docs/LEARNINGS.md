@@ -491,6 +491,9 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
   rectangles. Draw them as SVG paths (viewBox equal to the size). Figma's fonts also run a little wider: leave ~16 px
   of slack in pills and strips, and check texts against their painted frames after import.
 
+### Notion page covers (2026-11-25, team space header)
+- **The cover was cut top and bottom: title gone, labels half hidden, the page icon over a box** → Notion shows a cover full width at ~30 % of the window height, centred (a 5.9:1 strip on 1080p, ~4:1 on a narrow window), and the page icon sits over its bottom-left (~25-35 % of the width) → keep everything that matters in a centred band of height W/6, leave its bottom-left free, and skip a title (the page title sits right under the cover). `python tools/notion_cover.py fit IMAGE --crop y0,y1 --out OUT.png` scales the content into that band and outpaints the rest with Bria Expand on fal (keeps the original pixels, ~$0.04); `preview` shows the 6:1, 5:1 and 4:1 crops with the icon marked. Look at the preview before setting the cover.
+
 ## 6. Audio
 - Target about **−16 LUFS integrated** for web (measure: `ffmpeg -i out.mp4 -af ebur128 -f null -`).
 - Music at 0 dB with a 1 s fade at the end; UI SFX around −9 to −11 dB.
@@ -616,6 +619,10 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
 | Office reverse angle: 2 variants with the master + close-ups as references, then 2 clean-up edits (Nano Banana 2.1, 4K) | 0.316 |
 | README banner, 80s software-box poster: 3 variants at 21:9 with the props box as reference (Nano Banana 2.1, 4K) | 0.237 |
 | README banner, synthwave version: 2 edits of variant 3 (new tagline, helix behind the box) | 0.158 |
+| Team Notion cover, a line-up of service boxes in the banner's style: 2 variants at 21:9 with the README banner as style reference (fal Nano Banana Pro edit, 2K; fal list price, not a Flora charge) | ~0.30 |
+| Team Notion cover, aged printed boxes: 2 edits of the chosen variant (worn cardboard, halftone ink, muted colours; fal Nano Banana Pro edit, 2K). One edit misspelt a spine label: check every label before picking | ~0.30 |
+| Team Notion cover, too worn for the owner ("se ve muy dañado"): 2 edits of the clean variant with light wear only (intact corners, matte printed ink, slightly muted). Ask for "well-kept vintage", not "old": the model overdoes damage | ~0.30 |
+| Team Notion cover refit: box row scaled into the Notion band, rest outpainted (fal Bria Expand) | ~0.04 |
 | Nano Banana Pro still (2K) | 0.18 |
 | Kling 3.0 Pro, 5 s 1080p | 0.706 |
 | VEED background removal (5 s) | 0.135 |
