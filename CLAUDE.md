@@ -74,6 +74,9 @@ Every item below cost a review round once; check them all, then render (details:
    that closes; it also proposes the poster frame.
 4. Measure each voice line (ebur128) and level them to within ~1.5 LU; then normalise the master (~−14 LUFS) and run
    `blackdetect -vf blackdetect=d=0.04` on the result (one black frame counts).
+7. Composition: each frame's content is one stack centred in the band between the top label and the subtitles,
+   with fixed gaps; connector lines only in the gutters, 40 px clear of every element; backgrounds (grid, glows)
+   full-frame under a moving camera layer, never inside it (LEARNINGS §5, *Composition and connector lines*).
 6. Nested comps run on their own clock: when a cursor drives something inside a panel comp, key it on the nested time.
 5. New problem found in review? Add it to `docs/LEARNINGS.md` (symptom → cause → fix) and, if it is a rule, here too.
 

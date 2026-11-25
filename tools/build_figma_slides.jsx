@@ -51,14 +51,36 @@ var FIGMA_SLIDES = (function () {
             var st = g.addProperty("ADBE Vector Graphic - Stroke");
             st.property("ADBE Vector Stroke Color").setValue(hex(strokeColorOverride || u.st.c)); st.property("ADBE Vector Stroke Width").setValue(strokeW || u.sw || 1);
             if (u.st && u.st.o !== undefined) st.property("ADBE Vector Stroke Opacity").setValue(u.st.o * 100);
+            if (u.cap) st.property("ADBE Vector Stroke Line Cap").setValue(2);              // round caps (icons, arcs)
+            if (u.dash) { var ds = st.property("ADBE Vector Stroke Dashes");                 // Figma dashPattern [dash, gap]
+                ds.addProperty("ADBE Vector Stroke Dash 1").setValue(u.dash[0]); ds.addProperty("ADBE Vector Stroke Gap 1").setValue(u.dash[1] || u.dash[0]); }
         }
     }
     function finish(L, u, pos) {
         tr(L, "ADBE Position").setValue(pos);
         if (u.op !== undefined) tr(L, "ADBE Opacity").setValue(u.op * 100);
         if (u.bl) { var b = L.property("ADBE Effect Parade").addProperty("ADBE Gaussian Blur 2"); b.property("ADBE Gaussian Blur 2-0001").setValue(u.bl * 1.1); try { b.property("ADBE Gaussian Blur 2-0003").setValue(0); } catch (e) {} }
+        if (u.gl) {                                       // Figma drop shadow with no offset = a glow: AE Drop Shadow at distance 0
+            var ds = L.property("ADBE Effect Parade").addProperty("ADBE Drop Shadow");
+            ds.property("ADBE Drop Shadow-0001").setValue(hex(u.gl.c)); ds.property("ADBE Drop Shadow-0002").setValue((u.gl.o || 0.6) * 255);
+            ds.property("ADBE Drop Shadow-0004").setValue(0); ds.property("ADBE Drop Shadow-0005").setValue(u.gl.r * 1.2);
+        }
         L.name = u.n;
         return L;
+    }
+    // vector paths (icons, stars, polygons, arrowheads) already in comp coordinates: [{v, i, o, z}] per subpath
+    function makeVector(comp, u, ox, oy) {
+        var L = comp.layers.addShape(), g = vgroup(L);
+        for (var p = 0; p < u.paths.length; p++) {
+            var P = u.paths[p], sh = new Shape(), vv = [];
+            for (var q = 0; q < P.v.length; q++) vv.push([P.v[q][0] - ox, P.v[q][1] - oy]);
+            sh.vertices = vv; sh.inTangents = P.i; sh.outTangents = P.o; sh.closed = !!P.z;
+            g.addProperty("ADBE Vector Shape - Group").property("ADBE Vector Shape").setValue(sh);
+        }
+        paint(g, u, null, u.sw);
+        var a = [u.b[0] - ox + u.b[2] / 2, u.b[1] - oy + u.b[3] / 2];        // anchor at the box center, so presets scale in place
+        L.property("ADBE Root Vectors Group").property(1).property("ADBE Vector Transform Group").property("ADBE Vector Position").setValue([-a[0], -a[1]]);
+        return finish(L, u, a);
     }
     function makeShape(comp, u, ox, oy, ctx) {
         var L = comp.layers.addShape(), g = vgroup(L), w = u.b[2], h = u.b[3];
@@ -113,7 +135,11 @@ var FIGMA_SLIDES = (function () {
     }
     function makeImage(comp, u, ox, oy) {
         var it = importOnce(u.file), L = comp.layers.add(it);
-        tr(L, "ADBE Scale").setValue([u.b[2] / it.width * 100, u.b[3] / it.height * 100]);
+        if (u.cover) {                                    // Figma FILL: scale to cover the box, crop with a (rounded) mask, no stretching
+            var k = Math.max(u.b[2] / it.width, u.b[3] / it.height), mw = u.b[2] / k, mh = u.b[3] / k;
+            tr(L, "ADBE Scale").setValue([k * 100, k * 100]);
+            roundMask(L, (it.width - mw) / 2, (it.height - mh) / 2, mw, mh, (u.r || 0) / k || 0.01);
+        } else tr(L, "ADBE Scale").setValue([u.b[2] / it.width * 100, u.b[3] / it.height * 100]);
         return finish(L, u, center(u, ox, oy));
     }
     function makeText(comp, u, ox, oy) {
@@ -173,6 +199,7 @@ var FIGMA_SLIDES = (function () {
     function buildUnit(comp, u, ox, oy, ctx) {
         var L;
         if (u.k === "t") L = makeText(comp, u, ox, oy);
+        else if (u.k === "v") L = makeVector(comp, u, ox, oy);
         else if (u.k === "img") L = u.file ? makeImage(comp, u, ox, oy) : makeConnector(comp, u, ox, oy, ctx);
         else if (u.k === "nav") return makeNav(comp, u, ctx.slide, ox, oy, ctx.dark);
         else if (u.k === "logo" || u.k === "footer") L = makeImage(comp, { n: "logo", file: u.file, b: u.k === "footer" ? [50, 1000, 150, 30] : u.b }, ox, oy);
@@ -183,7 +210,7 @@ var FIGMA_SLIDES = (function () {
         } else {                                          // a group → its own precomp, padded so blurs are not clipped
             var pad = Math.ceil(maxBlur(u) * 3) + 6, c = precomp(PFX + "el · S" + ctx.slide + " · " + u.n, u.b[2] + 2 * pad, u.b[3] + 2 * pad, ctx.dur);
             var ix = u.b[0] - pad, iy = u.b[1] - pad, sub = { slide: ctx.slide, ink: ctx.ink, dur: ctx.dur, group: u.n, rot: u.rot, inner: true };
-            if (u.f || u.st) makeShape(c, { n: u.n + " · bg", k: "r", b: u.b, f: u.f, st: u.st, sw: u.sw, r: u.r, side: u.side }, ix, iy, sub);
+            if (u.f || u.st) makeShape(c, { n: u.n + " · bg", k: "r", b: u.bb || u.b, f: u.f, st: u.st, sw: u.sw, r: u.r, side: u.side, gl: u.gl, dash: u.dash }, ix, iy, sub);
             for (var j = 0; j < u.c.length; j++) {
                 var ch = buildUnit(c, u.c[j], ix, iy, sub);
                 if (ch) reg(R.inner, ctx.slide + "|" + u.n, u.c[j].n, ch);

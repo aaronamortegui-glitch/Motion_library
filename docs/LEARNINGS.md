@@ -111,6 +111,7 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
 - ScriptUI can show stills in a custom `onDraw` with `graphics.drawImage(ScriptUI.newImage(file), x, y, w, h)`: the panel uses it for style grids, technique frames and asset thumbnails in the preview box.
 - ExtendScript has no `JSON.stringify`: the panel writes `library/packs.json` with a small writer (`toJSON` in `tools/ss_panel.jsx`); check the output with `python -c "import json; json.load(open(...))"`.
 - **Chained ternaries with comparisons are mis-evaluated by ExtendScript**: `return sz >= max*0.85 ? "title" : sz >= max*0.45 ? "subtitle" : "body"` returned "subtitle" for the largest text, and `L instanceof TextLayer ? "text" : L instanceof ShapeLayer ? …` fell through. Use explicit `if` chains.
+- **A whole Figma map/storyboard into AE as layers** (UGC local recipe explainer, 2026-11-24): `use_figma` returns at most 48 KB, and a 4320×2160 map dumps to ~65 KB → slice the JSON into ~28 KB chunks over parallel read-only calls tagged with a key, then rebuild it from the session transcript (`~/.claude/projects/<proj>/<session>.jsonl`), never by retyping. `build_figma_slides.jsx` now also takes glows (`gl`: Figma 0-offset drop shadow → AE Drop Shadow at distance 0), dashed strokes (`dash`), round caps (`cap`), vector paths (`k:"v"`, icons, stars, polygons and arrowheads already in comp coordinates from `absoluteTransform`) and cover-fit images (`cover`: uniform scale plus a rounded mask, no stretching). Export stills at the clip's native size, so `replaceSource` with the real video keeps the crop.
 - **ScriptUI cannot play GIFs or video.** For live previews, sample each preset's real motion (`tools/sample_previews.jsx` → `library/preview_curves.json`, ~90 KB for 68 presets) and redraw it as vectors in a custom `onDraw`, ticking with `app.scheduleTask(…, 83, true)`; redraw with `hide()/show()`. A flipbook of PNG frames would weigh ~6 MB and stutter.
 - **Marker-driven timing** (like Animation Composer): record the keyframes each phase creates, drop `SS in` / `SS out` layer markers, and put `valueAtTime(remapped time)` expressions on those properties; the keyframes and curves stay intact. Never overwrite an expression that is not ours.
 - Simulated mouse clicks (SendInput) do not reliably reach ScriptUI palettes; expose a scripting hook instead (`SS_PANEL.select(kind, name)`), which the MCP server also uses.
@@ -506,6 +507,11 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
   reference: every effect has a cause on screen, few and exact; a sound lands one frame after its picture (light
   arrives first); the same whoosh on every cut is the first thing that reads as a template, so repeats rotate takes;
   synthesised chimes and dings read as synthetic, keep them for one payoff. A sparse SFX-only track can't reach
+### Composition and connector lines (review 2026-11-24, UGC explainer)
+- **Content sat too high or too low, with big empty bands** ("algunas veces queda todo muy arriba o muy abajo, o espacios muy vacíos") → each camera crop was laid out by eye → every 1080 frame has a content band (under the step label, above the subtitles: y 180–900) and its content is one stack centred in it, with fixed gaps (24–40 px) between groups; rows are centred horizontally; badges centred, never left-aligned under a right-hand group.
+- **Stroke lines ran over elements and the gaps around them varied** ("algunas líneas se ponen sobre los elementos y no guardamos las distancias proporcionales") → connectors were drawn at fixed coordinates → connectors live only in the gutters between groups or cells: they start 40 px after one group's edge and end 40 px before the next, at the content centre line, and never cross a bounding box; vertical links run on the cell's centre axis. Recompute them after any relayout.
+- **Gradient glows cut off at the map edge** in the pulled-back view, and the map sat high with an empty band below → the glows lived inside the moving map comp → background (grid + glows) is one full-frame layer under the camera; the moving map is transparent; a pulled-back map is centred unless other elements share the frame, and then the whole group (map + numbers) is centred.
+
   −14 LUFS under a −1 dBTP limit: the peak wins, so the mux prints what it measured.
 - **faster-whisper failed twice before it ran:** `open() got an unexpected keyword argument 'metadata_errors'` (a PyAV
   that does not match it) → decode with ffmpeg to 16 kHz mono and pass the array; then `cublas64_12.dll is not found`
@@ -647,6 +653,7 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
 - **Flora accepts a batch, then runs fail with `BILLING_WORKSPACE_MEMBER_USAGE_LIMIT_EXCEEDED`** (the create call returns
   `ok: true` with a run id for every item; a few seconds later most runs are `failed`, one or two may still complete and
   bill) → poll every batch before assuming outputs exist, stop launching once one run reports the limit, and ask the
+| fal `fal-ai/elevenlabs/tts/multilingual-v2`, one 53.5 s narrator read (796 characters, UGC local recipe explainer) | ≈ 0.08 (list price) |
   workspace admin to raise it; failed runs are not charged.
 | *The 1974 Boardroom* v3 total (3 stills, 3 clips, 3 mattes, 3 music tracks, 6 VO lines) | ≈ 5.24 |
 | Krea Seedance 2.5 r2v, 6 s **1080p**, start image + 1 image + 1 voice reference (T02 opening) | 2,527.2 compute units (Krea enterprise; no USD rate published) |
