@@ -84,6 +84,7 @@ ANSWERED = {"at": 0.0}   # when AE last answered a job: while it answers, skip t
 
 
 def ensure_bridge():
+    ensure_watchdog()
     marker = OUTBOX / "_bridge_started.txt"
     beat = OUTBOX / "_panel_beat.txt"   # the Motion DNA panel runs the jobs while it is open (tools/ss_bridge.jsx)
     try:
@@ -107,6 +108,30 @@ def ensure_bridge():
             if marker.exists():
                 break
             time.sleep(0.5)
+
+
+WATCHDOG = {"started": False}
+
+
+def ensure_watchdog():
+    """Starts tools/ae_dialogs.ps1 -Watch once (hidden; it keeps one copy per user): it closes AE's safe dialogs
+    (Crash Repair, old auto-save recovery, script alerts) and flags a frozen AE, so Claude is not left waiting."""
+    if IS_MAC or WATCHDOG["started"]:
+        return
+    WATCHDOG["started"] = True
+    try:
+        subprocess.Popen(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-File",
+                          str(TOOLS / "ae_dialogs.ps1"), "-Watch"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         stdin=subprocess.DEVNULL, creationflags=0x08000000 | 0x00000200)   # no window, own process group: outlives the MCP call
+    except Exception:
+        pass
+
+
+def ae_hung():
+    try:
+        return (OUTBOX / "_ae_hung.txt").read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return ""
 
 
 def ae_dialogs(dismiss=True):
@@ -139,6 +164,9 @@ def wait_answer(out, timeout):
 
 
 def open_dialogs():
+    hung = ae_hung()
+    if hung:
+        return hung
     lines = ae_dialogs(dismiss=False)
     if not lines:
         return ""

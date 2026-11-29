@@ -136,6 +136,15 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
 - **The old dialog guard never saw a dialog** → AE draws its dialogs as `Window` elements *inside* its main window
   and their buttons are `Pane`s named "OK", not top-level windows with `Button`s → search the main window's
   descendants for `ControlType.Window`, find the pane by name, click its centre.
+- **"After Effects closed unexpectedly" was not a crash**: Windows logged *Application Hang* (AE stopped answering and
+  was closed), and the next start asked to recover an auto-save and to start in Safe Mode → one cause found: a bridge
+  job whose answer could not be written stayed in the inbox and ran again on every tick, forever → `ss_bridge.jsx`
+  runs a job once (it becomes `.failed` if its answer cannot be written). The watchdog (`ae_dialogs.ps1 -Watch`, started
+  by the MCP; at sign-in with `setup.py --ae-watchdog`) closes Crash Repair (Continue), an auto-save recovery older
+  than 2 h (Cancel; the file stays in Auto-Save) and script alerts, and writes `bridge/outbox/_ae_hung.txt` when AE has
+  not answered for 90 s. It never closes AE. Log: `bridge/ae_watchdog.log`.
+- **`setup.py --update` (and the panel's Update) stopped on a working branch with no upstream** even with nothing to
+  pull → `commits_behind()` returned None without an upstream → it compares with `origin/HEAD` (or `origin/main`).
 - **A new AE version starts with fresh preferences**: tick *Allow Scripts to Write Files and Access Network* again,
   and open a project (or start AE with one) so its Home screen does not block scripts (`Show Welcome Screen` in the
   General section of the prefs turns it off).

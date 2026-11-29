@@ -60,6 +60,9 @@ var SS_ROOT = (typeof SS_ROOT !== "undefined" && SS_ROOT) || File($.fileName).pa
                 job.copy(BASE + "done/" + job.name);
                 job.remove();
             } catch (e3) {}
+            // A job whose answer could not be written (scripts not allowed to write files, a locked folder) used to stay
+            // in the inbox and run again on every tick, forever: After Effects froze and Windows closed it. Run once.
+            if (job.exists) { try { job.rename(job.name.replace(/\.jsx$/, ".failed")); } catch (e4) {} if (job.exists) try { job.remove(); } catch (e5) {} }
         }
     };
     // One tick at a time: each tick schedules the next. A repeating task fires while any dialog is open and AE answers
