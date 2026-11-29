@@ -655,7 +655,7 @@ license and are not used. Fonts: Inter Tight and Instrument Serif (SIL OFL). Ani
 behavioral reference: its presets are never decrypted, modified or redistributed, and its asset packs are indexed
 locally, never committed.
 
-**Requirements:** Windows or macOS · After Effects 2025/2026 · Python 3 (`numpy`, `opencv-python`, `scipy`, `Pillow`) ·
+**Requirements:** Windows or macOS · After Effects 2025, 2026 or 2027 · Python 3 (`numpy`, `opencv-python`, `scipy`, `Pillow`) ·
 `ffmpeg` · Git LFS · a bash shell (Git Bash on Windows). Clone anywhere: scripts find the repo root on their own.
 Platform details and overrides (`SS_AFTERFX`, `SS_AE_APP`, `SS_AERENDER`, `SS_ASSET_PACKS`): [docs/TOOLS.md](docs/TOOLS.md)
 and [docs/LEARNINGS.md](docs/LEARNINGS.md).

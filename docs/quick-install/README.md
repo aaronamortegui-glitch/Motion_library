@@ -2,7 +2,7 @@
 
 The easy way: Claude installs it for you. About five minutes. Prefer doing it by hand? See [MANUAL.md](MANUAL.md).
 
-**You need:** Windows or macOS · After Effects 2025 or 2026 · [Claude Code](https://claude.com/claude-code) (the desktop
+**You need:** Windows or macOS · After Effects 2025, 2026 or 2027 · [Claude Code](https://claude.com/claude-code) (the desktop
 app or a terminal) · your Claude account. Optional: Figma, and Krea or Flora if you want to generate images and video.
 
 Video (about 75 s, Rex explains it): `media/motion_dna_tutorial/video/tutorial_install.mp4`.

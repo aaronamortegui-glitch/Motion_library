@@ -12,6 +12,7 @@ import json
 import math
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import time
@@ -20,23 +21,43 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 TOOLS = ROOT / "tools"
 INBOX, OUTBOX = ROOT / "bridge" / "inbox", ROOT / "bridge" / "outbox"
 IS_MAC = sys.platform == "darwin"
-AFX = os.environ.get("SS_AFTERFX", r"C:\Program Files\Adobe\Adobe After Effects 2026\Support Files\AfterFX.exe")
+AE_YEAR = re.compile(r"Adobe After Effects (20\d\d)")
+
+
+def win_afterfx():
+    """AfterFX.exe of the After Effects that is running (2025, 2026 and 2027 can sit side by side), else the newest one
+    installed. SS_AFTERFX overrides. Never a fixed version: a machine with only the newest AE must work too."""
+    if os.environ.get("SS_AFTERFX"):
+        return os.environ["SS_AFTERFX"]
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-Command",
+                              "(Get-Process AfterFX -ErrorAction SilentlyContinue | Select-Object -First 1).Path"],
+                             capture_output=True, text=True, timeout=15).stdout.strip()
+        if out and pathlib.Path(out).exists():
+            return out
+    except Exception:
+        pass
+    found = sorted(pathlib.Path(os.environ.get("ProgramFiles", r"C:\Program Files"), "Adobe").glob("Adobe After Effects 20*/Support Files/AfterFX.exe"),
+                   key=lambda f: int(AE_YEAR.search(str(f)).group(1)))
+    if not found:
+        raise RuntimeError("After Effects not found under Program Files/Adobe: install it, or set SS_AFTERFX to AfterFX.exe")
+    return str(found[-1])
+
 
 
 def mac_app():
-    """The After Effects that is running (2025 and 2026 can both be installed), else the newest one installed."""
+    """The After Effects that is running (2025, 2026 and 2027 can be installed together), else the newest one installed."""
     if os.environ.get("SS_AE_APP"):
         return os.environ["SS_AE_APP"]
     try:
         out = subprocess.run(["pgrep", "-fl", "Adobe After Effects 20[0-9]+.app/Contents/MacOS/"], capture_output=True, text=True, timeout=10).stdout
-        import re
         m = re.search(r"(Adobe After Effects 20\d\d)\.app", out)
         if m:
             return m.group(1)
     except Exception:
         pass
-    apps = sorted(p.name for p in pathlib.Path("/Applications").glob("Adobe After Effects 20*"))
-    return apps[-1] if apps else "Adobe After Effects 2026"
+    apps = sorted(p.name for p in pathlib.Path("/Applications").glob("Adobe After Effects 20*") if AE_YEAR.search(p.name))
+    return apps[-1] if apps else "Adobe After Effects"
 PROTOCOL = "2025-06-18"
 
 
@@ -56,7 +77,7 @@ def start_bridge_script(path):
         subprocess.Popen(["osascript", "-e", f'tell application "{mac_app()}" to DoScriptFile "{path}"'],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     else:
-        subprocess.Popen([AFX, "-s", f"$.evalFile(new File('{path}'))"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen([win_afterfx(), "-s", f"$.evalFile(new File('{path}'))"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 ANSWERED = {"at": 0.0}   # when AE last answered a job: while it answers, skip the process check (tasklist costs ~0.8 s)
@@ -88,6 +109,42 @@ def ensure_bridge():
             time.sleep(0.5)
 
 
+def ae_dialogs(dismiss=True):
+    """Lines from tools/ae_dialogs.ps1: the dialogs AE has open (they block every script) and what was pressed."""
+    if IS_MAC:
+        return []
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(TOOLS / "ae_dialogs.ps1")] +
+                             (["-Dismiss"] if dismiss else []), capture_output=True, text=True, timeout=60).stdout
+    except Exception:
+        return []
+    return [l.strip() for l in out.splitlines() if l.strip() and l.strip() not in ("no dialog", "AE not running")]
+
+
+def wait_answer(out, timeout):
+    """Waits for the bridge's answer. When AE goes quiet, a dialog is usually blocking it: the safe ones (script
+    alerts, Crash Repair > Continue, Can't find your project) are closed and the wait goes on; others are reported."""
+    step, waited, checked = 0.05, 0.0, False
+    while waited < timeout:
+        if out.exists():
+            return True
+        if not checked and waited >= min(15, timeout / 2):
+            checked = True
+            if any("pressed" in l for l in ae_dialogs()):
+                checked = False   # closed one: look again later if AE is still quiet
+                waited = max(0.0, waited - 15)
+        time.sleep(step)
+        waited += step
+    return out.exists()
+
+
+def open_dialogs():
+    lines = ae_dialogs(dismiss=False)
+    if not lines:
+        return ""
+    return "After Effects is blocked by: " + "; ".join(lines) + "."
+
+
 def run_jsx(body, timeout=180, includes=("ss_presets.jsx", "ss_assets.jsx")):
     """Runs ExtendScript in AE. `body` is the inside of a function: use `return` for the result."""
     ensure_bridge()
@@ -99,13 +156,12 @@ def run_jsx(body, timeout=180, includes=("ss_presets.jsx", "ss_assets.jsx")):
     try:
         (INBOX / f"{name}.jsx").write_text(f'$.evalFile(new File("{job.as_posix()}"));\n', encoding="utf-8")
         out = OUTBOX / f"{name}.txt"
-        for _ in range(int(timeout * 20)):
-            if out.exists():
-                break
-            time.sleep(0.05)
-        else:
+        if not wait_answer(out, timeout):
             ANSWERED["at"] = 0.0   # check the process again next time
-            raise RuntimeError(f"No answer from After Effects in {timeout}s (is a render or a modal dialog blocking it?)")
+            raise RuntimeError(open_dialogs() + " "
+                               f"No answer from After Effects in {timeout}s. Something in AE is blocking scripts: its Home "
+                               "screen (close it or open a project), a dialog or a render. On a new AE version, also tick "
+                               "Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network.")
         ANSWERED["at"] = time.time()
         size = -1   # the file appears when AE opens it: read it once its size stops changing
         for _ in range(40):

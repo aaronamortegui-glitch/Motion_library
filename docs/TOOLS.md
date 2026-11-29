@@ -13,6 +13,7 @@ panel; reach for these when building a piece.
 | `tools/mcp/ss_motion_mcp.py` (`.mcp.json`) | MCP server: Claude browses the library and drives AE (apply presets and packs, add assets, render frames) |
 | `tools/sample_previews.jsx` · `tools/make_panel_thumbs.sh` · `tools/pack_demos.jsx` | Panel previews (sampled curves), panel thumbnails, the older 2×2 style demos (the style previews are now `tools/style_scenes.py`) |
 | `tools/bridge.sh` + `tools/ss_bridge.jsx` | Runs `.jsx` jobs in the open AE from the terminal |
+| `tools/ae_locate.sh` · `tools/ae_dialogs.ps1` | Find After Effects without a fixed version (running one, else the newest installed); list AE's open dialogs and press the safe button (`-Dismiss`), run by the MCP when AE goes quiet |
 | `tools/ss_transitions.jsx` (`SST`) + `library/transitions.json` | Parametric transitions from solids and masks (wipe, bars, blinds, split, interleave, stack, iris, diamond, grid, dots, fan, liquid (living wavy edge), ink (wobbly blooms that open a hole); origin and gradient options) driven by one controller (Progress, Direction, Stagger, Ease In / Ease Out token curves evaluated as cubic-bezier, Color 1-3; timing from duration tokens), plus clip-to-clip zoom, spin, stretch, slide, flash, dip, shake, twirl, slices and glitch on token curves; 38 named looks; tonal palettes, swing and motion blur tagged by energy and tone. MCP `solid_transition`. Samples: `docs/examples/solid_transitions.jpg`, `clip_transitions.jpg` |
 | `tools/ss_elements.jsx` (`SSE`) | 25 semi-finished elements that size themselves to their text by expression: label, lower third, title, underline, highlight, callout, counter, timer, price tag, handle, bubble, chat, sticker, quote, text box, list, progress, ring, rating, button (cursor click), kinetic stack, letter tiles, media slot, scale title, cinematic (neon, blur, kerning); one controller each (Reveal, Padding, Radius, Gap, Box/Accent/Text colours), outline boxes, brand colours and fonts. MCP `add_element`. Samples: `docs/examples/elements*.jpg` |
 | `tools/ss_shapes.jsx` (`SSS`) | 40 animated shapes on native shape layers (a breathing liquid blob, primitives, lines that draw on and travel off, marks, impacts, particle pops, fireworks, glitter, shockwave rings, swoosh echoes, confetti); Reveal keyed with token curves, Size/Stroke/Color controls. MCP `add_shape`. Samples: `docs/examples/shapes_*.jpg` |
@@ -146,14 +147,14 @@ The index measures each sound's loudness and flags the harsh ones (`loud`) and t
 
 ## Requirements
 
-**Windows or macOS** · After Effects 2025/2026 · Python 3 with `numpy`, `opencv-python`, `scipy`, `Pillow` · `ffmpeg` on the PATH · Git LFS · a bash shell (Git Bash on Windows; built in on macOS).
+**Windows or macOS** · After Effects 2025, 2026 or 2027 · Python 3 with `numpy`, `opencv-python`, `scipy`, `Pillow` · `ffmpeg` on the PATH · Git LFS · a bash shell (Git Bash on Windows; built in on macOS).
 The repo can be cloned anywhere: scripts compute the repo root (`SS_ROOT`) from their own location. Run the `.jsx` files from `tools/` (don't copy them into AE's *ScriptUI Panels* folder; the installers add a small loader instead).
 
 | | Windows | macOS |
 |---|---|---|
 | Install the panel | `tools/install_panel.ps1` | `tools/install_panel.sh` |
 | Bridge / MCP start AE scripts with | `AfterFX.exe -s` | `osascript` → AE's `DoScriptFile` |
-| Overrides | `SS_AFTERFX`, `SS_AERENDER` | `SS_AE_APP` (e.g. `Adobe After Effects 2026`), `SS_AERENDER` |
+| Overrides | `SS_AFTERFX`, `SS_AERENDER` | `SS_AE_APP` (e.g. `Adobe After Effects 2027`), `SS_AERENDER` |
 | Local asset packs | `%LOCALAPPDATA%\MisterHorse\ProductManager\AssetPacks` | `~/Library/Application Support/MisterHorse/ProductManager/AssetPacks` (override: `SS_ASSET_PACKS`) |
 | Animation Composer harvesting (`ac_driver.py`, label OCR) | yes | not available (Windows UI automation and OCR) |
 

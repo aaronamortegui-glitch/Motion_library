@@ -69,6 +69,48 @@ def panel_dirs():
     return out
 
 
+def ae_installs():
+    """{year: app folder} for every After Effects installed (2025, 2026, 2027... side by side). Never a fixed version."""
+    root = pathlib.Path("/Applications") if MAC else pathlib.Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Adobe"
+    out = {}
+    for d in root.glob("Adobe After Effects 20*"):
+        m = re.fullmatch(r"Adobe After Effects (20\d\d)(\.app)?", d.name)
+        exe = d / ("Contents/MacOS" if MAC else "Support Files/AfterFX.exe")
+        if m and (exe.exists() or MAC):
+            out[int(m.group(1))] = d
+    return dict(sorted(out.items()))
+
+
+def ae_user_versions(year):
+    """The per-user version folders (27.0, 27.1...) of the After Effects of that year: AE makes them on its first start."""
+    major = str(year - 2000)
+    return [d.parent for d in scripts_dirs() if d.parent.name.split(".")[0] == major]
+
+
+def ae_versions_report():
+    """One line per installed After Effects: whether File > Scripts / Startup point to this clone. A version never
+    started has no user folder yet, so nothing can be installed in it until it opens once."""
+    here = str(ROOT).replace("\\", "/").lower()
+    found = ae_installs()
+    if not found:
+        print(WARN + "no After Effects found" + (" in /Applications" if MAC else " in Program Files/Adobe"))
+        return False
+    good = True
+    for year, app in found.items():
+        vers = ae_user_versions(year)
+        if not vers:
+            good = False
+            print(WARN + f"After Effects {year}: never opened yet. Open it once, close it, then run setup again")
+            continue
+        ready = [v.name for v in vers if (loader_root(v / "Scripts" / LOADER) or "").replace("\\", "/").lower() == here]
+        ok = bool(ready)
+        good &= ok
+        print((OK if ok else WARN) + f"After Effects {year} ({', '.join(v.name for v in vers)}): " +
+              ("Motion DNA ready" if ok else "loaders missing: run setup again") +
+              (" · its own preferences: tick Allow Scripts to Write Files and Access Network in it too" if year >= 2027 else ""))
+    return good
+
+
 def loader_root(f):
     try:
         m = re.search(r'var SS_ROOT = "([^"]+)"', f.read_text(encoding="utf-8", errors="replace"))
@@ -506,6 +548,7 @@ def checks():
     legacy = [d / LOADER for d, _ in panel_dirs() if (d / LOADER).exists()]
     if legacy:
         print(WARN + "an old Window > Motion DNA.jsx is still there (needs admin to remove): " + ", ".join(map(str, legacy)))
+    good &= ae_versions_report()
     print(OK + f"version {head()}")
     return good and not wrong
 
@@ -700,7 +743,9 @@ def main():
     print("  - Restart After Effects, then open Window > Extensions > Motion DNA and dock it: it comes back every time")
     print("    After Effects starts (File > Scripts > Motion DNA opens it too).")
     pref = "Settings" if MAC else "Edit > Preferences"
-    print(f"  - {pref} > Scripting & Expressions > tick 'Allow Scripts to Write Files and Access Network' (once).")
+    print(f"  - {pref} > Scripting & Expressions > tick 'Allow Scripts to Write Files and Access Network' (once in")
+    print("    every After Effects version: a new version, like 2027, starts with it off).")
+    print("  - After Effects 2027 opens on a Home screen that blocks scripts: open or create a project before asking Claude.")
     print("  - Claude: in the panel, Project > Connect > Connect Claude (one sign-in). The MCP dot in its header turns green.")
     print("  - Or skip the panel: Claude Code knows Motion DNA in any folder now (the motion-dna skill). Ask it for a")
     print("    video in your own words; to let it drive After Effects from any folder, run setup again with --mcp-user.")
