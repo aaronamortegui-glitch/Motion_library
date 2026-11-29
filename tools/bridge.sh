@@ -3,15 +3,16 @@
 # Usage: bash tools/bridge.sh tools/file.jsx [timeout_sec]
 # Exits with code 1 if AE returns ERROR or does not respond in time. Starts AE and the bridge if they are not running.
 # Works on Windows (Git Bash) and macOS. Overrides: SS_AFTERFX (Windows AfterFX.exe), SS_AE_APP (macOS app name,
-# e.g. "Adobe After Effects 2026"), SS_AE_PROJECT (project to open when AE is closed).
+# e.g. "Adobe After Effects 2027"), SS_AE_PROJECT (project to open when AE is closed).
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$1"; TIMEOUT="${2:-180}"
 mkdir -p "$ROOT/bridge/inbox" "$ROOT/bridge/outbox"
+. "$ROOT/tools/ae_locate.sh"
 
 if [ "$(uname -s)" = "Darwin" ]; then
-  # newest installed version unless SS_AE_APP says otherwise
-  AE_APP="${SS_AE_APP:-$(ls -d /Applications/Adobe\ After\ Effects\ 20*/ 2>/dev/null | sort | tail -1 | xargs -I{} basename {})}"
+  # the running version, else the newest installed, unless SS_AE_APP says otherwise
+  AE_APP="${SS_AE_APP:-$(ae_mac_app)}"
   [ -n "$AE_APP" ] || { echo "After Effects not found in /Applications (set SS_AE_APP)"; exit 1; }
   native() { echo "$1"; }
   ae_running() { pgrep -f "$AE_APP.app/Contents/MacOS" >/dev/null 2>&1 || pgrep -x "After Effects" >/dev/null 2>&1; }
@@ -19,7 +20,8 @@ if [ "$(uname -s)" = "Darwin" ]; then
   ae_script() { osascript -e "tell application \"$AE_APP\" to DoScriptFile \"$1\"" >/dev/null 2>&1; }
   ae_poll() { osascript -e "tell application \"$AE_APP\" to DoScript \"if (\$.global.SS_BRIDGE_POLL) \$.global.SS_BRIDGE_POLL();\"" >/dev/null 2>&1; }
 else
-  AFX="${SS_AFTERFX:-/c/Program Files/Adobe/Adobe After Effects 2026/Support Files/AfterFX.exe}"
+  AFX="${SS_AFTERFX:-$(ae_win_dir)/AfterFX.exe}"
+  [ -f "$AFX" ] || { echo "After Effects not found in Program Files/Adobe (set SS_AFTERFX)"; exit 1; }
   native() { cygpath -m "$1" 2>/dev/null || echo "$1"; }
   ae_running() { tasklist //FI "IMAGENAME eq AfterFX.exe" 2>/dev/null | grep -qi afterfx; }
   ae_open() { "$AFX" "$(cygpath -w "$1" 2>/dev/null || echo "$1")" >/dev/null 2>&1 & }
@@ -48,6 +50,6 @@ for ((i = 0; i < TIMEOUT * 2; i++)); do
   if (( i > 0 && i % 30 == 0 )) && [ -f "$ROOT/bridge/inbox/$name.jsx" ]; then ae_poll || true; fi
   sleep 0.5
 done
-[ -f "$out" ] || { echo "No response from AE in ${TIMEOUT}s (is AE open and the bridge active?)"; exit 1; }
+[ -f "$out" ] || { echo "No response from AE in ${TIMEOUT}s: close its Home screen or any dialog; on a new AE version tick Allow Scripts to Write Files and Access Network"; exit 1; }
 cat "$out"; echo
 head -1 "$out" | grep -q '^OK' || exit 1

@@ -6,10 +6,11 @@ set -euo pipefail
 export PYTHONIOENCODING=utf-8 PYTHONUTF8=1
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 AEP="${1:-$ROOT/ae/motion_lab_v01.aep}"
+. "$ROOT/tools/ae_locate.sh"
 if [ "$(uname -s)" = "Darwin" ]; then
-  AER="${SS_AERENDER:-$(ls -d /Applications/Adobe\ After\ Effects\ 20*/aerender 2>/dev/null | sort | tail -1)}"
+  AER="${SS_AERENDER:-/Applications/$(ae_mac_app)/aerender}"
 else
-  AER="${SS_AERENDER:-/c/Program Files/Adobe/Adobe After Effects 2026/Support Files/aerender.exe}"
+  AER="${SS_AERENDER:-$(ae_win_dir)/aerender.exe}"
 fi
 LIST="${LIST:-$ROOT/research/gif_comps.txt}"
 OUTDIR="${OUTDIR:-$ROOT/library}"

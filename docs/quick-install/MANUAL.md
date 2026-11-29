@@ -4,7 +4,7 @@ The same result as [the quick install](README.md), without asking Claude. Use it
 machine without Claude Code, or to fix an install.
 
 ## What you need
-- Windows or macOS, After Effects 2025 or 2026.
+- Windows or macOS, After Effects 2025, 2026 or 2027.
 - Git with **Git LFS** (the fonts and media live in LFS), Python 3, `ffmpeg` on the PATH.
 - Windows: run the commands in Git Bash or PowerShell. macOS: Terminal.
 

@@ -118,6 +118,29 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
 - **MCP over stdio on Windows:** force UTF-8 on stdin/stdout (`sys.stdout.reconfigure(encoding="utf-8")`); a reader that dies on a non-cp1252 character (`→`) breaks the pipe and looks like a server crash.
 - **License drift in open-source sources:** animate.css moved from MIT to the Hippocratic License after 4.1.1; pin the last permissive version and record it next to the data.
 
+### After Effects 2027 (2026-11-29)
+- **Claude could not reach After Effects on a machine with only AE 2027** (MCP `[WinError 2] file not found`) → the MCP
+  server and the bash tools had `Adobe After Effects 2026\Support Files\AfterFX.exe` written in → they now take the AE
+  that is running, else the newest installed (`win_afterfx()` in the MCP, `tools/ae_locate.sh` for bash; `SS_AFTERFX`,
+  `SS_AERENDER`, `SS_AE_APP` still override). Never write a version into a path. `setup.py` lists every AE installed
+  and says per version whether Motion DNA is ready; a version never opened has no user folder yet: open it once, run
+  setup again.
+- **The CEP panel runs as is in AE 2027** (CEP 12, `CEPHtmlEngine` still ships; the manifest's `AEFT [22.0,99.9]`
+  covers it). AE 2027 also ships UXP and Adobe's own MCP plugin (`Support Files/UXP/plugins/com.adobe.dva.ae.mcp`, "AE
+  MCP Bridge": UXP + `uxp.dvaaescripting.evalScriptOnNativeES` to run ExtendScript, WebSocket on localhost). A UXP
+  port of our panel can use the same call when CEP is retired in AE.
+- **Jobs hung with an empty `.part` answer, then AE crashed** → AE 2027 opened on its Home screen and later showed
+  *Crash Repair Options* and *Can't find your project*: every AE dialog blocks the timed bridge (the panel's bridge
+  still answers under a script alert) → `tools/ae_dialogs.ps1` lists AE's open dialogs and presses the safe button
+  (Continue on Crash Repair, OK on script alerts and missing-project notices; never save prompts, Safe Mode or
+  Reset Preferences). The MCP runs it when AE goes quiet and names any dialog it leaves open.
+- **The old dialog guard never saw a dialog** → AE draws its dialogs as `Window` elements *inside* its main window
+  and their buttons are `Pane`s named "OK", not top-level windows with `Button`s → search the main window's
+  descendants for `ControlType.Window`, find the pane by name, click its centre.
+- **A new AE version starts with fresh preferences**: tick *Allow Scripts to Write Files and Access Network* again,
+  and open a project (or start AE with one) so its Home screen does not block scripts (`Show Welcome Screen` in the
+  General section of the prefs turns it off).
+
 ### Panels: ScriptUI and CEP
 - **The floating panel opened with its title bar under the macOS menu bar** (the Mac user could not drag or dock it)
   → the manifest's opening size was 760 px tall, more than a laptop's space under the menu bar, and After Effects
