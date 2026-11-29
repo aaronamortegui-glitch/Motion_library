@@ -4,6 +4,7 @@
   python tools/setup.py --update      # update: git pull (never over local changes), clean what is old, install the new
   python tools/setup.py --uninstall   # remove the panel loaders, the MCP registration and the fonts it installed
   add --mcp-user to register the MCP server for Claude Code in every folder (claude mcp add -s user motion-dna)
+  add --ae-watchdog (Windows) to start the After Effects watchdog at sign-in: it closes AE's safe dialogs and flags a frozen AE
 
 Install / update:
   1. Cleans what an older version left: the pre-rename panel loader ("SS Motion.jsx"), loaders of other clones or old
@@ -208,6 +209,10 @@ def commits_behind():
     if git("fetch", "--quiet").returncode != 0:
         return None
     r = git("rev-list", "--count", "HEAD..@{u}")
+    if r.returncode != 0:   # a working branch with no upstream: compare with the remote's main line instead
+        r = git("rev-list", "--count", "HEAD..origin/HEAD")
+        if r.returncode != 0:
+            r = git("rev-list", "--count", "HEAD..origin/main")
     return int(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip().isdigit() else None
 
 
@@ -676,6 +681,29 @@ def skills(remove=False):
     return ok
 
 
+def ae_watchdog(remove=False):
+    """Windows only, opt-in (--ae-watchdog): starts tools/ae_dialogs.ps1 -Watch at sign-in, so After Effects' safe
+    dialogs (Crash Repair, an old auto-save recovery, script alerts) are closed and a frozen AE is flagged even when
+    AE is opened without Claude. A .cmd in the user's Startup folder; --uninstall removes it."""
+    if MAC:
+        return True
+    startup = pathlib.Path(os.environ.get("APPDATA", "")) / "Microsoft/Windows/Start Menu/Programs/Startup"
+    f = startup / "Motion DNA AE watchdog.cmd"
+    if remove:
+        if f.exists():
+            f.unlink(); print(OK + f"removed {f}")
+        return True
+    print("3c. After Effects watchdog at sign-in")
+    script = str(ROOT / "tools/ae_dialogs.ps1")
+    f.write_text("@echo off\r\nrem Motion DNA (tools/setup.py --ae-watchdog): closes After Effects' safe dialogs, flags a frozen AE.\r\n"
+                 f'start "" /min powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "{script}" -Watch\r\n',
+                 encoding="utf-8", newline="")
+    subprocess.Popen(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-File", script, "-Watch"],
+                     creationflags=0x08000000 | 0x00000200)   # start it now too (one copy per user)
+    print(OK + f"watchdog starts at sign-in ({f}) and is running now; log: bridge/ae_watchdog.log")
+    return True
+
+
 def uninstall():
     print(f"Motion DNA uninstall · {ROOT}\n")
     for d in [x for x, _ in panel_dirs()] + scripts_dirs() + [x / "Startup" for x in scripts_dirs()]:
@@ -694,6 +722,7 @@ def uninstall():
         print(WARN + f"Claude skill links not removed ({e})")
     fonts(remove=True)
     cep(remove=True)
+    ae_watchdog(remove=True)
     print("\nThe repo folder itself is untouched; delete it by hand if you want. Restart After Effects.")
 
 
@@ -727,6 +756,8 @@ def main():
     results += [clean_old(), panel(), fonts(), cep(dev="--dev" in sys.argv), assets(), checks(), mcp_local()]
     if "--mcp-user" in sys.argv:
         results.append(mcp_user())
+    if "--ae-watchdog" in sys.argv:
+        results.append(ae_watchdog())
     try:   # last, and never in the way: the panel and After Effects are already installed; a problem here is only a note
         skills()
     except Exception as e:
