@@ -125,3 +125,6 @@ research/hyperframes/projects/
 
 # shareable builds (tools/pack_library_guide.py)
 dist/
+
+# pace_check output next to a render
+_pace/

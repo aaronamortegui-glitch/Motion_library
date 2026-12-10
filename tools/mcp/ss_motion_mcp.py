@@ -805,6 +805,50 @@ app.scheduleTask("app.project.renderQueue.render()", 200, false); return f.fsNam
     return f"Render queued; still writing {target} (AE shows 'Not Responding' while it renders)"
 
 
+def t_pace_check(video=None, comp=None, group="all", profile=None, strip=None, hold=1.5, stopmotion=False):
+    """Pace and motion of a render scored against real reels (tools/pace_check.py, library/pace_norms.json)."""
+    import pace_check as pc
+    if not video:
+        r = t_render_comp(comp)
+        if not r.startswith("Rendered "):
+            return r
+        video = r[len("Rendered "):]
+    res = pc.check(video, group, profile, hold, stopmotion, [float(t) for t in (strip or [])])
+    return pc.report(res) + "\nLook at timeline.png (and strips.png) before deciding what to change."
+
+
+def t_mix_audio(spec, comp=None, place=True):
+    """Mix from a mix.json (tools/audio_mix.py), then put the stems in the comp as three audio layers."""
+    import audio_mix as amx
+    rep = amx.mix(spec)
+    txt = amx.report(rep)
+    if not place:
+        return txt
+    files = [(k, (pathlib.Path(rep["out"]) / (k + ".wav")).as_posix()) for k in ("vo", "music", "sfx")
+             if (pathlib.Path(rep["out"]) / (k + ".wav")).exists()]
+    spec_d = json.loads(pathlib.Path(spec).read_text(encoding="utf-8")); base = pathlib.Path(spec).resolve().parent
+    srcs = [str((base / v["file"]).resolve()).lower() for v in spec_d.get("vo", []) + ([spec_d["music"]] if spec_d.get("music") else []) if v.get("file")]
+    res = run_jsx(COMP_JS + f"""var c = findComp({js(comp)}), F = {js(files)}, SRC = {js(srcs)}, n = 0, muted = 0;
+function same(f, p) {{ return f && f.fsName.toLowerCase() === p.toLowerCase(); }}
+app.beginUndoGroup("Motion DNA mix");
+try {{
+  for (var i = c.numLayers; i >= 1; i--) {{
+    var Ly = c.layer(i);
+    if (/^Motion DNA mix · /.test(Ly.name)) {{ var old = Ly.source; Ly.remove(); if (old && old.usedIn.length === 0) old.remove(); continue; }}
+    var f = Ly.source && Ly.source.file;   // the raw VO and music now play inside the stems: mute them, keep them
+    if (f && Ly.hasAudio && Ly.audioEnabled) for (var s = 0; s < SRC.length; s++) if (same(f, SRC[s])) {{ Ly.audioEnabled = false; muted++; break; }}
+  }}
+  for (var j = 0; j < F.length; j++) {{
+    var it = null, nf = new File(F[j][1]);
+    for (var k = 1; k <= app.project.numItems; k++) {{ var P = app.project.item(k); if (P instanceof FootageItem && same(P.file, nf.fsName)) {{ it = P; break; }} }}
+    if (it) it.replace(nf); else it = app.project.importFile(new ImportOptions(nf));   // replace() re-reads a re-mixed file
+    var L = c.layers.add(it); L.name = "Motion DNA mix · " + F[j][0]; L.startTime = 0; L.moveToEnd(); n++;
+  }}
+}} finally {{ app.endUndoGroup(); }}
+return n + " stem layers in " + c.name + (muted ? " (" + muted + " source layers muted)" : "");""", includes=())
+    return txt + "\n" + res
+
+
 def t_apply_transition(preset, outgoing, incoming, comp=None, at_s=None, duration=1.0, intensity=1.0):
     return run_jsx(COMP_JS + f"""var c = findComp({js(comp)}), A = findLayers(c, [{js(outgoing)}])[0], B = findLayers(c, [{js(incoming)}])[0];
 {tune_js(duration, intensity)}
@@ -852,17 +896,24 @@ return L.source.file.fsName.split("\\\\").join("/") + "|" + L.startTime + "|" + 
         spans = am.phrases(y, threshold_db=threshold_db)
     elif mode == "hits":
         spans = [[t, t] for t in am.hits(y, limit=limit)]
+    elif mode == "cuts":
+        fps = float(run_jsx(COMP_JS + f"return findComp({js(comp)}).frameRate;", includes=()) or 30)
+        spans = [[t, t] for t in am.cuts(y, fps=fps, lead=2, limit=limit)]
+    elif mode == "bars":
+        bpm, b = am.bars(y); spans = [[t, t] for t in b]
+    elif mode == "drops":
+        d = am.drops(y); bpm = d["bpm"]; spans = [[x["t"], x["t"]] for x in d["drops"]]
     else:
         bpm, b = am.beats(y); spans = [[t, t] for t in b[::max(1, int(every))]]
     spans = [[start + a * k, start + e * k] for a, e in spans]
     spans = [sp for sp in spans if tin - 0.001 <= sp[0] <= tout][:max(1, int(limit)) if mode != "beats" else 2000]
     if not spans:
         return f"No {mode} found in {layer} (try another mode, or threshold_db for a quiet voice)"
-    label = {"beats": "beat", "hits": "hit", "phrases": "phrase"}.get(mode, mode)
+    label = {"beats": "beat", "hits": "hit", "phrases": "phrase", "cuts": "cut", "bars": "bar", "drops": "drop"}.get(mode, mode)
     res = run_jsx(COMP_JS + f"""var c = findComp({js(comp)}), L = findLayers(c, [{js(layer)}])[0], S = {js(spans)}, M = L.property("ADBE Marker");
 app.beginUndoGroup("Motion DNA audio markers");
 try {{
-  if ({js(bool(replace))}) for (var i = M.numKeys; i >= 1; i--) if (/^(beat|hit|phrase) /.test(M.keyValue(i).comment)) M.removeKey(i);
+  if ({js(bool(replace))}) for (var i = M.numKeys; i >= 1; i--) if (/^(beat|bar|drop|hit|cut|phrase) /.test(M.keyValue(i).comment)) M.removeKey(i);   // as before: replace clears every timing marker
   for (var j = 0; j < S.length; j++) {{ var mv = new MarkerValue({js(label)} + " " + (j + 1)); if (S[j][1] > S[j][0]) mv.duration = S[j][1] - S[j][0]; M.setValueAtTime(S[j][0], mv); }}
   var msg = S.length + " {label} markers on " + L.name;
   var D = {js(duck or "")};
@@ -1366,6 +1417,11 @@ TOOLS_DEF = [
      {"kind": {"type": "string"}, "name": {"type": "string"}}, ["kind", "name"]),
     ("render_frame", t_render_frame, "Save one frame of a comp as PNG (default: active comp at the playhead) and return its path, to check the result visually.",
      {"time_s": {"type": "number"}, "comp": {"type": "string"}}),
+    ("pace_check", t_pace_check, "Score a render's pace and motion against real reels (library/pace_norms.json: 54 studio reels measured by MotionMaxxing X plus our 20 references): real cuts/min (flicker runs counted once), median shot, share of shots of 2 s or more, picture changes/min (cuts plus big changes inside a shot), dead holds (nothing moving for hold s), freezes (a move stopping dead for a frame), flashes and, with sound, loudness, hit lift (cuts landing on strong hits more than chance) and how motion follows the music. Each number comes with the group's median, p25-p75 and the render's percentile; profile adds our targets for the kind of piece (brand-reel, vo-explainer, calm-film). group: all | source:mmx | source:ours | category:brand identity | category:UI/SaaS | category:kinetic type | category:2D character | category:studio mix | category:mixed media | energy:1..4. Give video (a file) or comp (rendered first with render_comp, which blocks AE). strip = times to show 8 consecutive frames from. Writes pace.json, timeline.png and strips.png in _pace/<name>/ next to the video: read the timeline, then fix holds, pace or sync and check again.",
+     {"video": {"type": "string"}, "comp": {"type": "string"}, "group": {"type": "string"}, "profile": {"type": "string", "enum": ["brand-reel", "vo-explainer", "calm-film"]},
+      "strip": {"type": "array", "items": {"type": "number"}}, "hold": {"type": "number"}, "stopmotion": {"type": "boolean"}}),
+    ("mix_audio", t_mix_audio, "Mix the soundtrack from one JSON file (tools/audio_mix.py documents every key): voice-over phrases placed and levelled (fx phone for a call voice), VO peaks held near its speech level (vo_crest_db), music placed (or slid so its last hit lands on end_hit, the end-card cut), lengthened by repeating whole bars (repeat), stopped for a beat before a drop or the logo (stops), ducked under the speech (duck.db: -9 light bed, -12..-15 dense music), sound effects on their frames, then mastered to target_lufs (-14 VO film or social, -16 web, -10/-11 music-only reel) under a true-peak ceiling (-1 dBTP). Writes vo/music/sfx stems and the mix in a new out folder per round and, unless place=false, puts the stems in the comp as 'Motion DNA mix · …' layers (replacing the last ones). Reports the loudness reached and 'VO over music on speech' (aim for a median of 10 dB or more). The stems are rendered audio (ducking and stops baked in): for ducking you can edit as keyframes use audio_markers duck= instead. It replaces add_sound's and audio_markers' ducking for that comp; the raw VO and music layers it mixed are muted, not removed: mute the 'Motion DNA sound' layer if the same cues are in sfx, and do not also duck with audio_markers.",
+     {"spec": {"type": "string"}, "comp": {"type": "string"}, "place": {"type": "boolean"}}, ["spec"]),
     ("render_comp", t_render_comp, "Render a comp to MP4 through AE's render queue (renders/mcp/<comp>.mp4). Blocks AE while rendering.",
      {"comp": {"type": "string"}, "wait_s": {"type": "number"}}),
     ("list_brands", t_list_brands, "List brand profiles (library/brands): custom styles that learn from every review, each with its base style, curve, tones and how many rules it has learned.", {}),
@@ -1382,8 +1438,8 @@ TOOLS_DEF = [
       "duration": {"type": "number"}, "intensity": {"type": "number"}}, ["preset", "outgoing", "incoming"]),
     ("matte", t_matte, "Cut the subject (person, product, car) out of a still or a video on this computer's GPU (InSPyReNet, no cost): a still gives a PNG with alpha (<name>_cutout.png), a video a ProRes 4444 .mov with alpha (<name>_matte.mov). import_to_comp: a comp name to add it to as a layer, fitted to the frame. Use it for text behind a subject, product cutouts, and contour strokes.",
      {"source": {"type": "string"}, "out": {"type": "string"}, "size": {"type": "string"}, "fps": {"type": "number"}, "import_to_comp": {"type": "string"}}, ["source"]),
-    ("audio_markers", t_audio_markers, "Timing from sound, so cuts and keys land on it: reads the file of an audio or video layer and puts markers on it. mode beats = a steady beat grid with the tempo (every = 2 or 4 for every 2nd or 4th beat), hits = the strong accents, phrases = the spoken spans of a voice-over (markers with their length, and a timing table). duck = a music layer to lower duck_db (default -9) under the phrases, with a short attack and a 0.35 s release. Runs on any computer (ffmpeg + numpy).",
-     {"layer": {"type": "string"}, "mode": {"type": "string", "enum": ["beats", "hits", "phrases"]}, "comp": {"type": "string"}, "duck": {"type": "string"},
+    ("audio_markers", t_audio_markers, "Timing from sound, so cuts and keys land on it: reads the file of an audio or video layer and puts markers on it. mode beats = a steady beat grid with the tempo (every = 2 or 4 for every 2nd or 4th beat), bars = the bar starts (downbeats), drops = where the music lands at full level after a quieter stretch (plan the big moments there: generated music rarely drops where the prompt asked), hits = the strong accents, cuts = the strong hits pulled 2 frames early (the cut list for an edit locked to the music: cut on these, never after the hit), phrases = the spoken spans of a voice-over (markers with their length, and a timing table). Pick one lock per piece and say it in the pitch: grid (every shot a whole number of beats), hit (cuts on the strong hits) or phrase (cuts on the voice-over). duck = a music layer to lower duck_db (default -9) under the phrases, with a short attack and a 0.35 s release. Runs on any computer (ffmpeg + numpy).",
+     {"layer": {"type": "string"}, "mode": {"type": "string", "enum": ["beats", "bars", "drops", "hits", "cuts", "phrases"]}, "comp": {"type": "string"}, "duck": {"type": "string"},
       "duck_db": {"type": "number"}, "every": {"type": "integer"}, "threshold_db": {"type": "number"}, "limit": {"type": "integer"}, "replace": {"type": "boolean"}}, ["layer"]),
     ("text_behind", t_text_behind, "Technique 'Text behind people': puts a text layer behind the person or product of a footage layer (still or video). It mattes the subject on this computer's GPU (matte), adds the cut-out above the text, parented to the subject so it follows its moves. Animate the text as usual; render a frame to check.",
      {"subject": {"type": "string"}, "text": {"type": "string"}, "comp": {"type": "string"}}, ["subject", "text"]),

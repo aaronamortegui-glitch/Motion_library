@@ -1,0 +1,2390 @@
+{
+ "about": "Builds library/pace_norms.json: how fast real motion work cuts, moves and sounds, as medians and p25-p75 per group, so a\npitch can cite numbers and tools/pace_check.py can score a render against them.",
+ "sources": "research/references/reel_norms/SOURCE.md",
+ "metrics": {
+  "real_cuts_per_min": "cuts per minute, flicker runs (cuts 1-2 frames apart) counted once",
+  "real_shot_median": "median shot length in seconds, flicker runs merged",
+  "shots_under_0_5": "share of shots shorter than 0.5 s",
+  "shots_over_2": "share of shots of 2 s or more",
+  "changes_per_min": "picture changes per minute: cuts plus big changes inside a shot (morphs, swaps, reveals)",
+  "flicker_per_min": "cuts inside flicker runs per minute (strobes, glitches, flash frames)",
+  "still_share": "share of frames where nothing moves",
+  "hold_s_per_min": "seconds per minute inside dead holds (1.5 s or more with nothing moving)",
+  "freezes_per_min": "one-frame freezes inside a move per minute (a slam landing dead, a doubled frame)",
+  "hit_lift": "how much more often cuts land on strong sound hits than chance would (1 = chance, 1.5+ = hit-locked)",
+  "bpm": "music tempo",
+  "lufs_i": "integrated loudness (LUFS)",
+  "lra": "loudness range (LU)",
+  "true_peak": "true peak (dBTP)",
+  "wpm": "words per minute in the soundtrack (lyrics included)"
+ },
+ "profiles": {
+  "brand-reel": {
+   "why": "a fast brand or agency reel (studio-mix and brand-identity reels sit here)",
+   "real_cuts_per_min": [
+    45,
+    75
+   ],
+   "real_shot_median": [
+    0.5,
+    0.9
+   ],
+   "changes_per_min": [
+    120,
+    190
+   ],
+   "shots_over_2": [
+    0,
+    0.17
+   ],
+   "hold_s_per_min": [
+    0,
+    3
+   ],
+   "lufs_i": [
+    -11.5,
+    -9.5
+   ],
+   "true_peak": [
+    -9,
+    -1
+   ]
+  },
+  "vo-explainer": {
+   "why": "a launch or explainer film led by a voice-over: cut on phrases, not beats",
+   "real_cuts_per_min": [
+    20,
+    50
+   ],
+   "real_shot_median": [
+    0.9,
+    2.2
+   ],
+   "changes_per_min": [
+    80,
+    160
+   ],
+   "hold_s_per_min": [
+    0,
+    4
+   ],
+   "wpm": [
+    100,
+    165
+   ],
+   "lufs_i": [
+    -15,
+    -13
+   ],
+   "true_peak": [
+    -9,
+    -1
+   ]
+  },
+  "calm-film": {
+   "why": "an elegant or premium brand film (energy 1-2): long eased moves, few cuts, never a dead hold",
+   "real_cuts_per_min": [
+    8,
+    30
+   ],
+   "real_shot_median": [
+    1.5,
+    5
+   ],
+   "hold_s_per_min": [
+    0,
+    6
+   ],
+   "lufs_i": [
+    -17,
+    -14
+   ],
+   "true_peak": [
+    -9,
+    -1
+   ]
+  }
+ },
+ "groups": {
+  "all": {
+   "real_cuts_per_min": {
+    "median": 37.5,
+    "p25": 24.2,
+    "p75": 56.9,
+    "n": 74
+   },
+   "real_shot_median": {
+    "median": 0.92,
+    "p25": 0.58,
+    "p75": 1.23,
+    "n": 54
+   },
+   "shots_under_0_5": {
+    "median": 0.39,
+    "p25": 0.21,
+    "p75": 0.51,
+    "n": 54
+   },
+   "shots_over_2": {
+    "median": 0.16,
+    "p25": 0.09,
+    "p75": 0.27,
+    "n": 54
+   },
+   "changes_per_min": {
+    "median": 118.9,
+    "p25": 72.3,
+    "p75": 160.8,
+    "n": 54
+   },
+   "flicker_per_min": {
+    "median": 3.0,
+    "p25": 0.0,
+    "p75": 12.2,
+    "n": 54
+   },
+   "still_share": {
+    "median": 0.308,
+    "p25": 0.192,
+    "p75": 0.417,
+    "n": 74
+   },
+   "hold_s_per_min": {
+    "median": 1.8,
+    "p25": 0.0,
+    "p75": 3.5,
+    "n": 54
+   },
+   "freezes_per_min": {
+    "median": 91.1,
+    "p25": 42.3,
+    "p75": 216.2,
+    "n": 54
+   },
+   "hit_lift": {
+    "median": 1.22,
+    "p25": 0.86,
+    "p75": 1.52,
+    "n": 53
+   },
+   "bpm": {
+    "median": 117.5,
+    "p25": 103.4,
+    "p75": 129.2,
+    "n": 72
+   },
+   "lufs_i": {
+    "median": -11.0,
+    "p25": -14.4,
+    "p75": -9.2,
+    "n": 53
+   },
+   "lra": {
+    "median": 4.7,
+    "p25": 3.3,
+    "p75": 7.2,
+    "n": 53
+   },
+   "true_peak": {
+    "median": 0.2,
+    "p25": -0.9,
+    "p75": 0.6,
+    "n": 53
+   },
+   "wpm": {
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 38.0,
+    "n": 54
+   }
+  },
+  "source:mmx": {
+   "real_cuts_per_min": {
+    "median": 43.6,
+    "p25": 32.1,
+    "p75": 57.8,
+    "n": 54
+   },
+   "real_shot_median": {
+    "median": 0.92,
+    "p25": 0.58,
+    "p75": 1.23,
+    "n": 54
+   },
+   "shots_under_0_5": {
+    "median": 0.39,
+    "p25": 0.21,
+    "p75": 0.51,
+    "n": 54
+   },
+   "shots_over_2": {
+    "median": 0.16,
+    "p25": 0.09,
+    "p75": 0.27,
+    "n": 54
+   },
+   "changes_per_min": {
+    "median": 118.9,
+    "p25": 72.3,
+    "p75": 160.8,
+    "n": 54
+   },
+   "flicker_per_min": {
+    "median": 3.0,
+    "p25": 0.0,
+    "p75": 12.2,
+    "n": 54
+   },
+   "still_share": {
+    "median": 0.268,
+    "p25": 0.184,
+    "p75": 0.371,
+    "n": 54
+   },
+   "hold_s_per_min": {
+    "median": 1.8,
+    "p25": 0.0,
+    "p75": 3.5,
+    "n": 54
+   },
+   "freezes_per_min": {
+    "median": 91.1,
+    "p25": 42.3,
+    "p75": 216.2,
+    "n": 54
+   },
+   "hit_lift": {
+    "median": 1.22,
+    "p25": 0.86,
+    "p75": 1.52,
+    "n": 53
+   },
+   "bpm": {
+    "median": 117.5,
+    "p25": 103.4,
+    "p75": 136.0,
+    "n": 53
+   },
+   "lufs_i": {
+    "median": -11.0,
+    "p25": -14.4,
+    "p75": -9.2,
+    "n": 53
+   },
+   "lra": {
+    "median": 4.7,
+    "p25": 3.3,
+    "p75": 7.2,
+    "n": 53
+   },
+   "true_peak": {
+    "median": 0.2,
+    "p25": -0.9,
+    "p75": 0.6,
+    "n": 53
+   },
+   "wpm": {
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 38.0,
+    "n": 54
+   }
+  },
+  "source:ours": {
+   "real_cuts_per_min": {
+    "median": 20.0,
+    "p25": 8.0,
+    "p75": 31.6,
+    "n": 20
+   },
+   "still_share": {
+    "median": 0.491,
+    "p25": 0.265,
+    "p75": 0.563,
+    "n": 20
+   },
+   "bpm": {
+    "median": 117.5,
+    "p25": 99.4,
+    "p75": 129.2,
+    "n": 19
+   }
+  },
+  "category:2D character": {
+   "real_cuts_per_min": {
+    "median": 36.8,
+    "p25": 27.4,
+    "p75": 49.5,
+    "n": 10
+   },
+   "real_shot_median": {
+    "median": 1.08,
+    "p25": 0.88,
+    "p75": 1.6,
+    "n": 10
+   },
+   "shots_under_0_5": {
+    "median": 0.39,
+    "p25": 0.21,
+    "p75": 0.44,
+    "n": 10
+   },
+   "shots_over_2": {
+    "median": 0.2,
+    "p25": 0.11,
+    "p75": 0.32,
+    "n": 10
+   },
+   "changes_per_min": {
+    "median": 119.9,
+    "p25": 87.0,
+    "p75": 192.6,
+    "n": 10
+   },
+   "flicker_per_min": {
+    "median": 5.1,
+    "p25": 3.9,
+    "p75": 14.6,
+    "n": 10
+   },
+   "still_share": {
+    "median": 0.378,
+    "p25": 0.299,
+    "p75": 0.448,
+    "n": 10
+   },
+   "hold_s_per_min": {
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 2.3,
+    "n": 10
+   },
+   "freezes_per_min": {
+    "median": 249.7,
+    "p25": 210.1,
+    "p75": 318.9,
+    "n": 10
+   },
+   "hit_lift": {
+    "median": 1.15,
+    "p25": 0.86,
+    "p75": 1.4,
+    "n": 10
+   },
+   "bpm": {
+    "median": 129.2,
+    "p25": 107.7,
+    "p75": 136.0,
+    "n": 10
+   },
+   "lufs_i": {
+    "median": -13.9,
+    "p25": -16.0,
+    "p75": -8.5,
+    "n": 10
+   },
+   "lra": {
+    "median": 4.1,
+    "p25": 3.5,
+    "p75": 8.6,
+    "n": 10
+   },
+   "true_peak": {
+    "median": -0.4,
+    "p25": -6.0,
+    "p75": 0.4,
+    "n": 10
+   },
+   "wpm": {
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 43.0,
+    "n": 10
+   }
+  },
+  "category:UI/SaaS": {
+   "real_cuts_per_min": {
+    "median": 26.0,
+    "p25": 21.7,
+    "p75": 31.3,
+    "n": 6
+   },
+   "real_shot_median": {
+    "median": 1.87,
+    "p25": 1.11,
+    "p75": 2.54,
+    "n": 6
+   },
+   "shots_under_0_5": {
+    "median": 0.07,
+    "p25": 0.04,
+    "p75": 0.12,
+    "n": 6
+   },
+   "shots_over_2": {
+    "median": 0.42,
+    "p25": 0.31,
+    "p75": 0.67,
+    "n": 6
+   },
+   "changes_per_min": {
+    "median": 43.6,
+    "p25": 43.6,
+    "p75": 46.5,
+    "n": 6
+   },
+   "flicker_per_min": {
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "n": 6
+   },
+   "still_share": {
+    "median": 0.233,
+    "p25": 0.23,
+    "p75": 0.405,
+    "n": 6
+   },
+   "hold_s_per_min": {
+    "median": 2.1,
+    "p25": 1.7,
+    "p75": 4.2,
+    "n": 6
+   },
+   "freezes_per_min": {
+    "median": 12.5,
+    "p25": 5.2,
+    "p75": 90.0,
+    "n": 6
+   },
+   "hit_lift": {
+    "median": 1.14,
+    "p25": 0.72,
+    "p75": 1.43,
+    "n": 6
+   },
+   "bpm": {
+    "median": 117.5,
+    "p25": 117.5,
+    "p75": 152.0,
+    "n": 6
+   },
+   "lufs_i": {
+    "median": -14.5,
+    "p25": -15.4,
+    "p75": -9.2,
+    "n": 6
+   },
+   "lra": {
+    "median": 3.9,
+    "p25": 3.0,
+    "p75": 4.9,
+    "n": 6
+   },
+   "true_peak": {
+    "median": 0.1,
+    "p25": -0.9,
+    "p75": 0.7,
+    "n": 6
+   },
+   "wpm": {
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 6.0,
+    "n": 6
+   }
+  },
+  "category:brand identity": {
+   "real_cuts_per_min": {
+    "median": 51.9,
+    "p25": 34.7,
+    "p75": 56.9,
+    "n": 13
+   },
+   "real_shot_median": {
+    "median": 0.9,
+    "p25": 0.58,
+    "p75": 1.19,
+    "n": 13
+   },
+   "shots_under_0_5": {
+    "median": 0.43,
+    "p25": 0.21,
+    "p75": 0.53,
+    "n": 13
+   },
+   "shots_over_2": {
+    "median": 0.13,
+    "p25": 0.09,
+    "p75": 0.25,
+    "n": 13
+   },
+   "changes_per_min": {
+    "median": 115.6,
+    "p25": 72.3,
+    "p75": 151.2,
+    "n": 13
+   },
+   "flicker_per_min": {
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 4.8,
+    "n": 13
+   },
+   "still_share": {
+    "median": 0.314,
+    "p25": 0.198,
+    "p75": 0.371,
+    "n": 13
+   },
+   "hold_s_per_min": {
+    "median": 1.0,
+    "p25": 0.0,
+    "p75": 3.2,
+    "n": 13
+   },
+   "freezes_per_min": {
+    "median": 39.0,
+    "p25": 17.4,
+    "p75": 77.7,
+    "n": 13
+   },
+   "hit_lift": {
+    "median": 1.52,
+    "p25": 1.19,
+    "p75": 2.0,
+    "n": 13
+   },
+   "bpm": {
+    "median": 107.7,
+    "p25": 95.7,
+    "p75": 129.2,
+    "n": 13
+   },
+   "lufs_i": {
+    "median": -11.5,
+    "p25": -18.2,
+    "p75": -9.3,
+    "n": 13
+   },
+   "lra": {
+    "median": 7.0,
+    "p25": 3.5,
+    "p75": 8.6,
+    "n": 13
+   },
+   "true_peak": {
+    "median": -0.2,
+    "p25": -2.4,
+    "p75": 0.6,
+    "n": 13
+   },
+   "wpm": {
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 2.0,
+    "n": 13
+   }
+  },
+  "category:kinetic type": {
+   "real_cuts_per_min": {
+    "median": 57.6,
+    "p25": 44.5,
+    "p75": 99.7,
+    "n": 5
+   },
+   "real_shot_median": {
+    "median": 0.36,
+    "p25": 0.33,
+    "p75": 1.23,
+    "n": 5
+   },
+   "shots_under_0_5": {
+    "median": 0.67,
+    "p25": 0.29,
+    "p75": 0.68,
+    "n": 5
+   },
+   "shots_over_2": {
+    "median": 0.17,
+    "p25": 0.04,
+    "p75": 0.21,
+    "n": 5
+   },
+   "changes_per_min": {
+    "median": 172.7,
+    "p25": 83.2,
+    "p75": 269.6,
+    "n": 5
+   },
+   "flicker_per_min": {
+    "median": 12.6,
+    "p25": 0.0,
+    "p75": 20.4,
+    "n": 5
+   },
+   "still_share": {
+    "median": 0.172,
+    "p25": 0.135,
+    "p75": 0.341,
+    "n": 5
+   },
+   "hold_s_per_min": {
+    "median": 3.5,
+    "p25": 2.1,
+    "p75": 6.1,
+    "n": 5
+   },
+   "freezes_per_min": {
+    "median": 118.1,
+    "p25": 87.3,
+    "p75": 157.9,
+    "n": 5
+   },
+   "hit_lift": {
+    "median": 0.81,
+    "p25": 0.75,
+    "p75": 1.11,
+    "n": 5
+   },
+   "bpm": {
+    "median": 129.2,
+    "p25": 112.3,
+    "p75": 136.0,
+    "n": 5
+   },
+   "lufs_i": {
+    "median": -13.3,
+    "p25": -14.5,
+    "p75": -9.2,
+    "n": 5
+   },
+   "lra": {
+    "median": 2.4,
+    "p25": 2.1,
+    "p75": 4.4,
+    "n": 5
+   },
+   "true_peak": {
+    "median": 0.1,
+    "p25": -0.4,
+    "p75": 0.4,
+    "n": 5
+   },
+   "wpm": {
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "n": 5
+   }
+  },
+  "category:mixed media": {
+   "real_cuts_per_min": {
+    "median": 50.7,
+    "p25": 49.1,
+    "p75": 62.0,
+    "n": 5
+   },
+   "real_shot_median": {
+    "median": 0.7,
+    "p25": 0.65,
+    "p75": 0.92,
+    "n": 5
+   },
+   "shots_under_0_5": {
+    "median": 0.44,
+    "p25": 0.39,
+    "p75": 0.47,
+    "n": 5
+   },
+   "shots_over_2": {
+    "median": 0.12,
+    "p25": 0.09,
+    "p75": 0.26,
+    "n": 5
+   },
+   "changes_per_min": {
+    "median": 144.5,
+    "p25": 118.4,
+    "p75": 159.9,
+    "n": 5
+   },
+   "flicker_per_min": {
+    "median": 2.9,
+    "p25": 0.0,
+    "p75": 6.7,
+    "n": 5
+   },
+   "still_share": {
+    "median": 0.185,
+    "p25": 0.067,
+    "p75": 0.196,
+    "n": 5
+   },
+   "hold_s_per_min": {
+    "median": 1.1,
+    "p25": 0.0,
+    "p75": 2.2,
+    "n": 5
+   },
+   "freezes_per_min": {
+    "median": 58.2,
+    "p25": 56.1,
+    "p75": 146.4,
+    "n": 5
+   },
+   "hit_lift": {
+    "median": 1.06,
+    "p25": 1.0,
+    "p75": 1.21,
+    "n": 5
+   },
+   "bpm": {
+    "median": 117.5,
+    "p25": 103.4,
+    "p75": 129.2,
+    "n": 5
+   },
+   "lufs_i": {
+    "median": -11.8,
+    "p25": -13.5,
+    "p75": -10.7,
+    "n": 5
+   },
+   "lra": {
+    "median": 4.0,
+    "p25": 3.7,
+    "p75": 4.4,
+    "n": 5
+   },
+   "true_peak": {
+    "median": 0.2,
+    "p25": -0.2,
+    "p75": 0.3,
+    "n": 5
+   },
+   "wpm": {
+    "median": 42.0,
+    "p25": 0.0,
+    "p75": 64.0,
+    "n": 5
+   }
+  },
+  "category:studio mix": {
+   "real_cuts_per_min": {
+    "median": 50.7,
+    "p25": 38.1,
+    "p75": 61.9,
+    "n": 15
+   },
+   "real_shot_median": {
+    "median": 0.71,
+    "p25": 0.54,
+    "p75": 0.96,
+    "n": 15
+   },
+   "shots_under_0_5": {
+    "median": 0.43,
+    "p25": 0.32,
+    "p75": 0.51,
+    "n": 15
+   },
+   "shots_over_2": {
+    "median": 0.12,
+    "p25": 0.06,
+    "p75": 0.17,
+    "n": 15
+   },
+   "changes_per_min": {
+    "median": 133.2,
+    "p25": 115.2,
+    "p75": 182.2,
+    "n": 15
+   },
+   "flicker_per_min": {
+    "median": 6.1,
+    "p25": 2.8,
+    "p75": 11.4,
+    "n": 15
+   },
+   "still_share": {
+    "median": 0.259,
+    "p25": 0.149,
+    "p75": 0.309,
+    "n": 15
+   },
+   "hold_s_per_min": {
+    "median": 1.9,
+    "p25": 0.0,
+    "p75": 3.4,
+    "n": 15
+   },
+   "freezes_per_min": {
+    "median": 122.5,
+    "p25": 76.1,
+    "p75": 174.2,
+    "n": 15
+   },
+   "hit_lift": {
+    "median": 1.3,
+    "p25": 0.88,
+    "p75": 1.5,
+    "n": 14
+   },
+   "bpm": {
+    "median": 112.3,
+    "p25": 95.7,
+    "p75": 123.0,
+    "n": 14
+   },
+   "lufs_i": {
+    "median": -10.7,
+    "p25": -12.2,
+    "p75": -9.2,
+    "n": 14
+   },
+   "lra": {
+    "median": 5.4,
+    "p25": 3.3,
+    "p75": 6.6,
+    "n": 14
+   },
+   "true_peak": {
+    "median": 0.3,
+    "p25": -0.6,
+    "p75": 0.8,
+    "n": 14
+   },
+   "wpm": {
+    "median": 0.0,
+    "p25": 0.0,
+    "p75": 0.0,
+    "n": 15
+   }
+  },
+  "energy:1": {
+   "real_cuts_per_min": {
+    "median": 4.4,
+    "p25": 0.0,
+    "p75": 6.7,
+    "n": 3
+   },
+   "still_share": {
+    "median": 0.673,
+    "p25": 0.663,
+    "p75": 0.783,
+    "n": 3
+   },
+   "bpm": {
+    "median": 99.4,
+    "p25": 89.1,
+    "p75": 117.5,
+    "n": 3
+   }
+  },
+  "energy:2": {
+   "real_cuts_per_min": {
+    "median": 24.2,
+    "p25": 8.0,
+    "p75": 31.6,
+    "n": 11
+   },
+   "still_share": {
+    "median": 0.491,
+    "p25": 0.369,
+    "p75": 0.563,
+    "n": 11
+   },
+   "bpm": {
+    "median": 117.5,
+    "p25": 99.4,
+    "p75": 129.2,
+    "n": 10
+   }
+  },
+  "energy:3": {
+   "real_cuts_per_min": {
+    "median": 19.8,
+    "p25": 15.0,
+    "p75": 43.8,
+    "n": 5
+   },
+   "still_share": {
+    "median": 0.226,
+    "p25": 0.192,
+    "p75": 0.444,
+    "n": 5
+   },
+   "bpm": {
+    "median": 112.3,
+    "p25": 103.4,
+    "p75": 117.5,
+    "n": 5
+   }
+  },
+  "energy:4": {
+   "real_cuts_per_min": {
+    "median": 86.7,
+    "p25": 86.7,
+    "p75": 86.7,
+    "n": 1
+   },
+   "still_share": {
+    "median": 0.062,
+    "p25": 0.062,
+    "p75": 0.062,
+    "n": 1
+   },
+   "bpm": {
+    "median": 136.0,
+    "p25": 136.0,
+    "p75": 136.0,
+    "n": 1
+   }
+  }
+ },
+ "reels": [
+  {
+   "name": "animade-animade-reel-2026",
+   "source": "mmx",
+   "category": "studio mix",
+   "realism": 1.0,
+   "duration": 59.97,
+   "real_cuts_per_min": 76.0,
+   "real_shot_median": 0.5,
+   "shots_under_0_5": 0.49,
+   "shots_over_2": 0.05,
+   "changes_per_min": 189.1,
+   "flicker_per_min": 6.0,
+   "still_share": 0.416,
+   "hold_s_per_min": 7.9,
+   "freezes_per_min": 216.2,
+   "hit_lift": 1.5,
+   "bpm": 117.5,
+   "grid_locked": true,
+   "lufs_i": -9.4,
+   "lra": 6.1,
+   "true_peak": 1.1,
+   "wpm": 0.0
+  },
+  {
+   "name": "art-graft-reel-2026",
+   "source": "mmx",
+   "category": "studio mix",
+   "realism": 3.0,
+   "duration": 57.88,
+   "real_cuts_per_min": 74.6,
+   "real_shot_median": 0.68,
+   "shots_under_0_5": 0.51,
+   "shots_over_2": 0.02,
+   "changes_per_min": 156.5,
+   "flicker_per_min": 29.0,
+   "still_share": 0.268,
+   "hold_s_per_min": 0.0,
+   "freezes_per_min": 129.8,
+   "hit_lift": 0.55,
+   "bpm": 92.3,
+   "grid_locked": false,
+   "lufs_i": -13.2,
+   "lra": 6.6,
+   "true_peak": 0.8,
+   "wpm": 0.0
+  },
+  {
+   "name": "axel-kinnear-animation-demo-reel-2026",
+   "source": "mmx",
+   "category": "2D character",
+   "realism": 1.0,
+   "duration": 57.6,
+   "real_cuts_per_min": 32.3,
+   "real_shot_median": 1.12,
+   "shots_under_0_5": 0.65,
+   "shots_over_2": 0.11,
+   "changes_per_min": 274.0,
+   "flicker_per_min": 50.0,
+   "still_share": 0.455,
+   "hold_s_per_min": 0.0,
+   "freezes_per_min": 402.5,
+   "hit_lift": 0.58,
+   "bpm": 129.2,
+   "grid_locked": false,
+   "lufs_i": -8.5,
+   "lra": 3.5,
+   "true_peak": 0.7,
+   "wpm": 0.0
+  },
+  {
+   "name": "billy-mpetha-billy-mpetha-2d-animation-reel",
+   "source": "mmx",
+   "category": "2D character",
+   "realism": 1.0,
+   "duration": 71.02,
+   "real_cuts_per_min": 19.4,
+   "real_shot_median": 1.96,
+   "shots_under_0_5": 0.17,
+   "shots_over_2": 0.33,
+   "changes_per_min": 87.0,
+   "flicker_per_min": 5.1,
+   "still_share": 0.268,
+   "hold_s_per_min": 0.0,
+   "freezes_per_min": 121.8,
+   "hit_lift": 0.75,
+   "bpm": 136.0,
+   "grid_locked": false,
+   "lufs_i": -25.4,
+   "lra": 11.4,
+   "true_peak": -14.2,
+   "wpm": 0.0
+  },
+  {
+   "name": "brymstudio-showreel",
+   "source": "mmx",
+   "category": "UI/SaaS",
+   "realism": 3.0,
+   "duration": 57.75,
+   "real_cuts_per_min": 26.0,
+   "real_shot_median": 1.92,
+   "shots_under_0_5": 0.12,
+   "shots_over_2": 0.42,
+   "changes_per_min": 43.6,
+   "flicker_per_min": 0.0,
+   "still_share": 0.23,
+   "hold_s_per_min": 1.7,
+   "freezes_per_min": 5.2,
+   "hit_lift": 1.14,
+   "bpm": 152.0,
+   "grid_locked": false,
+   "lufs_i": -14.5,
+   "lra": 7.2,
+   "true_peak": -0.9,
+   "wpm": 0.0
+  },
+  {
+   "name": "clay-showreel-2023",
+   "source": "mmx",
+   "category": "UI/SaaS",
+   "realism": 3.0,
+   "duration": 90.23,
+   "real_cuts_per_min": 31.3,
+   "real_shot_median": 1.11,
+   "shots_under_0_5": 0.04,
+   "shots_over_2": 0.31,
+   "changes_per_min": 45.9,
+   "flicker_per_min": 0.0,
+   "still_share": 0.405,
+   "hold_s_per_min": 2.1,
+   "freezes_per_min": 33.3,
+   "hit_lift": 1.91,
+   "bpm": 117.5,
+   "grid_locked": true,
+   "lufs_i": -10.2,
+   "lra": 4.7,
+   "true_peak": 2.0,
+   "wpm": 0.0
+  },
+  {
+   "name": "collins-showreel",
+   "source": "mmx",
+   "category": "brand identity",
+   "realism": 4.0,
+   "duration": 162.37,
+   "real_cuts_per_min": 65.8,
+   "real_shot_median": 0.58,
+   "shots_under_0_5": 0.44,
+   "shots_over_2": 0.07,
+   "changes_per_min": 107.9,
+   "flicker_per_min": 4.8,
+   "still_share": 0.399,
+   "hold_s_per_min": 3.2,
+   "freezes_per_min": 80.6,
+   "hit_lift": 1.6,
+   "bpm": 152.0,
+   "grid_locked": false,
+   "lufs_i": -18.2,
+   "lra": 8.4,
+   "true_peak": -2.4,
+   "wpm": 0.0
+  },
+  {
+   "name": "cub-studio-cub-studio-showreel",
+   "source": "mmx",
+   "category": "studio mix",
+   "realism": 2.0,
+   "duration": 91.67,
+   "real_cuts_per_min": 32.1,
+   "real_shot_median": 1.23,
+   "shots_under_0_5": 0.33,
+   "shots_over_2": 0.19,
+   "changes_per_min": 194.4,
+   "flicker_per_min": 9.2,
+   "still_share": 0.355,
+   "hold_s_per_min": 0.0,
+   "freezes_per_min": 432.0,
+   "hit_lift": 1.38,
+   "bpm": 123.0,
+   "grid_locked": false,
+   "lufs_i": -11.0,
+   "lra": 7.4,
+   "true_peak": 0.2,
+   "wpm": 0.0
+  },
+  {
+   "name": "daan-snels-daan-snels-reel-2026",
+   "source": "mmx",
+   "category": "studio mix",
+   "realism": 1.0,
+   "duration": 63.42,
+   "real_cuts_per_min": 38.8,
+   "real_shot_median": 1.04,
+   "shots_under_0_5": 0.24,
+   "shots_over_2": 0.16,
+   "changes_per_min": 94.6,
+   "flicker_per_min": 2.8,
+   "still_share": 0.334,
+   "hold_s_per_min": 4.0,
+   "freezes_per_min": 244.3,
+   "hit_lift": 1.1,
+   "bpm": 143.6,
+   "grid_locked": false,
+   "lufs_i": -13.8,
+   "lra": 6.6,
+   "true_peak": -2.4,
+   "wpm": 0.0
+  },
+  {
+   "name": "danzey-2025-video-editing-and-motion-graphics-showreel",
+   "source": "mmx",
+   "category": "mixed media",
+   "realism": 3.0,
+   "duration": 56.77,
+   "real_cuts_per_min": 50.7,
+   "real_shot_median": 0.92,
+   "shots_under_0_5": 0.24,
+   "shots_over_2": 0.12,
+   "changes_per_min": 118.4,
+   "flicker_per_min": 0.0,
+   "still_share": 0.047,
+   "hold_s_per_min": 0.0,
+   "freezes_per_min": 56.1,
+   "hit_lift": 1.0,
+   "bpm": 95.7,
+   "grid_locked": false,
+   "lufs_i": -11.8,
+   "lra": 4.9,
+   "true_peak": 0.2,
+   "wpm": 0.0
+  },
+  {
+   "name": "dase-boogie-showreel-2025",
+   "source": "mmx",
+   "category": "studio mix",
+   "realism": 3.0,
+   "duration": 63.02,
+   "real_cuts_per_min": 61.9,
+   "real_shot_median": 0.44,
+   "shots_under_0_5": 0.53,
+   "shots_over_2": 0.14,
+   "changes_per_min": 190.4,
+   "flicker_per_min": 0.0,
+   "still_share": 0.137,
+   "hold_s_per_min": 3.4,
+   "freezes_per_min": 42.9,
+   "hit_lift": 1.56,
+   "bpm": 80.7,
+   "grid_locked": false,
+   "lufs_i": -8.9,
+   "lra": 3.3,
+   "true_peak": -1.6,
+   "wpm": 0.0
+  },
+  {
+   "name": "denormalized-showreel",
+   "source": "mmx",
+   "category": "kinetic type",
+   "realism": 1.0,
+   "duration": 33.36,
+   "real_cuts_per_min": 57.6,
+   "real_shot_median": 0.36,
+   "shots_under_0_5": 0.68,
+   "shots_over_2": 0.17,
+   "changes_per_min": 172.7,
+   "flicker_per_min": 12.6,
+   "still_share": 0.652,
+   "hold_s_per_min": 6.3,
+   "freezes_per_min": 304.0,
+   "hit_lift": 0.75,
+   "bpm": 136.0,
+   "grid_locked": false,
+   "lufs_i": -8.5,
+   "lra": 2.4,
+   "true_peak": 3.9,
+   "wpm": 259.0
+  },
+  {
+   "name": "dnco-showreel",
+   "source": "mmx",
+   "category": "brand identity",
+   "realism": 3.0,
+   "duration": 51.71,
+   "real_cuts_per_min": 56.9,
+   "real_shot_median": 0.95,
+   "shots_under_0_5": 0.44,
+   "shots_over_2": 0.14,
+   "changes_per_min": 119.5,
+   "flicker_per_min": 0.0,
+   "still_share": 0.336,
+   "hold_s_per_min": 0.0,
+   "freezes_per_min": 116.1,
+   "hit_lift": 20.0,
+   "bpm": 117.5,
+   "grid_locked": false,
+   "lufs_i": -48.9,
+   "lra": 8.7,
+   "true_peak": -36.9,
+   "wpm": 2.0
+  },
+  {
+   "name": "doordash-design-connects",
+   "source": "mmx",
+   "category": "brand identity",
+   "realism": 3.0,
+   "duration": 66.18,
+   "real_cuts_per_min": 11.8,
+   "real_shot_median": 1.38,
+   "shots_under_0_5": 0.43,
+   "shots_over_2": 0.36,
+   "changes_per_min": 25.4,
+   "flicker_per_min": 0.0,
+   "still_share": 0.094,
+   "hold_s_per_min": 0.0,
+   "freezes_per_min": 4.5,
+   "hit_lift": 1.52,
+   "bpm": 143.6,
+   "grid_locked": false,
+   "lufs_i": -18.6,
+   "lra": 3.2,
+   "true_peak": -8.4,
+   "wpm": 101.0
+  },
+  {
+   "name": "elizabeth-laferriere-showreel",
+   "source": "mmx",
+   "category": "mixed media",
+   "realism": 3.0,
+   "duration": 62.46,
+   "real_cuts_per_min": 68.2,
+   "real_shot_median": 0.7,
+   "shots_under_0_5": 0.47,
+   "shots_over_2": 0.09,
+   "changes_per_min": 185.4,
+   "flicker_per_min": 6.7,
+   "still_share": 0.261,
+   "hold_s_per_min": 2.5,
+   "freezes_per_min": 231.5,
+   "hit_lift": 1.06,
+   "bpm": 117.5,
+   "grid_locked": false,
+   "lufs_i": -13.5,
+   "lra": 3.6,
+   "true_peak": -0.2,
+   "wpm": 0.0
+  },
+  {
+   "name": "fafa-zhu-showreel-2025",
+   "source": "mmx",
+   "category": "kinetic type",
+   "realism": 1.0,
+   "duration": 26.48,
+   "real_cuts_per_min": 99.7,
+   "real_shot_median": 0.33,
+   "shots_under_0_5": 0.67,
+   "shots_over_2": 0.04,
+   "changes_per_min": 269.6,
+   "flicker_per_min": 20.4,
+   "still_share": 0.172,
+   "hold_s_per_min": 3.5,
+   "freezes_per_min": 118.1,
+   "hit_lift": 1.22,
+   "bpm": 136.0,
+   "grid_locked": false,
+   "lufs_i": -14.5,
+   "lra": 2.1,
+   "true_peak": -2.0,
+   "wpm": 0.0
+  },
+  {
+   "name": "fiasco-showreel-2026",
+   "source": "mmx",
+   "category": "brand identity",
+   "realism": 3.0,
+   "duration": 82.1,
+   "real_cuts_per_min": 53.3,
+   "real_shot_median": 0.9,
+   "shots_under_0_5": 0.22,
+   "shots_over_2": 0.14,
+   "changes_per_min": 160.8,
+   "flicker_per_min": 0.0,
+   "still_share": 0.29,
+   "hold_s_per_min": 3.3,
+   "freezes_per_min": 282.1,
+   "hit_lift": 1.1,
+   "bpm": 83.4,
+   "grid_locked": false,
+   "lufs_i": -9.2,
+   "lra": 8.6,
+   "true_peak": 3.8,
+   "wpm": 0.0
+  },
+  {
+   "name": "for-different-showreel",
+   "source": "mmx",
+   "category": "brand identity",
+   "realism": 3.0,
+   "duration": 58.92,
+   "real_cuts_per_min": 51.9,
+   "real_shot_median": 0.5,
+   "shots_under_0_5": 0.63,
+   "shots_over_2": 0.13,
+   "changes_per_min": 152.7,
+   "flicker_per_min": 16.3,
+   "still_share": 0.128,
+   "hold_s_per_min": 0.0,
+   "freezes_per_min": 24.4,
+   "hit_lift": 0.8,
+   "bpm": 80.7,
+   "grid_locked": false,
+   "lufs_i": -21.1,
+   "lra": 8.9,
+   "true_peak": -10.0,
+   "wpm": 38.0
+  },
+  {
+   "name": "freyja-crisp-showreel-2026",
+   "source": "mmx",
+   "category": "kinetic type",
+   "realism": 3.0,
+   "duration": 31.0,
+   "real_cuts_per_min": 44.5,
+   "real_shot_median": 1.23,
+   "shots_under_0_5": 0.29,
+   "shots_over_2": 0.21,
+   "changes_per_min": 83.2,
+   "flicker_per_min": 0.0,
+   "still_share": 0.09,
+   "hold_s_per_min": 0.0,
+   "freezes_per_min": 87.3,
+   "hit_lift": 0.81,
+   "bpm": 129.2,
+   "grid_locked": false,
+   "lufs_i": -13.3,
+   "lra": 9.7,
+   "true_peak": 0.1,
+   "wpm": 0.0
+  },
+  {
+   "name": "gabriele-calvi-showreel-2024",
+   "source": "mmx",
+   "category": "2D character",
+   "realism": 1.0,
+   "duration": 70.06,
+   "real_cuts_per_min": 36.8,
+   "real_shot_median": 1.25,
+   "shots_under_0_5": 0.44,
+   "shots_over_2": 0.25,
+   "changes_per_min": 119.9,
+   "flicker_per_min": 14.6,
+   "still_share": 0.378,
+   "hold_s_per_min": 2.3,
+   "freezes_per_min": 332.2,
+   "hit_lift": 1.15,
+   "bpm": 103.4,
+   "grid_locked": false,
+   "lufs_i": -8.5,
+   "lra": 3.5,
+   "true_peak": 0.3,
+   "wpm": 54.0
+  },
+  {
+   "name": "guillotine-showreel",
+   "source": "mmx",
+   "category": "brand identity",
+   "realism": 2.0,
+   "duration": 42.05,
+   "real_cuts_per_min": 22.8,
+   "real_shot_median": 0.4,
+   "shots_under_0_5": 0.53,
+   "shots_over_2": 0.29,
+   "changes_per_min": 28.5,
+   "flicker_per_min": 0.0,
+   "still_share": 0.391,
+   "hold_s_per_min": 0.0,
+   "freezes_per_min": 4.3,
+   "hit_lift": 2.0,
+   "bpm": 95.7,
+   "grid_locked": false,
+   "lufs_i": -13.5,
+   "lra": 3.5,
+   "true_peak": -0.2,
+   "wpm": 0.0
+  },
+  {
+   "name": "henrique-barone-henrique-barone-reel-2023",
+   "source": "mmx",
+   "category": "2D character",
+   "realism": 1.0,
+   "duration": 115.39,
+   "real_cuts_per_min": 65.5,
+   "real_shot_median": 0.54,
+   "shots_under_0_5": 0.62,
+   "shots_over_2": 0.08,
+   "changes_per_min": 240.7,
+   "flicker_per_min": 26.0,
+   "still_share": 0.308,
+   "hold_s_per_min": 1.1,
+   "freezes_per_min": 303.8,
+   "hit_lift": 0.86,
+   "bpm": 107.7,
+   "grid_locked": false,
+   "lufs_i": -16.0,
+   "lra": 8.6,
+   "true_peak": -6.0,
+   "wpm": 1.0
+  },
+  {
+   "name": "huehaus",
+   "source": "mmx",
+   "category": "studio mix",
+   "realism": 2.0,
+   "duration": 34.24,
+   "real_cuts_per_min": 57.8,
+   "real_shot_median": 0.82,
+   "shots_under_0_5": 0.65,
+   "shots_over_2": 0.06,
+   "changes_per_min": 182.2,
+   "flicker_per_min": 54.3,
+   "still_share": 0.107,
+   "hold_s_per_min": 0.0,
+   "freezes_per_min": 91.1,
+   "hit_lift": 2.0,
+   "bpm": 99.4,
+   "grid_locked": false,
+   "lufs_i": -10.3,
+   "lra": 7.4,
+   "true_peak": 1.4,
+   "wpm": 0.0
+  },
+  {
+   "name": "james-boorman-james-boorman-reel",
+   "source": "mmx",
+   "category": "2D character",
+   "realism": 1.0,
+   "duration": 61.33,
+   "real_cuts_per_min": 27.4,
+   "real_shot_median": 1.88,
+   "shots_under_0_5": 0.21,
+   "shots_over_2": 0.36,
+   "changes_per_min": 126.2,
+   "flicker_per_min": 3.9,
+   "still_share": 0.448,
+   "hold_s_per_min": 0.0,
+   "freezes_per_min": 249.7,
+   "hit_lift": 1.58,
+   "bpm": 143.6,
+   "grid_locked": false,
+   "lufs_i": -6.7,
+   "lra": 1.5,
+   "true_peak": 0.6,
+   "wpm": 0.0
+  },
+  {
+   "name": "jan-gonzalez-motion-design-showreel-2026",
+   "source": "mmx",
+   "category": "mixed media",
+   "realism": 3.0,
+   "duration": 40.29,
+   "real_cuts_per_min": 49.1,
+   "real_shot_median": 0.58,
+   "shots_under_0_5": 0.44,
+   "shots_over_2": 0.26,
+   "changes_per_min": 144.5,
+   "flicker_per_min": 0.0,
+   "still_share": 0.067,
+   "hold_s_per_min": 2.2,
+   "freezes_per_min": 44.8,
+   "hit_lift": 0.78,
+   "bpm": 161.5,
+   "grid_locked": false,
+   "lufs_i": -10.7,
+   "lra": 3.7,
+   "true_peak": -0.8,
+   "wpm": 64.0
+  },
+  {
+   "name": "jasper-hilgers-reel",
+   "source": "mmx",
+   "category": "2D character",
+   "realism": 1.0,
+   "duration": 59.04,
+   "real_cuts_per_min": 42.7,
+   "real_shot_median": 0.88,
+   "shots_under_0_5": 0.39,
+   "shots_over_2": 0.2,
+   "changes_per_min": 117.9,
+   "flicker_per_min": 3.0,
+   "still_share": 0.299,
+   "hold_s_per_min": 0.0,
+   "freezes_per_min": 276.8,
+   "hit_lift": 1.29,
+   "bpm": 129.2,
+   "grid_locked": false,
+   "lufs_i": -10.4,
+   "lra": 7.2,
+   "true_peak": 0.4,
+   "wpm": 0.0
+  },
+  {
+   "name": "jitter-ai",
+   "source": "mmx",
+   "category": "UI/SaaS",
+   "realism": 3.0,
+   "duration": 48.11,
+   "real_cuts_per_min": 28.7,
+   "real_shot_median": 1.87,
+   "shots_under_0_5": 0.12,
+   "shots_over_2": 0.46,
+   "changes_per_min": 43.6,
+   "flicker_per_min": 0.0,
+   "still_share": 0.417,
+   "hold_s_per_min": 4.4,
+   "freezes_per_min": 12.5,
+   "hit_lift": 0.72,
+   "bpm": 103.4,
+   "grid_locked": false,
+   "lufs_i": -15.4,
+   "lra": 2.3,
+   "true_peak": 0.1,
+   "wpm": 163.0
+  },
+  {
+   "name": "john-flores-20xx-reel-john-flores",
+   "source": "mmx",
+   "category": "studio mix",
+   "realism": 3.0,
+   "duration": 112.04,
+   "real_cuts_per_min": 51.4,
+   "real_shot_median": 0.54,
+   "shots_under_0_5": 0.59,
+   "shots_over_2": 0.06,
+   "changes_per_min": 132.8,
+   "flicker_per_min": 19.3,
+   "still_share": 0.309,
+   "hold_s_per_min": 9.8,
+   "freezes_per_min": 102.9,
+   "hit_lift": 0.42,
+   "bpm": 89.1,
+   "grid_locked": false,
+   "lufs_i": -9.8,
+   "lra": 5.4,
+   "true_peak": 0.8,
+   "wpm": 82.0
+  },
+  {
+   "name": "jones-knowles-ritchie-showreel",
+   "source": "mmx",
+   "category": "brand identity",
+   "realism": 3.0,
+   "duration": 53.97,
+   "real_cuts_per_min": 71.2,
+   "real_shot_median": 0.4,
+   "shots_under_0_5": 0.64,
+   "shots_over_2": 0.09,
+   "changes_per_min": 151.2,
+   "flicker_per_min": 12.2,
+   "still_share": 0.32,
+   "hold_s_per_min": 7.7,
+   "freezes_per_min": 42.3,
+   "hit_lift": 1.9,
+   "bpm": 107.7,
+   "grid_locked": false,
+   "lufs_i": -8.6,
+   "lra": 7.0,
+   "true_peak": 0.6,
+   "wpm": 1.0
+  },
+  {
+   "name": "koto-agency",
+   "source": "mmx",
+   "category": "brand identity",
+   "realism": 3.0,
+   "duration": 63.17,
+   "real_cuts_per_min": 71.2,
+   "real_shot_median": 0.62,
+   "shots_under_0_5": 0.56,
+   "shots_over_2": 0.07,
+   "changes_per_min": 133.0,
+   "flicker_per_min": 13.3,
+   "still_share": 0.198,
+   "hold_s_per_min": 2.7,
+   "freezes_per_min": 39.0,
+   "hit_lift": 1.29,
+   "bpm": 86.1,
+   "grid_locked": false,
+   "lufs_i": -7.4,
+   "lra": 6.1,
+   "true_peak": 0.6,
+   "wpm": 0.0
+  },
+  {
+   "name": "kuya-sizzle-reel",
+   "source": "mmx",
+   "category": "brand identity",
+   "realism": 2.0,
+   "duration": 30.1,
+   "real_cuts_per_min": 31.9,
+   "real_shot_median": 1.46,
+   "shots_under_0_5": 0.35,
+   "shots_over_2": 0.41,
+   "changes_per_min": 195.3,
+   "flicker_per_min": 0.0,
+   "still_share": 0.046,
+   "hold_s_per_min": 0.0,
+   "freezes_per_min": 2.0,
+   "hit_lift": 0.83,
+   "bpm": 129.2,
+   "grid_locked": false,
+   "lufs_i": -10.1,
+   "lra": 8.6,
+   "true_peak": 0.3,
+   "wpm": 72.0
+  },
+  {
+   "name": "kyle-harter-kyle-harter-motion-reel",
+   "source": "mmx",
+   "category": "UI/SaaS",
+   "realism": 3.0,
+   "duration": 42.13,
+   "real_cuts_per_min": 35.6,
+   "real_shot_median": 1.02,
+   "shots_under_0_5": 0.19,
+   "shots_over_2": 0.27,
+   "changes_per_min": 104.0,
+   "flicker_per_min": 0.0,
+   "still_share": 0.224,
+   "hold_s_per_min": 0.0,
+   "freezes_per_min": 118.4,
+   "hit_lift": 1.39,
+   "bpm": 117.5,
+   "grid_locked": false,
+   "lufs_i": -22.3,
+   "lra": 4.9,
+   "true_peak": -10.3,
+   "wpm": 0.0
+  },
+  {
+   "name": "lana-simanenkova-showreel",
+   "source": "mmx",
+   "category": "2D character",
+   "realism": 0.0,
+   "duration": 53.1,
+   "real_cuts_per_min": 40.7,
+   "real_shot_median": 1.08,
+   "shots_under_0_5": 0.44,
+   "shots_over_2": 0.24,
+   "changes_per_min": 81.4,
+   "flicker_per_min": 4.5,
+   "still_share": 0.433,
+   "hold_s_per_min": 5.3,
+   "freezes_per_min": 246.4,
+   "hit_lift": 1.4,
+   "bpm": 123.0,
+   "grid_locked": false,
+   "lufs_i": -9.7,
+   "lra": 1.9,
+   "true_peak": -0.4,
+   "wpm": 0.0
+  },
+  {
+   "name": "launchanything-showreel",
+   "source": "mmx",
+   "category": "UI/SaaS",
+   "realism": 2.0,
+   "duration": 38.67,
+   "real_cuts_per_min": 21.7,
+   "real_shot_median": 2.54,
+   "shots_under_0_5": 0.07,
+   "shots_over_2": 0.67,
+   "changes_per_min": 46.5,
+   "flicker_per_min": 0.0,
+   "still_share": 0.233,
+   "hold_s_per_min": 4.2,
+   "freezes_per_min": 90.0,
+   "hit_lift": 0.67,
+   "bpm": 152.0,
+   "grid_locked": false,
+   "lufs_i": -9.2,
+   "lra": 3.0,
+   "true_peak": 0.5,
+   "wpm": 0.0
+  },
+  {
+   "name": "mckay-marshall-2026-reel",
+   "source": "mmx",
+   "category": "studio mix",
+   "realism": 3.0,
+   "duration": 42.18,
+   "real_cuts_per_min": 32.7,
+   "real_shot_median": 1.77,
+   "shots_under_0_5": 0.04,
+   "shots_over_2": 0.17,
+   "changes_per_min": 59.7,
+   "flicker_per_min": 0.0,
+   "still_share": 0.24,
+   "hold_s_per_min": 2.7,
+   "freezes_per_min": 122.5,
+   "hit_lift": 1.3,
+   "bpm": 117.5,
+   "grid_locked": false,
+   "lufs_i": -11.7,
+   "lra": 1.7,
+   "true_peak": -0.6,
+   "wpm": 0.0
+  },
+  {
+   "name": "motion-reel-studio-spot",
+   "source": "mmx",
+   "category": "kinetic type",
+   "realism": 1.0,
+   "duration": 41.47,
+   "real_cuts_per_min": 4.3,
+   "real_shot_median": 12.73,
+   "shots_under_0_5": 0.25,
+   "shots_over_2": 0.75,
+   "changes_per_min": 15.9,
+   "flicker_per_min": 0.0,
+   "still_share": 0.341,
+   "hold_s_per_min": 6.1,
+   "freezes_per_min": 14.5,
+   "hit_lift": 0.0,
+   "bpm": 112.3,
+   "grid_locked": false,
+   "lufs_i": -18.2,
+   "lra": 4.4,
+   "true_peak": -0.4,
+   "wpm": 0.0
+  },
+  {
+   "name": "motto-2022-work-reel",
+   "source": "mmx",
+   "category": "brand identity",
+   "realism": 3.0,
+   "duration": 114.1,
+   "real_cuts_per_min": 43.6,
+   "real_shot_median": 1.19,
+   "shots_under_0_5": 0.14,
+   "shots_over_2": 0.11,
+   "changes_per_min": 78.4,
+   "flicker_per_min": 1.6,
+   "still_share": 0.239,
+   "hold_s_per_min": 2.8,
+   "freezes_per_min": 17.4,
+   "hit_lift": 1.33,
+   "bpm": 103.4,
+   "grid_locked": false,
+   "lufs_i": -9.3,
+   "lra": 6.7,
+   "true_peak": 2.2,
+   "wpm": 0.0
+  },
+  {
+   "name": "motto-2025-showreel",
+   "source": "mmx",
+   "category": "brand identity",
+   "realism": 4.0,
+   "duration": 58.12,
+   "real_cuts_per_min": 53.7,
+   "real_shot_median": 0.75,
+   "shots_under_0_5": 0.21,
+   "shots_over_2": 0.06,
+   "changes_per_min": 72.3,
+   "flicker_per_min": 0.0,
+   "still_share": 0.546,
+   "hold_s_per_min": 4.6,
+   "freezes_per_min": 35.1,
+   "hit_lift": 2.67,
+   "bpm": 123.0,
+   "grid_locked": true,
+   "lufs_i": -12.8,
+   "lra": 7.8,
+   "true_peak": -0.3,
+   "wpm": 0.0
+  },
+  {
+   "name": "mtv-os-reel",
+   "source": "mmx",
+   "category": "mixed media",
+   "realism": 3.0,
+   "duration": 124.69,
+   "real_cuts_per_min": 30.3,
+   "real_shot_median": 1.22,
+   "shots_under_0_5": 0.39,
+   "shots_over_2": 0.27,
+   "changes_per_min": 65.4,
+   "flicker_per_min": 2.9,
+   "still_share": 0.185,
+   "hold_s_per_min": 1.1,
+   "freezes_per_min": 58.2,
+   "hit_lift": 1.21,
+   "bpm": 129.2,
+   "grid_locked": false,
+   "lufs_i": -8.5,
+   "lra": 4.4,
+   "true_peak": 1.0,
+   "wpm": 100.0
+  },
+  {
+   "name": "murilo-almeida-murilo-reel",
+   "source": "mmx",
+   "category": "studio mix",
+   "realism": 3.0,
+   "duration": 50.01,
+   "real_cuts_per_min": 45.6,
+   "real_shot_median": 0.71,
+   "shots_under_0_5": 0.44,
+   "shots_over_2": 0.1,
+   "changes_per_min": 115.2,
+   "flicker_per_min": 0.0,
+   "still_share": 0.352,
+   "hold_s_per_min": 1.9,
+   "freezes_per_min": 52.8,
+   "hit_lift": 1.91,
+   "bpm": 112.3,
+   "grid_locked": false,
+   "lufs_i": -18.8,
+   "lra": 8.7,
+   "true_peak": -2.7,
+   "wpm": 0.0
+  },
+  {
+   "name": "oh-nice-studio-showreel",
+   "source": "mmx",
+   "category": "brand identity",
+   "realism": 2.0,
+   "duration": 49.49,
+   "real_cuts_per_min": 42.4,
+   "real_shot_median": 1.27,
+   "shots_under_0_5": 0.06,
+   "shots_over_2": 0.11,
+   "changes_per_min": 69.1,
+   "flicker_per_min": 0.0,
+   "still_share": 0.314,
+   "hold_s_per_min": 0.0,
+   "freezes_per_min": 77.7,
+   "hit_lift": 2.71,
+   "bpm": 161.5,
+   "grid_locked": true,
+   "lufs_i": -10.0,
+   "lra": 3.0,
+   "true_peak": -0.2,
+   "wpm": 0.0
+  },
+  {
+   "name": "ok-sizzle-reel",
+   "source": "mmx",
+   "category": "mixed media",
+   "realism": 3.0,
+   "duration": 30.02,
+   "real_cuts_per_min": 62.0,
+   "real_shot_median": 0.65,
+   "shots_under_0_5": 0.49,
+   "shots_over_2": 0.07,
+   "changes_per_min": 159.9,
+   "flicker_per_min": 18.0,
+   "still_share": 0.196,
+   "hold_s_per_min": 0.0,
+   "freezes_per_min": 146.4,
+   "hit_lift": 1.91,
+   "bpm": 103.4,
+   "grid_locked": false,
+   "lufs_i": -14.4,
+   "lra": 4.0,
+   "true_peak": 0.3,
+   "wpm": 42.0
+  },
+  {
+   "name": "oliver-sin-oliver-sin-good-sin-reel-2023",
+   "source": "mmx",
+   "category": "2D character",
+   "realism": 1.0,
+   "duration": 69.97,
+   "real_cuts_per_min": 23.2,
+   "real_shot_median": 1.6,
+   "shots_under_0_5": 0.07,
+   "shots_over_2": 0.32,
+   "changes_per_min": 62.6,
+   "flicker_per_min": 0.0,
+   "still_share": 0.41,
+   "hold_s_per_min": 6.7,
+   "freezes_per_min": 173.3,
+   "hit_lift": 1.25,
+   "bpm": 172.3,
+   "grid_locked": false,
+   "lufs_i": -14.2,
+   "lra": 11.7,
+   "true_peak": -0.0,
+   "wpm": 0.0
+  },
+  {
+   "name": "ordinary-folk-reel-ii-2023",
+   "source": "mmx",
+   "category": "studio mix",
+   "realism": 1.0,
+   "duration": 91.88,
+   "real_cuts_per_min": 37.2,
+   "real_shot_median": 0.96,
+   "shots_under_0_5": 0.32,
+   "shots_over_2": 0.22,
+   "changes_per_min": 118.9,
+   "flicker_per_min": 6.5,
+   "still_share": 0.259,
+   "hold_s_per_min": 3.6,
+   "freezes_per_min": 227.3,
+   "hit_lift": null,
+   "bpm": null,
+   "grid_locked": true,
+   "lufs_i": null,
+   "lra": null,
+   "true_peak": null,
+   "wpm": 0.0
+  },
+  {
+   "name": "ravie-ravies-2025-showreel",
+   "source": "mmx",
+   "category": "studio mix",
+   "realism": 3.0,
+   "duration": 47.3,
+   "real_cuts_per_min": 38.1,
+   "real_shot_median": 0.96,
+   "shots_under_0_5": 0.38,
+   "shots_over_2": 0.2,
+   "changes_per_min": 133.2,
+   "flicker_per_min": 11.4,
+   "still_share": 0.069,
+   "hold_s_per_min": 0.0,
+   "freezes_per_min": 3.8,
+   "hit_lift": 0.88,
+   "bpm": 129.2,
+   "grid_locked": false,
+   "lufs_i": -8.6,
+   "lra": 3.5,
+   "true_peak": 0.3,
+   "wpm": 10.0
+  },
+  {
+   "name": "riccardo-agostinelli-showreel-2025",
+   "source": "mmx",
+   "category": "kinetic type",
+   "realism": 2.0,
+   "duration": 60.8,
+   "real_cuts_per_min": 223.0,
+   "real_shot_median": 0.23,
+   "shots_under_0_5": 0.94,
+   "shots_over_2": 0.0,
+   "changes_per_min": 404.6,
+   "flicker_per_min": 32.6,
+   "still_share": 0.135,
+   "hold_s_per_min": 2.1,
+   "freezes_per_min": 157.9,
+   "hit_lift": 1.11,
+   "bpm": 110.0,
+   "grid_locked": false,
+   "lufs_i": -9.2,
+   "lra": 2.0,
+   "true_peak": 0.4,
+   "wpm": 0.0
+  },
+  {
+   "name": "sam-mularczyk-motion-design-reel-2025",
+   "source": "mmx",
+   "category": "studio mix",
+   "realism": 2.0,
+   "duration": 59.05,
+   "real_cuts_per_min": 63.0,
+   "real_shot_median": 0.67,
+   "shots_under_0_5": 0.43,
+   "shots_over_2": 0.12,
+   "changes_per_min": 144.3,
+   "flicker_per_min": 6.1,
+   "still_share": 0.149,
+   "hold_s_per_min": 0.0,
+   "freezes_per_min": 163.7,
+   "hit_lift": 1.38,
+   "bpm": 117.5,
+   "grid_locked": false,
+   "lufs_i": -10.7,
+   "lra": 4.6,
+   "true_peak": -0.0,
+   "wpm": 143.0
+  },
+  {
+   "name": "sander-van-dijk-reel-sander-van-dijk",
+   "source": "mmx",
+   "category": "studio mix",
+   "realism": 1.0,
+   "duration": 89.69,
+   "real_cuts_per_min": 37.5,
+   "real_shot_median": 1.23,
+   "shots_under_0_5": 0.14,
+   "shots_over_2": 0.28,
+   "changes_per_min": 61.5,
+   "flicker_per_min": 0.0,
+   "still_share": 0.3,
+   "hold_s_per_min": 1.0,
+   "freezes_per_min": 67.6,
+   "hit_lift": 0.71,
+   "bpm": 112.3,
+   "grid_locked": false,
+   "lufs_i": -8.4,
+   "lra": 2.9,
+   "true_peak": 1.7,
+   "wpm": 76.0
+  },
+  {
+   "name": "shawn-hight-reel-cool-sht",
+   "source": "mmx",
+   "category": "studio mix",
+   "realism": 2.0,
+   "duration": 70.64,
+   "real_cuts_per_min": 79.0,
+   "real_shot_median": 0.29,
+   "shots_under_0_5": 0.67,
+   "shots_over_2": 0.06,
+   "changes_per_min": 242.9,
+   "flicker_per_min": 26.3,
+   "still_share": 0.184,
+   "hold_s_per_min": 3.0,
+   "freezes_per_min": 174.2,
+   "hit_lift": 1.5,
+   "bpm": 136.0,
+   "grid_locked": false,
+   "lufs_i": -12.2,
+   "lra": 5.4,
+   "true_peak": 0.7,
+   "wpm": 0.0
+  },
+  {
+   "name": "taylor-yontz-showreel-2026",
+   "source": "mmx",
+   "category": "2D character",
+   "realism": 2.0,
+   "duration": 90.01,
+   "real_cuts_per_min": 54.7,
+   "real_shot_median": 0.79,
+   "shots_under_0_5": 0.32,
+   "shots_over_2": 0.08,
+   "changes_per_min": 144.0,
+   "flicker_per_min": 8.7,
+   "still_share": 0.266,
+   "hold_s_per_min": 1.8,
+   "freezes_per_min": 210.1,
+   "hit_lift": 1.12,
+   "bpm": 107.7,
+   "grid_locked": false,
+   "lufs_i": -13.9,
+   "lra": 4.9,
+   "true_peak": -1.7,
+   "wpm": 49.0
+  },
+  {
+   "name": "the-furrow-the-furrow-reel",
+   "source": "mmx",
+   "category": "studio mix",
+   "realism": 2.0,
+   "duration": 78.06,
+   "real_cuts_per_min": 50.7,
+   "real_shot_median": 0.5,
+   "shots_under_0_5": 0.32,
+   "shots_over_2": 0.1,
+   "changes_per_min": 103.8,
+   "flicker_per_min": 3.1,
+   "still_share": 0.121,
+   "hold_s_per_min": 0.0,
+   "freezes_per_min": 76.1,
+   "hit_lift": 0.95,
+   "bpm": 95.7,
+   "grid_locked": true,
+   "lufs_i": -9.2,
+   "lra": 2.0,
+   "true_peak": 0.6,
+   "wpm": 0.0
+  },
+  {
+   "name": "tonik-showreel-2026",
+   "source": "mmx",
+   "category": "UI/SaaS",
+   "realism": 2.0,
+   "duration": 42.05,
+   "real_cuts_per_min": 10.0,
+   "real_shot_median": 4.44,
+   "shots_under_0_5": 0.0,
+   "shots_over_2": 0.75,
+   "changes_per_min": 22.8,
+   "flicker_per_min": 0.0,
+   "still_share": 0.317,
+   "hold_s_per_min": 3.9,
+   "freezes_per_min": 2.9,
+   "hit_lift": 1.43,
+   "bpm": 161.5,
+   "grid_locked": false,
+   "lufs_i": -9.2,
+   "lra": 3.9,
+   "true_peak": 0.7,
+   "wpm": 6.0
+  },
+  {
+   "name": "very-true-story-very-true-story-2026-reel",
+   "source": "mmx",
+   "category": "2D character",
+   "realism": 1.0,
+   "duration": 66.65,
+   "real_cuts_per_min": 49.5,
+   "real_shot_median": 0.92,
+   "shots_under_0_5": 0.4,
+   "shots_over_2": 0.19,
+   "changes_per_min": 192.6,
+   "flicker_per_min": 5.4,
+   "still_share": 0.538,
+   "hold_s_per_min": 0.0,
+   "freezes_per_min": 318.9,
+   "hit_lift": 1.75,
+   "bpm": 129.2,
+   "grid_locked": false,
+   "lufs_i": -22.8,
+   "lra": 4.1,
+   "true_peak": -11.5,
+   "wpm": 43.0
+  },
+  {
+   "name": "wednesday-studio-showreel",
+   "source": "mmx",
+   "category": "brand identity",
+   "realism": 3.0,
+   "duration": 89.81,
+   "real_cuts_per_min": 34.7,
+   "real_shot_median": 1.03,
+   "shots_under_0_5": 0.19,
+   "shots_over_2": 0.25,
+   "changes_per_min": 115.6,
+   "flicker_per_min": 0.0,
+   "still_share": 0.371,
+   "hold_s_per_min": 1.0,
+   "freezes_per_min": 62.1,
+   "hit_lift": 1.19,
+   "bpm": 95.7,
+   "grid_locked": false,
+   "lufs_i": -11.5,
+   "lra": 2.2,
+   "true_peak": 0.5,
+   "wpm": 0.0
+  },
+  {
+   "name": "ref01 Linear — brand film",
+   "source": "ours",
+   "category": "01 Elegant",
+   "energy": 2,
+   "duration": 26.5,
+   "real_cuts_per_min": 11.3,
+   "still_share": 0.369,
+   "bpm": 129.2
+  },
+  {
+   "name": "ref02 OpenAI — brand film",
+   "source": "ours",
+   "category": "01 Elegant",
+   "energy": 2,
+   "duration": 110.0,
+   "real_cuts_per_min": 31.6,
+   "still_share": 0.802,
+   "bpm": 95.7
+  },
+  {
+   "name": "ref03 Claude Fable 5.5 — launch film",
+   "source": "ours",
+   "category": "01 Elegant",
+   "energy": 1,
+   "duration": 62.5,
+   "real_cuts_per_min": 6.7,
+   "still_share": 0.673,
+   "bpm": 99.4
+  },
+  {
+   "name": "ref04 Health care consumers — explainer",
+   "source": "ours",
+   "category": "04 Mixed media (proposed)",
+   "energy": 2,
+   "duration": 155.3,
+   "real_cuts_per_min": 3.1,
+   "still_share": 0.155,
+   "bpm": 89.1
+  },
+  {
+   "name": "ref05 OpenToscana — explainer",
+   "source": "ours",
+   "category": "03 Character",
+   "energy": 1,
+   "duration": 108.5,
+   "real_cuts_per_min": 4.4,
+   "still_share": 0.663,
+   "bpm": 117.5
+  },
+  {
+   "name": "ref06 AchX Studio — launch-video service promo",
+   "source": "ours",
+   "category": "02 Playful reel",
+   "energy": 2,
+   "duration": 64.4,
+   "real_cuts_per_min": 24.2,
+   "still_share": 0.393,
+   "bpm": 117.5
+  },
+  {
+   "name": "ref07 Vercel Ship LDN — brand/event sizzle",
+   "source": "ours",
+   "category": "01 Elegant",
+   "energy": 2,
+   "duration": 60.6,
+   "real_cuts_per_min": 60.4,
+   "still_share": 0.695,
+   "bpm": 99.4
+  },
+  {
+   "name": "ref08 motionmaxxing — agent skill type teaser",
+   "source": "ours",
+   "category": "01 Elegant",
+   "energy": 1,
+   "duration": 20.0,
+   "real_cuts_per_min": 0.0,
+   "still_share": 0.783,
+   "bpm": 89.1
+  },
+  {
+   "name": "ref09 aratama 'KAMI CIRCUIT 神回路' — vertical trailer",
+   "source": "ours",
+   "category": "02 Playful reel",
+   "energy": 4,
+   "duration": 28.4,
+   "real_cuts_per_min": 86.7,
+   "still_share": 0.062,
+   "bpm": 136.0
+  },
+  {
+   "name": "ref10 Claude, motion designer — self-promo reel",
+   "source": "ours",
+   "category": "02 Playful reel",
+   "energy": 3,
+   "duration": 15.1,
+   "real_cuts_per_min": 43.8,
+   "still_share": 0.192,
+   "bpm": 129.2
+  },
+  {
+   "name": "ref11 Helium browser — UI update teaser",
+   "source": "ours",
+   "category": "01 Elegant",
+   "energy": 2,
+   "duration": 11.4,
+   "real_cuts_per_min": 26.2,
+   "still_share": 0.563,
+   "bpm": null
+  },
+  {
+   "name": "ref12 Blueprint — iPod patent / x-ray sizzle",
+   "source": "ours",
+   "category": "04 Mixed media (proposed)",
+   "energy": 3,
+   "duration": 17.2,
+   "real_cuts_per_min": 122.2,
+   "still_share": 0.558,
+   "bpm": 103.4
+  },
+  {
+   "name": "ref13 1984 (Orwell) — typographic zoom-through trailer",
+   "source": "ours",
+   "category": "01 Elegant",
+   "energy": 3,
+   "duration": 15.1,
+   "real_cuts_per_min": 19.8,
+   "still_share": 0.444,
+   "bpm": 112.3
+  },
+  {
+   "name": "ref14 Osmo Studio — word-per-shot launch teaser",
+   "source": "ours",
+   "category": "02 Playful reel",
+   "energy": 2,
+   "duration": 21.6,
+   "real_cuts_per_min": 33.3,
+   "still_share": 0.559,
+   "bpm": 107.7
+  },
+  {
+   "name": "ref15 Payy — fintech brand identity film",
+   "source": "ours",
+   "category": "01 Elegant",
+   "energy": 2,
+   "duration": 38.6,
+   "real_cuts_per_min": 28.0,
+   "still_share": 0.455,
+   "bpm": 143.6
+  },
+  {
+   "name": "ref16 Hyundai i10 — #i10inside game teaser",
+   "source": "ours",
+   "category": "02 Playful reel",
+   "energy": 3,
+   "duration": 60.0,
+   "real_cuts_per_min": 15.0,
+   "still_share": 0.226,
+   "bpm": 117.5
+  },
+  {
+   "name": "ref17 Film Brazil — retro infographic explainer with a Brazil mascot",
+   "source": "ours",
+   "category": "03 Character",
+   "energy": 2,
+   "duration": 186.8,
+   "real_cuts_per_min": 8.0,
+   "still_share": 0.537,
+   "bpm": 129.2
+  },
+  {
+   "name": "ref18 PNC Bank \"Teamwork\" — 30 s brand spot",
+   "source": "ours",
+   "category": "03 Character",
+   "energy": 2,
+   "duration": 30.0,
+   "real_cuts_per_min": 20.0,
+   "still_share": 0.265,
+   "bpm": 136.0
+  },
+  {
+   "name": "ref19 CEAL — Energy integration event opener",
+   "source": "ours",
+   "category": "01 Elegant",
+   "energy": 2,
+   "duration": 94.6,
+   "real_cuts_per_min": 5.1,
+   "still_share": 0.491,
+   "bpm": 129.2
+  },
+  {
+   "name": "ref20 Volkswagen “Think Blue” (Sehsucht) — monochrome 3D city brand film",
+   "source": "ours",
+   "category": "01 Elegant",
+   "energy": 3,
+   "duration": 162.0,
+   "real_cuts_per_min": 12.6,
+   "still_share": 0.053,
+   "bpm": 99.4
+  }
+ ]
+}

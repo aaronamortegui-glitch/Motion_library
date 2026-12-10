@@ -38,6 +38,11 @@ shutil.rmtree(ROOT / "research/_mcp_test", ignore_errors=True)   # earlier runs 
 TMP = ROOT / "research/_mcp_test" / time.strftime("%Y%m%d-%H%M%S"); TMP.mkdir(parents=True, exist_ok=True)
 PHOTO = TMP / "product_car_side.jpg"; shutil.copy(ROOT / "research/tests/fixtures/product_car_side.jpg", PHOTO)
 BED = TMP / "bed.wav"; subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(ROOT / "library/sound/bed-pulse.ogg"), str(BED)], check=True)   # AE takes no OGG
+CLIP = TMP / "cuts.mp4"   # three colour shots: pace_check must find 2 cuts
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=red:s=320x180:r=30:d=1", "-f", "lavfi", "-i", "color=blue:s=320x180:r=30:d=1",
+                "-f", "lavfi", "-i", "testsrc=s=320x180:r=30:d=1", "-filter_complex", "[0][1][2]concat=n=3:v=1[v]", "-map", "[v]", "-pix_fmt", "yuv420p", str(CLIP)], check=True)
+MIX = TMP / "mix.json"; MIX.write_text(json.dumps({"duration": 4, "out": "mix_out", "music": {"file": BED.name, "fade_out": 0.5},
+                                                   "sfx": [{"t": 1.0, "file": BED.name, "db": -12}]}), encoding="utf-8")
 subprocess.run([sys.executable, str(ROOT / "tools/brand.py"), "new", "mcp-test", "--name", "MCP Test", "--dir", str(TMP / "brand")],
                capture_output=True, cwd=ROOT)
 NO_GPU = "ComfyUI's Python not found"   # matte needs the local InSPyReNet setup: elsewhere these two are skipped, not failed
@@ -143,6 +148,9 @@ v.addProperty("ADBE Vector Shape - Rect"); v.addProperty("ADBE Vector Graphic - 
     ("run_jsx", {"code": f'''var c = null; for (var i = 1; i <= app.project.numItems; i++) if (app.project.item(i).name === "{COMP}") c = app.project.item(i);
 var L = c.layers.add(app.project.importFile(new ImportOptions(new File({json.dumps(BED.as_posix())})))); L.name = "Bed"; return "bed ok";'''}, lambda t: "bed ok" in t),
     ("audio_markers", {"layer": "Bed", "mode": "beats", "comp": COMP}, lambda t: "beat markers on Bed" in t and "BPM" in t),
+    ("audio_markers", {"layer": "Bed", "mode": "cuts", "comp": COMP}, lambda t: "on Bed" in t),
+    ("pace_check", {"video": str(CLIP)}, lambda t: "real_cuts_per_min" in t),
+    ("mix_audio", {"spec": str(MIX), "comp": COMP}, lambda t: "LUFS" in t and "stem layers in" in t),
     ("add_sound", {"comp": COMP}, lambda t: f"Motion DNA sound in {COMP}" in t or "nothing on screen calls for a sound" in t),
     ("record_screen", {}, lambda t: "recording" in t or "not reachable" in t),   # OBS closed: says how to open it
     ("run_jsx", {"code": f'for (var i = app.project.numItems; i >= 1; i--) {{ var it = app.project.item(i); if (it.name === "{COMP}" || it.name.indexOf("{COMP} · ") === 0 || (it instanceof FootageItem && it.file && (it.file.fsName.indexOf("_mcp_test") >= 0 || it.file.fsName.indexOf("assets.free") >= 0 || it.file.fsName.indexOf("gl_mattes") >= 0 || it.file.fsName.indexOf("web_fx") >= 0 || it.file.fsName.indexOf("{COMP}_mdna_sound") >= 0)) || (it instanceof FootageItem && /^(TR · |BG · |LK · )/.test(it.name))) it.remove(); }} return "removed";'}, lambda t: "removed" in t),

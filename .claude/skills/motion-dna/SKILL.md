@@ -128,6 +128,18 @@ Animation Composer's asset packs (≈300 SFX, light leaks, grain, film burns, VH
   spoken phrase and returns the timing table; `audio_markers(layer=<music>, mode="beats", every=2)` gives the beat grid.
   Cuts, word reveals and hero moves land on those markers; `duck=<music>` lowers the music under the voice. Keep a voice
   near 2 to 2.5 words per second and start the first word around 1 s in.
+- **Pick one sync lock and name it in the pitch.** Grid (every shot a whole number of beats; `mode="bars"`), hit (cuts on
+  the strong hits; `mode="cuts"` gives them already 2 frames early: cut before the hit, never after) or phrase (cuts on the
+  voice-over). Put the big moments on the measured `mode="drops"`: generated music rarely drops where the prompt asked;
+  `python tools/audio_markers.py scan <tracks>` picks among candidates by numbers.
+- **Pace from numbers, not adjectives.** Before pitching, read the group that fits in `library/pace_norms.json` (a fast
+  brand reel: 45-75 real cuts/min, median shot 0.5-0.9 s, 120-190 picture changes/min; most reels have no voice-over;
+  a VO film runs 100-165 words/min). A dead hold (nothing moving for 1.5 s or more, the norm's definition) needs something moving inside it; `motion_qa`'s
+  3 s frozen-frame check is the hard floor. After a preview render,
+  `pace_check(video=…, profile=…)` scores it and draws the timeline; fix holds, pace or sync and check again.
+- **Mix last, from data.** `mix_audio(spec=<mix.json>)`: VO phrases, music ducked under them (-12 to -15 dB under dense
+  music), a 0.3-0.5 s music stop before one drop or before the logo, -14 LUFS for a VO film (-10/-11 for a music-only
+  reel), -1 dBTP. Read the "VO over music on speech" line: a median of 10 dB or more.
 - **End poses first.** Agree on the last frame of each scene (Figma storyboard, or `render_frame`) before animating
   the moves between them. Every final pose holds at least 1 s.
 - **Timing on the tokens.** Entrances Arrive or Sweep, exits Glide, micro-moves Tick or Blink, staggers 2 to 4 frames

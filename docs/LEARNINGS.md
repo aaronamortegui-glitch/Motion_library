@@ -552,6 +552,17 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
   refined, 99.8, so a grid does not drift over a minute), and the phase that lands on the most onset energy. Phrases:
   silence below −40 dB relative to the loudest 10 ms for 0.12 s (silencedetect's rule, relative so a quiet take still
   splits). Ducking in AE: Audio Levels keys −9 dB, 0.12 s attack, 0.35 s release, phrases closer than 0.6 s stay ducked.
+- **Hit markers landed ~35 ms early, so "2 frames before the hit" cuts were 3 frames early** (2026-12-09). Spectral flux
+  rises as soon as the hit enters the 1024-sample window, before it lands → `audio_markers.hits` adds the window lag
+  (measured on clicks at known times: 0.464 s → 0.499 s). Check onset tools on a click track before trusting a lock.
+- **Re-mixing into a folder After Effects had imported from failed** (`WinError 32`: AE keeps imported audio open, and
+  would also show its cached copy) → `audio_mix` writes each round to a new `mix_vNN` folder; `mix_audio` swaps the stem
+  layers, removes the old stem items and mutes (never deletes) the raw VO and music it mixed.
+- **A sample limiter does not hold a true-peak ceiling** on dense music (−0.9 dBTP against −1): inter-sample peaks →
+  measure at 4x and trim inside the loudness loop. Dense or sparse tracks may not reach the LUFS target under the
+  ceiling; say so in the report instead of pushing the limiter.
+- **Regular "freezes" every ~5 frames are pulldown**, not a stalled render: 24 or 25 fps footage in a 30 fps comp
+  repeats a frame every 4-6 frames (Conair film, 11-14 s) → match the comp to the footage, or Frame Blending.
 
 ## 7. Repo hygiene
 - All repo content is **English** (code, UI, docs, commits).
