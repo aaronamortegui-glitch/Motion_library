@@ -657,7 +657,102 @@ def t_suggest_mix(role="enter", target="title", tones=None, energy=None, avoid=N
     return "\n".join(lines) if moves else "No preset for that role/target: it is a gap (create it, see CONTRIBUTING.md §8)."
 
 
-def t_list_assets(type=None, category=None, query=None, limit=60):
+def _project_folder():
+    """The folder of the open .aep (where downloads, sound/ and credits.json go), else renders/ for an unsaved project."""
+    try:
+        aep = run_jsx("return app.project.file ? app.project.file.parent.fsName : '';", includes=()).strip()
+    except RuntimeError:
+        aep = ""
+    return pathlib.Path(aep) if aep else ROOT / "renders"
+
+
+def _credit(entry, folder=None):
+    """Records outside material in the project's credits.json (tools/credits.py). Never breaks the tool that called it."""
+    try:
+        import credits
+        if callable(entry):
+            entry = entry()
+        folder = pathlib.Path(folder) if folder else _project_folder()
+        e = credits.add(folder, entry)
+        L = credits.LICENSES[e["license"]]
+        warn = (" · ✗ NonCommercial: not for client work" if L.get("nc") else " · ✗ license unknown: record it before delivery" if e["license"] == "unknown"
+                else " · credit required (in the end credits)" if L.get("credit") else "")
+        return f"\ncredit: {e.get('title') or e.get('file') or e.get('id')} · {e.get('source', '?')} · {e['license']}{warn} → {credits.path_of(folder).as_posix()}"
+    except Exception as ex:   # noqa: BLE001  a credit must never undo the import
+        return f"\n(credits.json not updated: {ex})"
+
+
+def _derived_credit(src, dst, via):
+    """A file made from another (a matte, a cut-out) carries the license of its source: a matte of a NonCommercial clip is
+    still NonCommercial. The source's recorded entry wins over what its path tells."""
+    import credits
+    folder = _project_folder()
+    s = str(pathlib.Path(src).resolve()).lower()
+    rec = next((e for e in credits.load(folder)["items"] if e.get("file") and
+                str((pathlib.Path(e["file"]) if pathlib.Path(e["file"]).is_absolute() else folder / e["file"]).resolve()).lower() == s), None)
+    base = rec or credits.classify(src)
+    keep = {k: base[k] for k in ("license", "license_url", "author", "url", "model") if base.get(k)}
+    return {**keep, "kind": "video", "file": str(dst), "source": f"{via} of {pathlib.Path(src).name} ({base.get('source', '?')})",
+            "title": pathlib.Path(dst).stem, "via": via}
+
+
+def _asset_line(name):
+    f = ROOT / "library" / "ASSETS.local.txt"
+    if f.exists():
+        for line in f.read_text(encoding="utf-8").splitlines():
+            c = line.split("|")
+            if len(c) >= 3 and not line.startswith("#") and c[2] == name:
+                return c
+    return None
+
+
+def _asset_credit(name, type):
+    """The credit of a local pack asset: a free pack's LICENSE.txt (CC0), else a licensed Animation Composer pack."""
+    import credits
+    c = _asset_line(name)
+    flags, rel_path = (c[6].split(",") if c and len(c) > 6 else []), (c[7] if c and len(c) > 7 else "")
+    kind = {"music": "music", "vfx": "vfx", "overlay": "overlay"}.get(type, "sfx")
+    if "cc0" in flags:
+        e = credits.classify(ROOT / rel_path) if rel_path else {}
+        if credits.norm_license(e.get("license")) == "unknown" or e.get("source") in (None, "", "Motion DNA", "local file"):
+            pack = rel_path.split("/")[1] if rel_path.count("/") >= 1 else "free pack"
+            e = {"source": f"{pack} (assets.free)", "license": "CC0"}
+        return {**e, "id": f"pack:{name}", "kind": kind, "title": name, "file": "", "via": "add_asset"}
+    return {"id": f"pack:{name}", "kind": kind, "title": name, "source": "Animation Composer asset pack", "license": "single-user", "via": "add_asset"}
+
+
+def t_list_assets(type=None, category=None, query=None, limit=60, source="local", license="cc0", min_s=None, max_s=None, preview=None):
+    if preview is not None:   # one Freesound sound's preview MP3, saved on this machine for the user to listen to
+        import freesound
+        try:
+            int(str(preview).split(":")[-1])
+        except ValueError:
+            return f"preview takes a Freesound id (a number, or freesound:<id>), not {preview!r}"
+        try:
+            return f"preview of freesound:{int(str(preview).split(':')[-1])} saved at {freesound.preview(str(preview).split(':')[-1]).as_posix()} (open it to listen)"
+        except freesound.NoKey:
+            return "No Freesound key on this machine (the owner saves it with: python tools/freesound.py key). Use the local packs: list_assets without source."
+        except Exception as e:   # noqa: BLE001  offline, or Freesound down
+            return f"preview failed ({e}): offline? the local packs still work (list_assets without source)."
+    if source in ("freesound", "all"):
+        import freesound
+        head = ""
+        try:
+            rows, count = freesound.search(query or category or type or "whoosh", license, min_s or 0, max_s or (300 if type == "music" else 30), min(int(limit), 50))
+            fs = [freesound.line(r) for r in rows]
+            head = (f"Freesound ({'CC0' if license == 'cc0' else 'CC0 + CC-BY, credit written for you'}; NonCommercial never shown): {len(rows)} of {count}\n"
+                    + ("\n".join(fs) or "no match") + "\nPlace one with add_asset name='freesound:<id>' (downloads into the project, credits.json updated); listen first with list_assets preview=<id>.")
+        except freesound.NoKey:
+            head = "No Freesound key on this machine (the owner saves it once with: python tools/freesound.py key; never paste it in chat). Showing local packs instead."
+        except Exception as e:   # noqa: BLE001  offline, timeout, Freesound down: fall back, never fail
+            head = f"Freesound unreachable ({e}). Showing local packs instead."
+        done = [freesound.line(r) + " (downloaded)" for r in freesound.local_matches(query or "")]
+        if done:
+            head += "\nDownloaded before (work offline):\n" + "\n".join(done[:limit])
+        if source == "freesound" and not head.startswith(("No Freesound", "Freesound unreachable")):
+            return head
+        rest = t_list_assets(type, category, query, limit)
+        return head + "\n\nLocal packs:\n" + rest
     f = ROOT / "library" / "ASSETS.local.txt"
     if not f.exists():
         return "No local asset index. Run: python tools/index_assets.py"
@@ -801,11 +896,39 @@ def _pack_modifiers(pack):
     return []
 
 
-def t_add_asset(name, type="sfx", time_s=None, gain_db=-9, opacity=70, comp=None, blend=None, scale=None):
+def t_add_asset(name, type="sfx", time_s=None, gain_db=-9, opacity=70, comp=None, blend=None, scale=None, license="by"):
     at = "c.time" if time_s is None else str(float(time_s))
+    if str(name).lower().startswith("freesound:"):
+        return _add_freesound(str(name).split(":", 1)[1].strip(), type, at, gain_db, comp, license)
     call = {"sfx": f"SSA.sfx(c, {js(name)}, {at}, {float(gain_db)})", "music": f"SSA.sfx(c, {js(name)}, {at}, {float(gain_db)})",
             "vfx": f"SSA.vfx(c, {js(name)}, {at}, {js(blend)}, {js(scale)})"}.get(type, f"SSA.overlay(c, {js(name)}, {at}, {js(blend)}, {float(opacity)})")
-    return run_jsx(COMP_JS + f"""var c = findComp({js(comp)}); app.beginUndoGroup("SS asset (MCP)"); var L = {call}; app.endUndoGroup(); return "added " + L.name + " at " + {at};""")
+    res = run_jsx(COMP_JS + f"""var c = findComp({js(comp)}); app.beginUndoGroup("SS asset (MCP)"); var L = {call}; app.endUndoGroup(); return "added " + L.name + " at " + {at};""")
+    return res + _credit(lambda: _asset_credit(name, type))
+
+
+def _add_freesound(sid, type, at, gain_db, comp, license):
+    """A Freesound sound into the project's folder (sound/freesound), credited, then placed as an audio layer."""
+    import freesound
+    folder = _project_folder()
+    try:
+        path, e = freesound.get(sid, folder, license=license, kind="music" if type == "music" else "sfx")
+    except freesound.NoKey as ex:
+        return f"{ex}. The owner saves the key once with: python tools/freesound.py key (never in chat). Meanwhile pick a local sound: list_assets query=…"
+    except Exception as ex:   # noqa: BLE001
+        return f"Freesound: {ex}. The local packs still work: list_assets query=…"
+    import credits
+    L = credits.LICENSES[credits.norm_license(e["license"])]
+    res = run_jsx(COMP_JS + f"""var c = findComp({js(comp)}), f = new File({js(pathlib.Path(path).as_posix())}), it = null;
+for (var i = 1; i <= app.project.numItems; i++) {{ var P = app.project.item(i); if (P instanceof FootageItem && P.file && P.file.fsName === f.fsName) {{ it = P; break; }} }}
+app.beginUndoGroup("Motion DNA Freesound (MCP)");
+try {{ if (!it) it = app.project.importFile(new ImportOptions(f));
+  var L = c.layers.add(it); L.name = "SFX · " + {js(e.get("title", sid))}; L.startTime = {at};
+  L.property("ADBE Audio Group").property("ADBE Audio Levels").setValue([{float(gain_db)}, {float(gain_db)}]);
+}} finally {{ app.endUndoGroup(); }}
+return "added " + L.name + " at " + L.startTime.toFixed(2) + " s (layer " + L.index + ")";""", includes=())
+    return (res + f"\nfile {pathlib.Path(path).as_posix()} · freesound:{sid} by {e.get('author')} · {e['license']}"
+            + (" · credit required: it is in credits.json and in the end credits (credits action=text)" if L.get("credit") else " · no credit required (recorded anyway)")
+            + (f"\n(credits.json not updated: {e['credit_error']})" if e.get("credit_error") else f"\ncredit → {(folder / 'credits.json').as_posix()}"))
 
 
 def t_show_in_panel(kind, name):
@@ -866,8 +989,13 @@ def t_mix_audio(spec, comp=None, place=True):
     import audio_mix as amx
     rep = amx.mix(spec)
     txt = amx.report(rep)
+    try:
+        cred = _mix_credits(json.loads(pathlib.Path(spec).read_text(encoding="utf-8")), pathlib.Path(spec).resolve().parent,
+                            [(k, (pathlib.Path(rep["out"]) / (k + ".wav")).as_posix()) for k in ("vo", "music", "sfx") if (pathlib.Path(rep["out"]) / (k + ".wav")).exists()])
+    except Exception as ex:   # noqa: BLE001  credits never block the mix
+        cred = f"\n(credits.json not updated: {ex})"
     if not place:
-        return txt
+        return txt + cred
     files = [(k, (pathlib.Path(rep["out"]) / (k + ".wav")).as_posix()) for k in ("vo", "music", "sfx")
              if (pathlib.Path(rep["out"]) / (k + ".wav")).exists()]
     spec_d = json.loads(pathlib.Path(spec).read_text(encoding="utf-8")); base = pathlib.Path(spec).resolve().parent
@@ -890,7 +1018,31 @@ try {{
   }}
 }} finally {{ app.endUndoGroup(); }}
 return n + " stem layers in " + c.name + (muted ? " (" + muted + " source layers muted)" : "");""", includes=())
-    return txt + "\n" + res
+    return txt + "\n" + res + cred
+
+
+def _mix_credits(spec_d, base, stems):
+    """credits.json entries for a mix: each input keeps what it already had (or what its path tells), stems are ours."""
+    import credits
+    folder = _project_folder(); data = credits.load(folder); out = ""
+    known = {str((folder / e["file"]).resolve()).lower() if not pathlib.Path(e["file"]).is_absolute() else str(pathlib.Path(e["file"]).resolve()).lower()
+             for e in data["items"] if e.get("file")}
+    inputs = [("vo", v) for v in spec_d.get("vo", [])] + ([("music", spec_d["music"])] if spec_d.get("music") else []) + [("sfx", v) for v in spec_d.get("sfx", [])]
+    import audio_mix as amx
+    for kind, v in inputs:
+        if not isinstance(v, dict) or not (v.get("file") or (kind == "sfx" and v.get("name"))):
+            continue
+        try:
+            fp = pathlib.Path(amx.resolve(v.get("file") or v["name"], str(base), spec_d.get("sfx_dirs", ["sfx"]) if kind == "sfx" else [])).resolve()
+        except ValueError:
+            continue
+        if str(fp).lower() in known:
+            continue
+        known.add(str(fp).lower())
+        out += _credit({**credits.classify(fp), "kind": kind, "file": str(fp), "via": "mix_audio"}, folder)
+    for k, f in stems:
+        out += _credit({"kind": "sound", "file": f, "source": "Motion DNA mix (stems of the credited sources)", "license": "own", "via": "mix_audio"}, folder)
+    return out
 
 
 def t_apply_transition(preset, outgoing, incoming, comp=None, at_s=None, duration=1.0, intensity=1.0):
@@ -921,6 +1073,7 @@ def t_matte(source, out=None, size="1920x1080", fps=24, import_to_comp=None):
 var L = c.layers.add(it); L.name = {js(src.stem + (" cutout" if still else " matte"))};
 var s = Math.min(c.width / it.width, c.height / it.height) * 100; L.property("ADBE Transform Group").property("ADBE Scale").setValue([s, s, 100]);
 return "imported as layer " + L.index + " (" + L.name + ") in " + c.name;""")
+        msg += _credit(lambda: _derived_credit(src, dst, "matte"))
     return msg
 
 
@@ -1144,18 +1297,17 @@ def _download(url, folder, name):
     return path
 
 
-def t_import_media(source, comp=None, time_s=None, dest=None, name=None, fit=True, layer=True):
-    """Brings generated or local media into AE: an https URL (Krea, Flora, Figma exports…) is downloaded first."""
+def t_import_media(source, comp=None, time_s=None, dest=None, name=None, fit=True, layer=True, credit=None):
+    """Brings generated or local media into AE: an https URL (Krea, Flora, Figma exports…) is downloaded first.
+    Every import gets its entry in the project's credits.json: what the URL or file tells (generator, ComfyUI prompt and
+    model, a free pack's license) merged with `credit` (source, model, prompt, author, license, title, url, kind)."""
     src = str(source).strip()
+    project = _project_folder()
     if src.lower().startswith(("http://", "https://")):
         if dest:
             folder = pathlib.Path(dest).expanduser().resolve()
         else:   # next to the open AE project, else renders/generated (git-ignored)
-            try:
-                aep = run_jsx("return app.project.file ? app.project.file.parent.fsName : '';", includes=())
-            except RuntimeError:
-                aep = ""
-            folder = (pathlib.Path(aep) if aep else ROOT / "renders") / "generated"
+            folder = project / "generated"
         folder.mkdir(parents=True, exist_ok=True)
         try:
             path = _download(src, folder, name)
@@ -1181,7 +1333,25 @@ var L = c.layers.add(it); L.startTime = {at};
 if ({'true' if fit else 'false'} && it.width && it.height) {{ var s = Math.max(c.width / it.width, c.height / it.height) * 100; L.property("ADBE Transform Group").property("ADBE Scale").setValue([s, s, 100]); }}
 return "imported " + it.name + " as layer " + L.index + " in " + c.name + " at " + L.startTime.toFixed(2) + " s";
 }} finally {{ app.endUndoGroup(); }}"""
-    return ("saved " if src.lower().startswith("http") else "file ") + path.as_posix() + "\n" + run_jsx(COMP_JS + body, includes=())
+    res = ("saved " if src.lower().startswith("http") else "file ") + path.as_posix() + "\n" + run_jsx(COMP_JS + body, includes=())
+    return res + _credit(lambda: _import_credit(src, path, credit), project)
+
+
+def _import_credit(src, path, credit):
+    import credits
+    web = src if src.lower().startswith("http") else None
+    auto = credits.classify(path, web)
+    if web:
+        auto["url"] = auto.get("url") or web
+    kind = {".wav": "sound", ".mp3": "sound", ".aif": "sound", ".aiff": "sound", ".m4a": "sound", ".mov": "video", ".mp4": "video",
+            ".webm": "video"}.get(path.suffix.lower(), "image")
+    if credit is not None and not isinstance(credit, dict):
+        credit = {"source": str(credit)}   # credit="Flora" means the source
+    given = {k: v for k, v in dict(credit or {}).items() if k in ("source", "model", "prompt", "author", "license", "title", "url", "kind", "id") and v}
+    e = {"kind": kind, **auto, **given, "file": str(path), "via": "import_media"}
+    if e.get("url"):   # signed CDN links expire and carry tokens: keep the address only
+        e["url"] = str(e["url"]).split("?")[0].split("#")[0]
+    return e
 
 
 def t_apply_spring(name=None, layers=None, comp=None, props=None):
@@ -1272,7 +1442,9 @@ try {{
   if (typeof B.setTrackMatte === "function") {{ B.setTrackMatte(M, TrackMatteType.LUMA); M.enabled = false; }}
   else B.trackMatteType = TrackMatteType.LUMA;
 }} finally {{ app.endUndoGroup(); }}
-return "{hit[0]['name']} ({hit[0]['license']}, by {hit[0].get('author', '?')}) from " + A.name + " to " + B.name + " at " + at.toFixed(2) + " s over " + d + " s on " + {js(ease)} + ": luma matte layer " + M.name;""", includes=())
+return "{hit[0]['name']} ({hit[0]['license']}, by {hit[0].get('author', '?')}) from " + A.name + " to " + B.name + " at " + at.toFixed(2) + " s over " + d + " s on " + {js(ease)} + ": luma matte layer " + M.name;""", includes=()) + \
+        _credit({"id": f"gl-transitions:{hit[0]['name']}", "kind": "code", "source": "gl-transitions", "title": hit[0]["name"], "author": hit[0].get("author", ""),
+                 "license": hit[0].get("license", ""), "url": "https://github.com/gl-transitions/gl-transitions", "via": "gl_transition"})
 
 
 def t_add_fx(kind=None, comp=None, at_s=None, duration=None, target=None, opts=None, colors=None, brand=None):
@@ -1306,7 +1478,18 @@ app.beginUndoGroup("Motion DNA fx (MCP): {fx['name']}");
 try {{ var it = app.project.importFile(new ImportOptions(new File({js(pathlib.Path(mov).as_posix())}))), L = c.layers.add(it);
   L.name = "FX · {fx['name']}" + ({js(target)} ? " · " + {js(target)} : ""); L.startTime = {t}; {place} {blend}
 }} finally {{ app.endUndoGroup(); }}
-return L.name + " at " + {t}.toFixed(2) + " s for {dur} s ({fx['lib']}), layer " + L.index;""", includes=()) + f"\nRendered {mov}. Look at it with render_frame; add_sound gives it its sound."
+return L.name + " at " + {t}.toFixed(2) + " s for {dur} s ({fx['lib']}), layer " + L.index;""", includes=()) + f"\nRendered {mov}. Look at it with render_frame; add_sound gives it its sound." + \
+        _credit(lambda: _fx_credit(fx, page))
+
+
+def _fx_credit(fx, page):
+    try:
+        libs = json.loads((ROOT / "tools" / "web_fx" / "libs.json").read_text(encoding="utf-8"))["libs"]
+    except (OSError, ValueError, KeyError):
+        libs = []
+    lib = next((x for x in libs if page in x.get("pages", [])), {})
+    return {"id": f"web_fx:{fx['name']}", "kind": "code", "source": lib.get("name") or fx["lib"], "title": fx["name"],
+            "license": lib.get("license", "unknown"), "url": lib.get("repo", ""), "author": (lib.get("repo", "").split("/")[3:4] or [""])[0], "via": "add_fx"}
 
 
 def t_record_screen(action="status", scene=None, comp=None, time_s=None):
@@ -1360,8 +1543,37 @@ try {{
 }} finally {{ app.endUndoGroup(); }}
 return "layer " + L.index;""", includes=())
     lines = [f"{c['t']:.2f} s  {c['sfx']}" + (f" (take {c['take'] + 1})" if c.get("take") else "") + (f"  · {c['why']}" if c.get("why") else "") for c in track]
+    cred = _credit({"kind": "sound", "file": str(wav), "source": "Motion DNA sound kit (made in code, Tone.js MIT)", "license": "own",
+                    "title": wav.stem, "via": "add_sound"}, out_dir.parent)
     return (f"Motion DNA sound in {name}: {len(track)} cues" + (f" + a {bed.get('mood', 'pulse')} bed" if bed else "") + f", {res}, {wav.as_posix()}\n" + "\n".join(lines) +
-            "\nTo change it, call add_sound again with cues (edit this list), or put a layer or comp marker 'sfx: hit' on a moment.")
+            "\nTo change it, call add_sound again with cues (edit this list), or put a layer or comp marker 'sfx: hit' on a moment." + cred)
+
+
+def t_credits(action="check", use="commercial", entry=None, project_dir=None, all=True):
+    """credits.json of the open project: check licenses against the use (and every footage file in the AE project), print
+    the end credits, list, or add an entry by hand (a VO or a track made outside Motion DNA)."""
+    import credits
+    folder = pathlib.Path(project_dir) if project_dir else _project_folder()
+    if action == "add":
+        if not entry or not (entry.get("file") or entry.get("title")):
+            return "give entry {file or title, source, license, author, model, prompt, url, kind}"
+        base = credits.classify(entry["file"]) if entry.get("file") else {}
+        return _credit({**base, **entry, "via": "credits add", "license_by_hand": bool(entry.get("license"))}, folder).strip()
+    if action == "list":
+        items = credits.load(folder)["items"]
+        return "\n".join(f"{e.get('license', '?'):<11} {e.get('source', '?')} · {e.get('title') or e.get('file') or e.get('id')}" for e in items) or f"no credits.json entries in {folder.as_posix()}"
+    if action == "text":
+        return credits.text(folder, bool(all))
+    files = []
+    if not project_dir:   # footage the AE project uses: catches material brought in by hand, by run_jsx or before this phase
+        try:
+            raw = run_jsx("""var out = []; for (var i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i);
+  if (it instanceof FootageItem && it.file && it.usedIn.length) out.push(it.file.fsName); } return out.join("\\n");""", includes=())
+            files = [x for x in raw.splitlines() if x.strip()]
+        except RuntimeError:
+            files = []
+    txt, bad = credits.report(folder, use, files, bool(all))
+    return txt + ("\n\nNOT READY: fix the ✗ lines (replace the material or record its license) before delivery." if bad else "")
 
 
 FLORA_JS = f'if (typeof mdna_flora_list !== "function") $.evalFile(new File({json.dumps((ROOT / "panel/host/host.jsx").as_posix())}));\n'
@@ -1394,8 +1606,10 @@ TOOLS_DEF = [
     ("suggest_mix", t_suggest_mix, "Ranked move x curve x duration combinations for a layer (role: enter/exit/emphasis/loop/transition, target: title/text/shape/icon/logo/ui/media/footage/background) and a feel (tones, energy 1-5, avoid). Each line says how to apply it.",
      {"role": {"type": "string"}, "target": {"type": "string"}, "tones": {"type": "array", "items": {"type": "string"}}, "energy": {"type": "integer"},
       "avoid": {"type": "array", "items": {"type": "string"}}, "limit": {"type": "integer"}}),
-    ("list_assets", t_list_assets, "List the assets on this machine: licensed packs (never in the repo) and the free CC0 packs in assets.free/ (flag cc0): SFX, music, overlays, VFX image sequences (fire, smoke, explosions) and particle textures, with category, seconds, loudness and flags.",
-     {"type": {"type": "string", "description": "sfx | music | overlay | vfx | texture"}, "category": {"type": "string"}, "query": {"type": "string"}, "limit": {"type": "integer"}}),
+    ("list_assets", t_list_assets, "List the assets on this machine: licensed packs (never in the repo) and the free CC0 packs in assets.free/ (flag cc0): SFX, music, overlays, VFX image sequences (fire, smoke, explosions) and particle textures, with category, seconds, loudness and flags. source='freesound' (or 'all') also searches Freesound online, CC0 only by default (license='by' adds CC-BY, whose credit is written for you; NonCommercial is never offered), with seconds, author and a preview link; preview=<id> saves one preview MP3 for the user to hear. Without the owner's Freesound key (kept in the OS keychain) or offline it falls back to the local packs and the Freesound sounds downloaded before.",
+     {"type": {"type": "string", "description": "sfx | music | overlay | vfx | texture"}, "category": {"type": "string"}, "query": {"type": "string"}, "limit": {"type": "integer"},
+      "source": {"type": "string", "enum": ["local", "freesound", "all"]}, "license": {"type": "string", "enum": ["cc0", "by"]},
+      "min_s": {"type": "number"}, "max_s": {"type": "number"}, "preview": {"type": "string", "description": "a Freesound id: save its preview MP3"}}),
     ("list_resources", t_list_resources, "Catalog of outside resources Claude may use, each with its license checked: AE scripts and expression libraries, easing math, render automation, VFX footage (fire, smoke, explosions), motion graphics, textures, icons, sound effects, royalty-free music and local generators. Says whether credit is needed, whether it can live in the repo or stays local, how to get it and when to use it. Nothing here is downloaded by itself: ask the user before downloading.",
      {"category": {"type": "string", "description": "ae_script | expression_lib | easing_math | render_automation | import_export | shape_tools | audio_tools | vfx_footage | motion_graphics | textures | illustration_icons | sfx | music | generator"},
       "query": {"type": "string"}, "commercial_only": {"type": "boolean", "description": "default true"}, "no_attribution": {"type": "boolean"},
@@ -1475,9 +1689,10 @@ TOOLS_DEF = [
     ("apply_pack", t_apply_pack, "Apply a style pack to a whole comp (or the named layers): titles, text, shapes, media and logo each get the pack's preset, staggered.",
      {"pack": {"type": "string"}, "comp": {"type": "string"}, "layers": {"type": "array", "items": {"type": "string"}},
       "phase": {"type": "string", "enum": ["in", "out", "both"]}, "marker_timing": {"type": "boolean"}, "duration": {"type": "number"}, "intensity": {"type": "number"}, "existing": {"type": "string", "enum": ["modify", "replace"]}}, ["pack"]),
-    ("add_asset", t_add_asset, "Place an asset by exact name from list_assets in a comp at a time (default: playhead): sfx or music (audio, gain_db), overlay (full frame, looped, blend + opacity), or vfx (a free CC0 image sequence with alpha: fire, smoke, explosion; blend default add, scale %).",
+    ("add_asset", t_add_asset, "Place an asset by exact name from list_assets in a comp at a time (default: playhead): sfx or music (audio, gain_db), overlay (full frame, looped, blend + opacity), or vfx (a free CC0 image sequence with alpha: fire, smoke, explosion; blend default add, scale %). name 'freesound:<id>' downloads that Freesound sound into the project's folder (sound/freesound: its HQ preview as WAV, all an API key gets), refusing NonCommercial (license='cc0' also refuses CC-BY), or reuses the copy downloaded before when offline. Every placement is recorded in the project's credits.json.",
      {"name": {"type": "string"}, "type": {"type": "string", "enum": ["sfx", "music", "overlay", "vfx"]}, "time_s": {"type": "number"}, "gain_db": {"type": "number"},
-      "opacity": {"type": "number"}, "blend": {"type": "string"}, "scale": {"type": "number"}, "comp": {"type": "string"}}, ["name"]),
+      "opacity": {"type": "number"}, "blend": {"type": "string"}, "scale": {"type": "number"}, "comp": {"type": "string"},
+      "license": {"type": "string", "enum": ["cc0", "by"], "description": "Freesound only: by (default) accepts CC0 and CC-BY (credited), cc0 only CC0"}}, ["name"]),
     ("apply_spring", t_apply_spring, "Springs and named eases from open-source motion libraries (react-spring 10 presets default, gentle, wobbly, stiff, slow, molasses; anime.js 4 springs by bounce and its outBack, outElastic, outBounce, outExpo, inOutCirc), applied as an expression that plays the curve between a property's first two keyframes. Use it when a brief asks for a real spring, wobble, elastic or bounce, which the token curves do not reach (they overshoot about 8 % at most). Call with no name to list them with overshoot, settle time and the closest token. props default position, scale, rotation (2+ keys each).",
      {"name": {"type": "string"}, "layers": {"type": "array", "items": {"type": "string"}}, "comp": {"type": "string"}, "props": {"type": "array", "items": {"type": "string"}}}),
     ("physics", t_physics, "Real 2D physics for layers (matter.js, simulated then baked to Position and Rotation keyframes, so the comp needs nothing to play): mode fall (the layers fall from where they are and pile on the floor, the comp's bottom edge), drop_in (they start above the frame one after another and land in a pile), burst (they fly out from the group's centre, spinning, and fall out of frame). Each layer is a box the size of its visible content (circles: names to treat as circles). t = start (default playhead), duration s, gravity (1 = Earth-like at 1080p), bounce 0-1, stagger s between drops, every = key every N frames. Replaces the layers' Position and Rotation keys; 2D layers without a parent.",
@@ -1540,7 +1755,11 @@ TOOLS_DEF = [
     ("import_media", t_import_media, "Bring media into After Effects: a local file or an https URL (a Krea or Flora generation, a Figma export…), downloaded first into dest (default: a 'generated' folder next to the open .aep, else renders/generated). Imports it and, unless layer=false, adds it to the comp (default: active) at time_s (default: playhead), scaled to cover the frame (fit=false keeps 100%). Use it for every generated still, clip or audio instead of downloading by hand.",
      {"source": {"type": "string", "description": "file path or https URL"}, "comp": {"type": "string"}, "time_s": {"type": "number"},
       "dest": {"type": "string", "description": "folder to save downloads in (the project's folder, e.g. <project>/generated)"},
-      "name": {"type": "string", "description": "file and item name"}, "fit": {"type": "boolean"}, "layer": {"type": "boolean"}}, ["source"]),
+      "name": {"type": "string", "description": "file and item name"}, "fit": {"type": "boolean"}, "layer": {"type": "boolean"},
+      "credit": {"type": "object", "description": "what the import is, for credits.json: {source (Flora, Krea, ComfyUI, ElevenLabs, a stock site…), model, prompt, author, license, title, url, kind}. Pass model and prompt for every generation; the URL or a ComfyUI PNG fills what it can"}}, ["source"]),
+    ("credits", t_credits, "The project's credits.json (next to the .aep), written by every tool that brings outside material in (add_asset, Freesound, import_media, add_sound, mix_audio, gl_transition, add_fx, matte). check (default): flags what a license forbids for the use (commercial: NonCommercial is an error; NoDerivatives, ShareAlike, Sampling+, licensed packs and generated media with no model are notes; an unknown license or a CC-BY with no author is an error) and every footage file used in the AE project that has no entry; then prints the end credits. text: the end-credits block (Title, Author, Source, License; all=true also lists AI models, CC0 sources and the rest). add: record by hand something made outside these tools (entry {file or title, source, license, author, model, prompt, url, kind}). list: every entry. Run check before every delivery.",
+     {"action": {"type": "string", "enum": ["check", "text", "add", "list"]}, "use": {"type": "string", "enum": ["commercial", "personal", "internal"]},
+      "entry": {"type": "object"}, "project_dir": {"type": "string", "description": "a project folder other than the open .aep's"}, "all": {"type": "boolean"}}),
     ("run_jsx", t_run_jsx, "Advanced: run ExtendScript in AE with the library loaded (SSM, SSP, SSA available). The code is a function body: use `return` for the result.",
      {"code": {"type": "string"}, "timeout_s": {"type": "number"}}, ["code"]),
     ("flora_queue", t_flora_queue, "The Flora queue of the active comp: every layer marked as AI video, with its id, name, optional prompt/model notes, duration (s), status (suggested | marked | in flora | done | failed), Flora job (canvas/node), generated clip, source image file and placeholder size and timing. Only layers in this queue go to Flora.", {}),

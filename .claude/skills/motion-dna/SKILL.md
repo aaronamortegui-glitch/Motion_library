@@ -147,6 +147,8 @@ Animation Composer's asset packs (≈300 SFX, light leaks, grain, film burns, VH
 2. Pick by category (sfx: whoosh, ui, impact, glitch, slide, sparkle, cartoon, sci-fi, film, riser; overlays: light-leak, grain, film-burn, scratches, vhs, glitch, film-texture). Avoid `loud` SFX for UI sounds, or drop them 12 dB or more; trim `long` ones with `len`.
 3. In AE: `#include "ss_assets.jsx"` → `SSA.sfx(comp, name, t, gainDb, len)` and `SSA.overlay(comp, name, t, blend, opacity)` (blend defaults by family: light leaks/burns screen, grain/film overlay).
 
+4. **Freesound and credits:** `list_assets source=freesound query=…` (CC0 only; `license=by` adds CC-BY, credited for you) → `list_assets preview=<id>` for the user to listen → `add_asset name=freesound:<id>`. No key or offline: the local packs and the sounds downloaded before. The key lives in the OS keychain (`python tools/freesound.py key`, typed by the owner): never ask for it in chat. Every import (packs, Freesound, `import_media` with `credit={model, prompt}`, `add_sound`, `mix_audio`) lands in the project's `credits.json`; run MCP `credits` before delivery.
+
 ## MCP, markers, packs and classics
 - **Sound by default:** when an animation is final, `add_sound` gives it sound effects made in code (Tone.js kit in
   `tools/sound/`, `tools/sound_kit.py`): it reads the comp (cuts, big moves, pops, text, `sfx: <name>` markers) and

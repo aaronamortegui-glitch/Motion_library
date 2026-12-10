@@ -666,6 +666,17 @@ From the MotionMaxxing X kit's gotchas (MIT, 2026-11-03), only what we had not m
 - **Stop motion fought the music** → its step rate did not divide the beat → pick one that does (at 144 BPM a beat is
   exactly 5 frames at 12 fps).
 
+### Freesound and credits (phase 9, 2026-12-10)
+- **A Freesound API token downloads previews only.** The original file needs OAuth2 (a browser login per user); the
+  HQ preview (MP3 ~128 kbps) is what a token gets, so `freesound.py` converts it to 48 kHz WAV with ffmpeg (AE syncs
+  WAV better than MP3) and keeps the MP3 when ffmpeg is missing.
+- **The API filter is not enough for licenses.** Re-read each result's license URL (`credits.norm_license`) and drop
+  anything outside the allowed set: a legacy Sampling+ or a NonCommercial sound must never reach a client project.
+- **Signed generation URLs carry tokens** (Krea, Flora CDNs): `import_media` stores the address without its query
+  string in `credits.json`, so a credits file can be shared without leaking access.
+- **ComfyUI PNGs carry their own credit:** the `prompt` text chunk is the API graph; checkpoint/UNet names and the
+  longest text-encode input give model and prompt without asking anyone.
+
 ## 7. Repo hygiene
 - All repo content is **English** (code, UI, docs, commits).
 - LLMs read only `library/INDEX.txt` (~1 line per preset); HTML/GIFs are for humans.
