@@ -78,6 +78,19 @@ and review* below holds in every phase, and CLAUDE.md's *Before every render* cl
    again, update the storyboard when the structure changed, and save each note as a brand rule (`add_brand_note`; from
    the panel's Agent, end with `RULE:` lines instead).
 
+**The flow is enforced, not only written** (`tools/production.py`, state in `<project>/production.json`; a case lives in
+`media/<case>/`). Start it with `production_set(project, init={title, brand, profile})` and keep it current:
+`production_set(numbers=…)` with the pitch's numbers, `sync_lock` + `timing_table` after phase 3, `phase=…` as you move.
+After the user says OK at a gate, record it with `approve_phase(gate, by, said=<their words>)`; never call it on your own
+judgement (a gate they choose to skip: the same call with `waive=<their reason>`). While a project is active, `apply_*`,
+`add_*`, `move`, `resize_comp`, `mix_audio`, `render_comp` and `pace_check` answer with a *Production flow* warning when a
+gate is open, the lock is missing or a review round mixes kinds of change: read it to the user, nothing was blocked. In
+phase 9 open each round with `production_set(round="new", kind=…)` and file each note with `add_brand_note(project=…)`
+(or `production_set(note=…)` without a brand). Before calling a render done, `prerender_check(project, comp, comps,
+video | render=true, vo=<mix.json>)` runs CLAUDE.md's whole *Before every render* list and records it; explain what stays
+with `production_set(explain={id: why})`. `production_status` says where the piece stands; `python tools/production.py
+report <case>` is the record for the case study and `HANDOFF.md`.
+
 ## Repo pieces
 | File | What it is |
 |---|---|

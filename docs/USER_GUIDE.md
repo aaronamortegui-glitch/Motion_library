@@ -224,7 +224,9 @@ When you drive After Effects for a person (MCP server `motion-dna`):
    **A whole piece** (a spot, a reel, an explainer) follows the phases of the `motion-dna` skill, with a stop for the
    person's OK at the pitch, the storyboard and the review: preflight of the connectors in one list, the brief asked
    once, a pitch with numbers (scene table, pace profile, the sync lock by name, VO or not), sound and timing locked
-   before building, storyboard notes in numbers, build, mix, review, then one kind of change per round.
+   before building, storyboard notes in numbers, build, mix, review, then one kind of change per round. The piece's
+   `production.json` records each OK with the person's words (`approve_phase`), and the build, mix and render tools
+   warn when a step was skipped (`production_status` says what is open; `prerender_check` runs the pre-render list).
 1. **Before animating:**
    - `ae_status`;
    - `get_brand <slug>` when a brand is active: follow its rules;

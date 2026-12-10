@@ -19,6 +19,7 @@ import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import ss_ae_ops  # noqa: E402  project-level AE operations (KumoAE / MotionMaxxing ideas)
+import ss_production  # noqa: E402  production flow: gates, rounds, pre-render checklist (tools/production.py)
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 TOOLS = ROOT / "tools"
@@ -303,9 +304,11 @@ def t_get_brand(slug):
     return _brand.digest(slug)
 
 
-def t_add_brand_note(slug, rule, category="layout", why="", project="", by=""):
-    r = _brand.note(slug, rule, category, why, project, by)
-    return f"saved rule {r['id']} ({r['category']}) in {_brand.path(slug).as_posix()}: {r['rule']}"
+def t_add_brand_note(slug, rule, category=None, why="", project="", by=""):
+    # no category given: read it from the note's words (the review round needs the kind right), else layout as before
+    r = _brand.note(slug, rule, category or ss_production.PF.guess_kind(rule) or "layout", why, project, by)
+    return f"saved rule {r['id']} ({r['category']}) in {_brand.path(slug).as_posix()}: {r['rule']}" + \
+        ss_production.note_hook(slug, rule, category or ss_production.PF.guess_kind(rule), project, by)   # also into the production's open review round
 
 
 def t_apply_brand(slug, comp=None, layers=None, phase="both", marker_timing=True, duration=1.0, intensity=1.0, existing="modify"):
@@ -849,7 +852,7 @@ app.scheduleTask("app.project.renderQueue.render()", 200, false); return f.fsNam
     return f"Render queued; still writing {target} (AE shows 'Not Responding' while it renders)"
 
 
-def t_pace_check(video=None, comp=None, group="all", profile=None, strip=None, hold=1.5, stopmotion=False):
+def t_pace_check(video=None, comp=None, group="all", profile=None, strip=None, hold=1.5, stopmotion=False, words=None, keys=None, lead=None):
     """Pace and motion of a render scored against real reels (tools/pace_check.py, library/pace_norms.json)."""
     import pace_check as pc
     if not video:
@@ -858,7 +861,16 @@ def t_pace_check(video=None, comp=None, group="all", profile=None, strip=None, h
             return r
         video = r[len("Rendered "):]
     res = pc.check(video, group, profile, hold, stopmotion, [float(t) for t in (strip or [])])
-    return pc.report(res) + "\nLook at timeline.png (and strips.png) before deciding what to change."
+    txt = pc.report(res)
+    if words and keys:   # rule 16 option (off unless asked): the picture a key word belongs to changes 0.1-0.3 s before it is said
+        lead = lead or [0.1, 0.3]
+        if len(lead) != 2 or lead[0] > lead[1]:
+            return txt + "\nkey-word lead not measured: lead must be [lo, hi] seconds, lo <= hi"
+        lo, hi = lead
+        wl = _words(None, words) if isinstance(words, str) else _words(words)
+        rows = pc.keyword_lead([{"w": w, "s": s, "e": e} for s, e, w in wl], keys, res["cut_times"] + res["change_times"], lo, hi)
+        txt += "\n" + pc.lead_report(rows, lo, hi)
+    return txt + "\nLook at timeline.png (and strips.png) before deciding what to change."
 
 
 def t_mix_audio(spec, comp=None, place=True):
@@ -1503,9 +1515,12 @@ TOOLS_DEF = [
      {"kind": {"type": "string"}, "name": {"type": "string"}}, ["kind", "name"]),
     ("render_frame", t_render_frame, "Save one frame of a comp as PNG (default: active comp at the playhead) and return its path, to check the result visually. analyze=true adds numbers per frame: content bounds, empty margins, flat edge bands (black bars) per side, coverage %, and the sides where content touches the frame edge (an element running off frame).",
      {"time_s": {"type": "number"}, "comp": {"type": "string"}, "analyze": {"type": "boolean"}}),
-    ("pace_check", t_pace_check, "Score a render's pace and motion against real reels (library/pace_norms.json: 54 studio reels measured by MotionMaxxing X plus our 20 references): real cuts/min (flicker runs counted once), median shot, share of shots of 2 s or more, picture changes/min (cuts plus big changes inside a shot), dead holds (nothing moving for hold s), freezes (a move stopping dead for a frame), flashes and, with sound, loudness, hit lift (cuts landing on strong hits more than chance) and how motion follows the music. Each number comes with the group's median, p25-p75 and the render's percentile; profile adds our targets for the kind of piece (brand-reel, vo-explainer, calm-film). group: all | source:mmx | source:ours | category:brand identity | category:UI/SaaS | category:kinetic type | category:2D character | category:studio mix | category:mixed media | energy:1..4. Give video (a file) or comp (rendered first with render_comp, which blocks AE). strip = times to show 8 consecutive frames from. Writes pace.json, timeline.png and strips.png in _pace/<name>/ next to the video: read the timeline, then fix holds, pace or sync and check again.",
+    ("pace_check", t_pace_check, "Score a render's pace and motion against real reels (library/pace_norms.json: 54 studio reels measured by MotionMaxxing X plus our 20 references): real cuts/min (flicker runs counted once), median shot, share of shots of 2 s or more, picture changes/min (cuts plus big changes inside a shot), dead holds (nothing moving for hold s), freezes (a move stopping dead for a frame), flashes and, with sound, loudness, hit lift (cuts landing on strong hits more than chance) and how motion follows the music. Optional (off by default, rule 16 proposal): words + keys measure how far each key word's picture change leads the spoken word. Each number comes with the group's median, p25-p75 and the render's percentile; profile adds our targets for the kind of piece (brand-reel, vo-explainer, calm-film). group: all | source:mmx | source:ours | category:brand identity | category:UI/SaaS | category:kinetic type | category:2D character | category:studio mix | category:mixed media | energy:1..4. Give video (a file) or comp (rendered first with render_comp, which blocks AE). strip = times to show 8 consecutive frames from. Writes pace.json, timeline.png and strips.png in _pace/<name>/ next to the video: read the timeline, then fix holds, pace or sync and check again.",
      {"video": {"type": "string"}, "comp": {"type": "string"}, "group": {"type": "string"}, "profile": {"type": "string", "enum": ["brand-reel", "vo-explainer", "calm-film"]},
-      "strip": {"type": "array", "items": {"type": "number"}}, "hold": {"type": "number"}, "stopmotion": {"type": "boolean"}}),
+      "strip": {"type": "array", "items": {"type": "number"}}, "hold": {"type": "number"}, "stopmotion": {"type": "boolean"},
+      "words": {"type": "string", "description": "rule 16 option, off unless given with keys: the VO's word times (vo_words.py JSON)"},
+      "keys": {"type": "array", "items": {"type": "string"}, "description": "rule 16 option: the key words whose picture should change lead[0]-lead[1] s before they are said"},
+      "lead": {"type": "array", "items": {"type": "number"}, "description": "rule 16 option: [lo, hi] seconds, default [0.1, 0.3]"}}),
     ("mix_audio", t_mix_audio, "Mix the soundtrack from one JSON file (tools/audio_mix.py documents every key): voice-over phrases placed and levelled (fx phone for a call voice), VO peaks held near its speech level (vo_crest_db), music placed (or slid so its last hit lands on end_hit, the end-card cut), lengthened by repeating whole bars (repeat), stopped for a beat before a drop or the logo (stops), ducked under the speech (duck.db: -9 light bed, -12..-15 dense music), sound effects on their frames, then mastered to target_lufs (-14 VO film or social, -16 web, -10/-11 music-only reel) under a true-peak ceiling (-1 dBTP). Writes vo/music/sfx stems and the mix in a new out folder per round and, unless place=false, puts the stems in the comp as 'Motion DNA mix · …' layers (replacing the last ones). Reports the loudness reached and 'VO over music on speech' (aim for a median of 10 dB or more). The stems are rendered audio (ducking and stops baked in): for ducking you can edit as keyframes use audio_markers duck= instead. It replaces add_sound's and audio_markers' ducking for that comp; the raw VO and music layers it mixed are muted, not removed: mute the 'Motion DNA sound' layer if the same cues are in sfx, and do not also duck with audio_markers.",
      {"spec": {"type": "string"}, "comp": {"type": "string"}, "place": {"type": "boolean"}}, ["spec"]),
     ("render_comp", t_render_comp, "Render a comp to MP4 through AE's render queue (renders/mcp/<comp>.mp4). Blocks AE while rendering.",
@@ -1513,7 +1528,7 @@ TOOLS_DEF = [
     ("list_brands", t_list_brands, "List brand profiles (library/brands): custom styles that learn from every review, each with its base style, curve, tones and how many rules it has learned.", {}),
     ("get_brand", t_get_brand, "Read a brand profile before animating for that brand: identity (colours, fonts, logo), feel (energy, tones, base style, curve, transition), preferred and avoided presets, and every rule learned in its reviews, by category. Follow it.",
      {"slug": {"type": "string"}}, ["slug"]),
-    ("add_brand_note", t_add_brand_note, "Save a review note as a rule in a brand profile, so the next piece for that brand starts with it. Write one instruction anyone can follow without context, plus why. category: layout | typography | motion | effects | color | audio | edit | process.",
+    ("add_brand_note", t_add_brand_note, "Save a review note as a rule in a brand profile, so the next piece for that brand starts with it. Write one instruction anyone can follow without context, plus why. category: layout | typography | motion | effects | color | audio | edit | process (left out: read from the note's words). project = the production (case slug or folder): the note also lands in its open review round.",
      {"slug": {"type": "string"}, "rule": {"type": "string"}, "category": {"type": "string"}, "why": {"type": "string"},
       "project": {"type": "string"}, "by": {"type": "string"}}, ["slug", "rule"]),
     ("apply_brand", t_apply_brand, "Animate a comp (or the named layers) in a brand's style: its base style, layer role by layer role, on the brand's own curve.",
@@ -1548,6 +1563,7 @@ TOOLS_DEF = [
      {"layers": {"type": "array", "items": {"type": "string"}}, "prompt": {"type": "string"}, "model": {"type": "string"}, "duration": {"type": "number"}, "status": {"type": "string"}}),
 ]
 TOOLS_DEF += ss_ae_ops.register(globals())   # fonts, project_tidy, project_dump, list_effects, apply_ffx, essential_graphics, job_result
+TOOLS_DEF += ss_production.register(globals())   # production_status, production_set, approve_phase, prerender_check
 
 
 def tool_list():
@@ -1599,6 +1615,10 @@ def handle(req):
                                 "(CONTRIBUTING.md section 8). Apply with apply_preset (duration, intensity, direction, ease), apply_pack, add_asset; undo "
                                 "with remove_animation; check with render_frame and, before calling a build done, check_layout; then add_sound (sound effects made in code, by default unless silence is asked for). Never save the AE project unless asked. Working for a brand or a project? Read it first with get_brand and "
                                 "save every review note with add_brand_note: each brand profile learns and keeps its own rules. "
+                                "A whole piece (spot, reel, explainer) keeps its state in production.json: production_status says what is open; "
+                                "record a gate only after the user's OK, with their words (approve_phase); a 'Production flow' warning in a tool's "
+                                "answer means a gate was skipped or a round mixes kinds of change: tell the user; prerender_check runs the "
+                                "pre-render list. "
                                 "EDITABLE BY DEFAULT: build what you make as native, editable After Effects layers (text, shapes, solids, "
                                 "precomps, 3D layers and a camera, keyframes on the library's curves), never as one rendered MP4, unless the user "
                                 "asks for a render or a piece cannot be built in AE (shader, particles, physics: render only that piece, with alpha, "
@@ -1618,7 +1638,8 @@ def handle(req):
             return {"content": [{"type": "text", "text": blocked}], "isError": True}
         try:
             text = fn(**(p.get("arguments") or {}))
-            return {"content": [{"type": "text", "text": str(text)}]}
+            text = str(text) + ss_production.consult(p.get("name"), p.get("arguments"))   # warns on a skipped gate, never blocks
+            return {"content": [{"type": "text", "text": text}]}
         except Exception as e:  # tool errors go back to the model, not as protocol errors
             return {"content": [{"type": "text", "text": f"Error: {e}"}], "isError": True}
     if method == "ping":
