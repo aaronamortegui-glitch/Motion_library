@@ -25,6 +25,10 @@
     {
      "kind": "transition",
      "name": "Gradient Wipe"
+    },
+    {
+     "kind": "transition",
+     "name": "Torn Paper"
     }
    ]
   },
@@ -106,6 +110,10 @@
     {
      "kind": "transition",
      "name": "Diamond Reveal"
+    },
+    {
+     "kind": "transition",
+     "name": "Shape Portal"
     }
    ]
   },
@@ -518,6 +526,36 @@
     {
      "kind": "element",
      "name": "end_card"
+    }
+   ]
+  },
+  {
+   "category": "Elements",
+   "name": "Edit devices",
+   "desc": "Cut-driven devices from studio reels: hold-and-swap fields, one-word sentence cards, a logo construction grid.",
+   "members": [
+    {
+     "kind": "element",
+     "name": "swap_fields"
+    },
+    {
+     "kind": "element",
+     "name": "sentence_cards"
+    },
+    {
+     "kind": "element",
+     "name": "logo_grid"
+    }
+   ]
+  },
+  {
+   "category": "Elements",
+   "name": "Social cut",
+   "desc": "A finished film boxed into 9:16, 4:5 and 1:1 with captions, chapters and a progress bar.",
+   "members": [
+    {
+     "kind": "element",
+     "name": "social_box"
     }
    ]
   },

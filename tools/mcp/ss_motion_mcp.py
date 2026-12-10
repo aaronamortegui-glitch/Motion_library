@@ -300,7 +300,8 @@ return "{b['name']}: style " + {js(f['style'])} + " with curve " + {js(f.get('cu
 
 
 def t_solid_transition(look=None, type=None, at_s=None, comp=None, colors=None, brand=None, dur=None, duration=None, ease_in=None, ease_out=None,
-                       count=None, angle=None, stagger=None, order=None, cols=None, outgoing=None, incoming=None, energy=None, tone=None):
+                       count=None, angle=None, stagger=None, order=None, cols=None, outgoing=None, incoming=None, energy=None, tone=None,
+                       shape=None, edge=None, steps=None, position=None, rot=None, torn=None):
     """Flat 2D transition from solids and masks (tools/ss_transitions.jsx). No look/type: list the named looks."""
     lib = json.loads((ROOT / "library" / "transitions.json").read_text(encoding="utf-8"))["transitions"]
     if not look and not type:
@@ -310,16 +311,19 @@ def t_solid_transition(look=None, type=None, at_s=None, comp=None, colors=None, 
     if not colors and brand:
         colors = [v for v in (_brand.load(brand).get("identity", {}).get("colors") or {}).values() if str(v).startswith("#")][:3] or None
     o = {k: v for k, v in dict(colors=colors, dur=dur, duration=duration, ease_in=ease_in, ease_out=ease_out, count=count, angle=angle, stagger=stagger, order=order,
-                               cols=cols, outgoing=outgoing, incoming=incoming).items() if v is not None}
+                               cols=cols, outgoing=outgoing, incoming=incoming, shape=shape, edge=edge, steps=steps, position=position, rot=rot, torn=torn).items() if v is not None}
     at = "c.time" if at_s is None else str(float(at_s))
     call = f"SST.recipe(c, {js(look)}, {at}, {js(o)})" if look else f"SST.add(c, {js(type)}, {at}, {js(o)})"
     return run_jsx(COMP_JS + f"""var c = findComp({js(comp)});
 app.beginUndoGroup("Motion DNA solid transition");
 var ctrl; try {{ ctrl = {call}; }} finally {{ app.endUndoGroup(); }}
 if (typeof ctrl === "string") return ctrl + " (clip to clip: both layers are trimmed at the cut and keyed with token curves)";
+if (/^TR . (portal|Shape Portal|torn|Torn)/.test(ctrl.name))
+  return ctrl.name + ": grows from " + ctrl.inPoint.toFixed(2) + " s and owns the frame at " + {at} + " s (Progress 100). Edit Color 1-2 on the controller; " +
+    "portal: Ease In (token curve), Edge and End scale; torn paper: the Progress keys (eased on the token curve) and Steps fps.";
 return ctrl.name + ": covers the frame at " + {at} + " s (Progress 50), from " + ctrl.inPoint.toFixed(2) + " to " + ctrl.outPoint.toFixed(2) +
   " s. Edit Direction, Stagger, Ease In / Ease Out (token curves) and Color 1-3 on the controller.";""", includes=("ss_presets.jsx", "ss_behaviors.jsx", "ss_looks.jsx", "ss_transitions.jsx")) + \
-        ("" if outgoing or incoming else "\nPlace it on a cut: the clip below should change at that time (or pass outgoing/incoming to trim them).")
+        ("" if outgoing or incoming or shape or torn or (look or "").lower() in ("shape portal", "torn paper") else "\nPlace it on a cut: the clip below should change at that time (or pass outgoing/incoming to trim them).")
 
 
 def _brand_colors(brand):
@@ -329,7 +333,8 @@ def _brand_colors(brand):
 
 def t_add_element(kind, text=None, sub=None, layer=None, point=None, comp=None, t=None, out=None, colors=None, brand=None,
                   size=None, position=None, padding=None, radius=None, text_preset=None, items=None, value=None, start=None,
-                  style=None, mode=None, outline=None, slot=None, click=None, pressed=None, prefix=None, suffix=None, decimals=None, width=None, pressed_box=None, logo=None):
+                  style=None, mode=None, outline=None, slot=None, click=None, pressed=None, prefix=None, suffix=None, decimals=None, width=None, pressed_box=None, logo=None,
+                  times=None, fields=None, flash=None, lead=None, pairs=None, italic=None, end=None, extend=None, stroke=None, hold=None):
     """Self-sizing graphic elements (tools/ss_elements.jsx): label, lower_third, title, underline, highlight, callout."""
     cols = {}
     if colors:
@@ -349,7 +354,17 @@ def t_add_element(kind, text=None, sub=None, layer=None, point=None, comp=None, 
     if at: o_js = js(o)[:-1] + (", " if o else "") + '"t": c.time}'
     else: o_js = js(o)
     end_o = js(dict(o, t=t, text=text or "Motion DNA", **({"tagline": sub} if sub else {}), **({"layout": "horizontal"} if style == "horizontal" else {}))) if t is not None else js(dict(o, text=text or "Motion DNA", **({"tagline": sub} if sub else {}), **({"layout": "horizontal"} if style == "horizontal" else {})))[:-1] + ', "t": c.time}'
-    calls = {"label": f"SSE.label(c, {js(text)}, {o_js})", "lower_third": f"SSE.lowerThird(c, {js(text)}, {js(sub)}, {o_js})",
+    if kind in ("swap_fields", "sentence_cards", "logo_grid"):   # edit devices: times as options (the cuts / bars of audio_markers)
+        ed = {k: v for k, v in dict(t=t, out=out, colors=cols or None, size=size, position=position, fields=fields, flash=flash, lead=lead, pairs=pairs,
+                                    italic=italic, end=end, extend=extend, stroke=stroke, hold=hold, style=style, fonts=o.get("fonts"),
+                                    text=text if kind == "swap_fields" else None, layer=layer if kind == "swap_fields" else None).items() if v is not None}
+        if kind == "sentence_cards" and not items:
+            items = (text or "Motion with its own DNA").split()
+        o_js = js(ed) if t is not None or times else js(ed)[:-1] + (", " if ed else "") + '"t": c.time}'
+    calls = {"label": f"SSE.label(c, {js(text)}, {o_js})",
+             "swap_fields": f"SSE.swapFields(c, {js(times or [])}, {o_js})",
+             "sentence_cards": f"SSE.sentenceCards(c, {js(items or [])}, {js(times or [])}, {o_js})",
+             "logo_grid": f"SSE.logoGrid(c, {js(layer)}, {o_js})", "lower_third": f"SSE.lowerThird(c, {js(text)}, {js(sub)}, {o_js})",
              "title": f"SSE.title(c, {js(text)}, {js(sub)}, {o_js})", "underline": f"SSE.underline(c, {js(layer)}, {o_js})",
              "highlight": f"SSE.highlight(c, {js(layer)}, {o_js})", "callout": f"SSE.callout(c, {js(text)}, {js(point or [0, 0])}, {o_js})",
              "counter": f"SSE.counter(c, {js(start or 0)}, {js(value if value is not None else 100)}, {o_js})", "timer": f"SSE.timer(c, {js(value or 0)}, {o_js})",
@@ -371,10 +386,13 @@ def t_add_element(kind, text=None, sub=None, layer=None, point=None, comp=None, 
         return kind + " needs layer: the name of an existing text layer"
     if kind == "callout" and not point:
         return "callout needs point: [x, y] in comp pixels"
+    knobs = {"swap_fields": "Field 1-n colours, Flash %, Flash, Box/Text colours, Reveal; move its markers to retime the swaps",
+             "sentence_cards": "Field n / Word n colours, Fit %; move the layers to retime the cards",
+             "logo_grid": "Stroke, Guides %, Reveal, Box/Accent colours"}.get(kind, "Reveal, Padding X/Y, Radius, Gap, Box/Accent/Text colours")
     return run_jsx(COMP_JS + f"""var c = findComp({js(comp)});
 app.beginUndoGroup("Motion DNA element: {kind}");
 var ctrl; try {{ ctrl = {calls[kind]}; }} finally {{ app.endUndoGroup(); }}
-return ctrl.name + " built (" + ctrl.inPoint.toFixed(2) + "-" + ctrl.outPoint.toFixed(2) + " s). Restyle it on the controller: Reveal, Padding X/Y, Radius, Gap, Box/Accent/Text colours.";""",
+return ctrl.name + " built (" + ctrl.inPoint.toFixed(2) + "-" + ctrl.outPoint.toFixed(2) + " s). Restyle it on the controller: {knobs}.";""",
                    includes=("ss_presets.jsx", "ss_shapes.jsx", "ss_behaviors.jsx", "ss_looks.jsx", "ss_elements.jsx")) + "\nCheck it with render_frame and check_layout (text must not touch other objects)."
 
 
@@ -923,9 +941,43 @@ $.global.QA_COMPS = names; QA_COMPS = names;
 return String($.evalFile(new File(SS_ROOT + "/tools/check_layout.jsx")));""", timeout=300)
 
 
-def t_resize_comp(comp=None, sizes=None, mode=None, safe=None, suffix=None, check=True):
+def _words(words=None, words_path=None):
+    """Word times as [[start, end, word], ...] from a list ([s, e, w] or {w, s, e}) or a words JSON file."""
+    if words_path:
+        d = json.loads(pathlib.Path(words_path).read_text(encoding="utf-8"))
+        words = d.get("words", d.get("segments", d)) if isinstance(d, dict) else d
+    out = []
+    for w in words or []:
+        if isinstance(w, dict):
+            out.append([float(w.get("s", w.get("start", 0))), float(w.get("e", w.get("end", 0))), str(w.get("w", w.get("word", w.get("text", ""))))])
+        else:
+            out.append([float(w[0]), float(w[1]), str(w[2])])
+    return out
+
+
+def _boxed(comp, sizes, words, words_path, marks, colors, brand, caption_size, glow, check):
+    """The boxed social cut (tools/ss_resize.jsx SSRZ.boxed)."""
+    o = {k: v for k, v in dict(words=_words(words, words_path) or None, marks=marks, captionSize=caption_size, glow=glow,
+                               colors=colors or ([c for c in _brand_colors(brand)][:3] if brand else None)).items() if v is not None}
+    if brand and not colors:
+        f = _brand.load(brand).get("identity", {}).get("fonts") or {}
+        fonts = {k: [f[k]] for k in ("title", "text") if f.get(k)}
+        if fonts: o["fonts"] = fonts
+    res = run_jsx(COMP_JS + f"""var c = findComp({js(comp)}), r;
+app.beginUndoGroup("Motion DNA: boxed social cut");
+try {{ r = SSRZ.boxed(c, {js(sizes or [])}, {js(o)}); }} finally {{ app.endUndoGroup(); }}
+var lines = []; for (var i = 0; i < r.length; i++) lines.push(SSRZ.describeBoxed(r[i]));
+return lines.join("\\n");""", includes=("ss_presets.jsx", "ss_text.jsx", "ss_resize.jsx"))
+    return res + "\nEverything stays live: the screen is the film's own comp; restyle BG / Text / Highlight / Radius on 'SC · boxed'. Look at each size with render_frame" + \
+        (" and run check_layout on it." if check else ".")
+
+
+def t_resize_comp(comp=None, sizes=None, mode=None, safe=None, suffix=None, check=True, words=None, words_path=None, marks=None, colors=None, brand=None,
+                  caption_size=None, glow=None):
     """Social resizes (tools/ss_resize.jsx): duplicates the comp per size, keeps every keyframe, reframes on rig nulls, then
-    runs the layout QA on each new comp."""
+    runs the layout QA on each new comp. mode boxed: the boxed social cut (SSRZ.boxed)."""
+    if mode == "boxed":
+        return _boxed(comp, sizes, words, words_path, marks, colors, brand, caption_size, glow, check)
     o = {k: v for k, v in dict(mode=mode, safe=safe, suffix=suffix).items() if v is not None}
     res = run_jsx(COMP_JS + f"""var c = findComp({js(comp)}), r;
 app.beginUndoGroup("Motion DNA: social resizes");
@@ -1276,14 +1328,16 @@ TOOLS_DEF = [
      {"preset": {"type": "string"}, "layers": {"type": "array", "items": {"type": "string"}}, "comp": {"type": "string"},
       "phase": {"type": "string", "enum": ["in", "out", "both"]}, "stagger_frames": {"type": "number"}, "marker_timing": {"type": "boolean"},
       "duration": {"type": "number"}, "intensity": {"type": "number"}, "direction": {"type": "string"}, "ease": {"type": "string"}, "existing": {"type": "string", "enum": ["modify", "replace"]}}, ["preset"]),
-    ("solid_transition", t_solid_transition, "Flat 2D transition built from solids and masks (like Animation Composer's Flat 2D transitions): coloured pieces cover the frame at the cut and uncover it after, driven by one editable controller (Progress, Direction, Stagger, Ease In / Ease Out token curves, Color 1-3). Timing and curves are Motion DNA tokens: dur = duration token (Tick … Stage), ease_in / ease_out = curve tokens (Surge, Pop, Whip, Land…). Call with no look/type to list the named looks (filter by energy 1-5 or tone); look = a named look, or type = wipe | bars | blinds | split | interleave | stack | iris | diamond | grid (solid pieces over a cut), or zoom | spin | stretch | slide (clip to clip: the outgoing and incoming layers move themselves; both names required). Colours: a hex list, or brand = slug to use the brand's colours. at_s = the cut (default playhead); outgoing/incoming = layer names to trim at the cut.",
+    ("solid_transition", t_solid_transition, "Flat 2D transition built from solids and masks (like Animation Composer's Flat 2D transitions): coloured pieces cover the frame at the cut and uncover it after, driven by one editable controller (Progress, Direction, Stagger, Ease In / Ease Out token curves, Color 1-3). Timing and curves are Motion DNA tokens: dur = duration token (Tick … Stage), ease_in / ease_out = curve tokens (Surge, Pop, Whip, Land…). Call with no look/type to list the named looks (filter by energy 1-5 or tone); look = a named look, or type = wipe | bars | blinds | split | interleave | stack | iris | diamond | grid (solid pieces over a cut), or zoom | spin | stretch | slide (clip to clip: the outgoing and incoming layers move themselves; both names required), iris with shape = any shape layer (a logo outline; look Shape Portal uses a default arch) is the shape portal: the incoming layer grows inside it, a thin edge line (edge px, Color 1) rides it and it owns the frame at at_s; wipe with torn = true (look Torn Paper) is a ragged, white-fibred paper sheet sliding in over 4/12 s on twos (steps = fps, 0 smooth; angle = direction) with the incoming layer printed on it, or a Color 1 sheet. Colours: a hex list, or brand = slug to use the brand's colours. at_s = the cut (default playhead); outgoing/incoming = layer names to trim at the cut.",
      {"look": {"type": "string"}, "type": {"type": "string", "enum": ["wipe", "bars", "blinds", "split", "interleave", "stack", "iris", "diamond", "grid", "dots", "fan", "liquid", "ink", "zoom", "spin", "stretch", "slide", "flash", "dip", "shake", "twirl", "slices", "glitch"]},
       "at_s": {"type": "number"}, "comp": {"type": "string"}, "colors": {"type": "array", "items": {"type": "string"}}, "brand": {"type": "string"},
       "dur": {"type": "string", "description": "duration token: Tick, Blink, Glide, Arrive, Sweep, Stage"}, "duration": {"type": "number", "description": "seconds, overrides dur"},
       "ease_in": {"type": "string", "description": "curve token while covering"}, "ease_out": {"type": "string", "description": "curve token while uncovering"},
       "count": {"type": "integer"}, "angle": {"type": "number"}, "stagger": {"type": "number"},
       "order": {"type": "string", "enum": ["index", "reverse", "center", "edges", "random", "diagonal"]},
-      "cols": {"type": "integer"}, "outgoing": {"type": "string"}, "incoming": {"type": "string"}, "energy": {"type": "integer"}, "tone": {"type": "string"}}),
+      "cols": {"type": "integer"}, "outgoing": {"type": "string"}, "incoming": {"type": "string"}, "energy": {"type": "integer"}, "tone": {"type": "string"},
+      "shape": {"type": "string", "description": "iris: the shape layer the next scene grows inside (shape portal; its fills open it)"}, "edge": {"type": "number", "description": "shape portal: edge line width (px)"}, "torn": {"type": "boolean", "description": "wipe: a torn-paper sheet instead of a flat bar"},
+      "steps": {"type": "number", "description": "torn wipe: stepped motion fps (12 = on twos; 0 = smooth)"}, "position": {"type": "array", "items": {"type": "number"}}, "rot": {"type": "number"}}),
     ("list_kit", t_list_kit, "List the building blocks beyond presets, each with energy, tones, use and the call to make: element (self-sizing titles, callouts, counters, social…), shape (primitives, lines, impacts, fireworks, glitter…), move (2D/3D entrances), text (per-unit text animation, typewriter, captions), look (finishing looks), background, behavior, transition (solid and clip), gltransition (shader wipes, gl_transition), spring (react-spring / anime.js, apply_spring), physics (matter.js), webfx (web libraries: confetti, sparks, scribble, 3D…, add_fx). Filter by kind, energy 1-5, tone or a word.",
      {"kind": {"type": "string", "enum": ["element", "shape", "move", "text", "look", "background", "behavior", "transition", "gltransition", "spring", "physics", "webfx"]}, "energy": {"type": "integer"}, "tone": {"type": "string"}, "query": {"type": "string"}}),
     ("add_shape", t_add_shape, "Animated shape on its own layer, keyed with token curves (Reveal, Size, Stroke, Color 1/2 on the layer): primitives (circle, ring, square, frame, triangle, diamond, pentagon, hexagon, star, sparkle, badge, heart, shield), lines (line, wave, zigzag, arrow, curved_arrow, chevrons, brackets, spiral, infinity, brush, speed_lines), marks (cross, plus, check, dots, loader, rings) and Shape-Elements families (burst, impact with spread/mirror, pops, shape_row, fireworks, glitter, swoosh, confetti), blob (liquid shape that keeps breathing); lines draw on and, with out or hold, travel off. anim: draw | pop | spin | burst | pulse; loop keeps it moving.",
@@ -1317,12 +1371,18 @@ TOOLS_DEF = [
       "style": {"type": "string", "enum": ["highlight", "karaoke", "build", "pop", "word"]}, "size": {"type": "number"}, "position": {"type": "array", "items": {"type": "number"}},
       "colors": {"type": "array", "items": {"type": "string"}}, "brand": {"type": "string"}, "box": {"type": "boolean"}, "stroke": {"type": "boolean"}, "max_chars": {"type": "integer"},
       "max_words": {"type": "integer", "description": "at most this many words per caption (reels: 1-3); a caption never ends on a small word like the, a, de, la"}}),
-    ("add_element", t_add_element, "Semi-finished graphic element that sizes itself to its text (like Animation Composer's titles, callouts, social and counters): label (chip), lower_third (text = name, sub = role), title (text + sub, accent rule), underline / highlight (layer = an existing text layer), callout (point = [x, y]), counter (start → value, prefix/suffix/decimals), timer (value = countdown s, 0 counts up), price_tag (text = price, sub = label), handle (@name pill), bubble, chat (typing dots then text), sticker (tilted outlined word), quote (text, sub = author), text_box (text = title, sub = body), list (items), progress / ring (value %), rating (value of 5), button (text, pressed, click time; a cursor clicks; pressed_box Box on light scenes), kinetic (items = lines), tiles (letters on 3D tiles), media (slot [w, h] + optional layer to fit), scale_title (mode push|drop), cinematic (style neon|blur|kerning), glass_card (text, sub: a smoky frosted pane that blurs what is behind it; size [w, h]), end_card (the Motion DNA logo close, as in the logo manual: the helix mark grows up its diagonal with overshoot, the arrow kicks, MOTION / DNA rise into place below it; style horizontal for the side-by-side lockup; text = wordmark, sub = tagline, size = mark height; close every Motion DNA demo with it), cursor (text = the collaborator's name: a design-tool cursor with a name tag enters from the edge, travels on arcs to each items point, clicks there with a ripple, trails when fast and leaves), selection (text = frame name, slot = [w, h] at position: a cursor drags a selection marquee open from its corner, handles pop, the tag and the live size show; sub = the size line). outline = true draws boxes as outlines. list_kit shows them all with energy and tones. One controller per element (Reveal, Padding, Radius, Gap, Box/Accent/Text colours). Colours: [box, accent, text] hex, or brand = slug (its colours and fonts). t = in (s, default playhead), out = exit (s, optional).",
+    ("add_element", t_add_element, "Semi-finished graphic element that sizes itself to its text (like Animation Composer's titles, callouts, social and counters): label (chip), lower_third (text = name, sub = role), title (text + sub, accent rule), underline / highlight (layer = an existing text layer), callout (point = [x, y]), counter (start → value, prefix/suffix/decimals), timer (value = countdown s, 0 counts up), price_tag (text = price, sub = label), handle (@name pill), bubble, chat (typing dots then text), sticker (tilted outlined word), quote (text, sub = author), text_box (text = title, sub = body), list (items), progress / ring (value %), rating (value of 5), button (text, pressed, click time; a cursor clicks; pressed_box Box on light scenes), kinetic (items = lines), tiles (letters on 3D tiles), media (slot [w, h] + optional layer to fit), scale_title (mode push|drop), cinematic (style neon|blur|kerning), glass_card (text, sub: a smoky frosted pane that blurs what is behind it; size [w, h]), end_card (the Motion DNA logo close, as in the logo manual: the helix mark grows up its diagonal with overshoot, the arrow kicks, MOTION / DNA rise into place below it; style horizontal for the side-by-side lockup; text = wordmark, sub = tagline, size = mark height; close every Motion DNA demo with it), cursor (text = the collaborator's name: a design-tool cursor with a name tag enters from the edge, travels on arcs to each items point, clicks there with a ripple, trails when fast and leaves), selection (text = frame name, slot = [w, h] at position: a cursor drags a selection marquee open from its corner, handles pop, the tag and the live size show; sub = the size line). Edit devices (feed times the cuts or bars of audio_markers; lead = frames earlier): swap_fields (hold-and-swap: a full-frame field changes colour on every time while a held word stays; text = the word, or layer = a logo/icon layer to hold; fields = hex list; flash = true adds a 1-frame flash per swap, capped at 40 % on light fields; one marker per swap on the controller, move them to retime), sentence_cards (one word per shot on its own field: items = words (or text = the sentence), times = one per word, pairs = [[field, word], …] hex, italic = indexes of the serif-italic accent words, fitted to 86 % of the width, slam 112→100 % in 4 frames), logo_grid (layer = the logo; without it a 'PLACEHOLDER · logo' precomp stands in: construction guides and circles draw on with trim paths, then the logo wipes in (style pop: pops), the guides fade; extend = px past the logo, 0 = full frame; stroke; hold). outline = true draws boxes as outlines. list_kit shows them all with energy and tones. One controller per element (Reveal, Padding, Radius, Gap, Box/Accent/Text colours). Colours: [box, accent, text] hex, or brand = slug (its colours and fonts). t = in (s, default playhead), out = exit (s, optional).",
      {"kind": {"type": "string", "enum": ["label", "lower_third", "title", "underline", "highlight", "callout", "counter", "timer", "price_tag", "handle", "bubble", "sticker",
-                                          "quote", "list", "progress", "button", "kinetic", "tiles", "text_box", "media", "scale_title", "cinematic", "chat", "rating", "ring", "glass_card", "end_card", "cursor", "selection"]},
+                                          "quote", "list", "progress", "button", "kinetic", "tiles", "text_box", "media", "scale_title", "cinematic", "chat", "rating", "ring", "glass_card", "end_card", "cursor", "selection",
+                                          "swap_fields", "sentence_cards", "logo_grid"]},
       "items": {"type": "array", "description": "list / kinetic: strings; cursor: click points [[x, y], …]"}, "value": {"type": "number"}, "start": {"type": "number"}, "style": {"type": "string"}, "mode": {"type": "string"},
       "outline": {"type": "boolean"}, "slot": {"type": "array", "items": {"type": "number"}}, "click": {"type": "number"}, "pressed": {"type": "string"}, "prefix": {"type": "string"},
-      "suffix": {"type": "string"}, "decimals": {"type": "integer"}, "width": {"type": "number"}, "text": {"type": "string"}, "sub": {"type": "string"}, "pressed_box": {"type": "string", "enum": ["Text", "Box"]}, "logo": {"type": "string", "description": "end_card: a mark JSON from tools/logo_to_shape.py + tools/logo_strokes.py (default: the Motion DNA mark)"},
+      "suffix": {"type": "string"}, "decimals": {"type": "integer"}, "width": {"type": "number"}, "text": {"type": "string"}, "sub": {"type": "string"}, "pressed_box": {"type": "string", "enum": ["Text", "Box"]},
+      "times": {"type": "array", "items": {"type": "number"}, "description": "swap_fields / sentence_cards: swap or shot times (s), e.g. the cuts of audio_markers"},
+      "fields": {"type": "array", "items": {"type": "string"}, "description": "swap_fields: field colours (hex, cycled)"}, "flash": {"type": "boolean"},
+      "lead": {"type": "number", "description": "frames to shift every time earlier"}, "pairs": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}, "description": "sentence_cards: [[field, word], …] hex"},
+      "italic": {"type": "array", "items": {"type": "integer"}, "description": "sentence_cards: indexes of the serif-italic accent words"}, "end": {"type": "number"},
+      "extend": {"type": "number"}, "stroke": {"type": "number"}, "hold": {"type": "number"}, "logo": {"type": "string", "description": "end_card: a mark JSON from tools/logo_to_shape.py + tools/logo_strokes.py (default: the Motion DNA mark)"},
       "layer": {"type": "string"}, "point": {"type": "array", "items": {"type": "number"}}, "comp": {"type": "string"}, "t": {"type": "number"}, "out": {"type": "number"},
       "colors": {"type": "array", "items": {"type": "string"}}, "brand": {"type": "string"}, "size": {"type": "number"},
       "position": {"type": "array", "items": {"type": "number"}}, "padding": {"type": "array", "items": {"type": "number"}}, "radius": {"type": "number"},
@@ -1389,9 +1449,12 @@ TOOLS_DEF = [
      {"subject": {"type": "string"}, "text": {"type": "string"}, "comp": {"type": "string"}}, ["subject", "text"]),
     ("check_layout", t_check_layout, "Layout QA on built comps (default: the active comp), before you report a build as done: text overlapping text, text outside the 40 px safe area, text under 32 px, low contrast, graphics on faces, substituted fonts. Fix every warning or say why it stays.",
      {"comps": {"type": "array", "items": {"type": "string"}}}),
-    ("resize_comp", t_resize_comp, "Social resizes of a comp (default: the active one): duplicates it once per size — 9:16 (1080x1920), 1:1 (1080x1080) and 4:5 (1080x1350) by default; also 16:9, 4:3, 2:3 or any WxH such as 1200x628 — keeping every keyframe and expression (nothing is re-keyed), and reframes it inside the size's title-safe area (9:16 stays clear of the Reels/TikTok/Shorts interface). Full-frame backgrounds (plates, solids, footage, adjustment layers) cover the new frame. mode reflow (default): layers that rest on or next to each other move as a group, each group keeps its own size where it fits (never above the source size) and is placed round the frame centre, so a 16:9 title stays legible in 9:16; mode fit: the whole layout scales as one block, and a text that would still rest outside the safe area gets its own fit null. Every placement is a null ('SS resize · content', 'SS resize · bg', 'SS fit · <layer>': shy guide layers) to adjust by hand. New comps are named '<comp> · 9x16' etc. Runs check_layout on each (check=false skips it); then look at each with render_frame. Layers inside precomps are not reframed. safe = title-safe insets [top, right, bottom, left] as fractions to override the default.",
+    ("resize_comp", t_resize_comp, "Social resizes of a comp (default: the active one): duplicates it once per size — 9:16 (1080x1920), 1:1 (1080x1080) and 4:5 (1080x1350) by default; also 16:9, 4:3, 2:3 or any WxH such as 1200x628 — keeping every keyframe and expression (nothing is re-keyed), and reframes it inside the size's title-safe area (9:16 stays clear of the Reels/TikTok/Shorts interface). Full-frame backgrounds (plates, solids, footage, adjustment layers) cover the new frame. mode reflow (default): layers that rest on or next to each other move as a group, each group keeps its own size where it fits (never above the source size) and is placed round the frame centre, so a 16:9 title stays legible in 9:16; mode fit: the whole layout scales as one block, and a text that would still rest outside the safe area gets its own fit null. Every placement is a null ('SS resize · content', 'SS resize · bg', 'SS fit · <layer>': shy guide layers) to adjust by hand. New comps are named '<comp> · 9x16' etc. Runs check_layout on each (check=false skips it); then look at each with render_frame. Layers inside precomps are not reframed. safe = title-safe insets [top, right, bottom, left] as fractions to override the default. mode boxed (the boxed social cut): instead of reframing, the finished film plays as a rounded screen with a shadow inside each size (default 9:16, 4:5, 1:1) on a branded background, with karaoke captions above it lit word by word (words = [[start, end, 'word'], …] in film time, or words_path = a words JSON), a chapter label below it (marks = [[t, 'LABEL'], …], default the comp's markers), a progress bar, inside the platform safe zones (9:16 keeps the top 14 % and bottom 20 % clear); colors = [bg, text, highlight] or brand.",
      {"comp": {"type": "string"}, "sizes": {"type": "array", "items": {"type": "string"}, "description": "9:16 | 1:1 | 4:5 | 16:9 | 4:3 | 2:3 | WxH; default 9:16, 1:1, 4:5"},
-      "mode": {"type": "string", "enum": ["reflow", "fit"]}, "safe": {"type": "array", "items": {"type": "number"}}, "suffix": {"type": "string"}, "check": {"type": "boolean"}}),
+      "mode": {"type": "string", "enum": ["reflow", "fit", "boxed"]}, "safe": {"type": "array", "items": {"type": "number"}}, "suffix": {"type": "string"}, "check": {"type": "boolean"},
+      "words": {"type": "array", "description": "boxed: [[start, end, \"word\"], …] or [{\"w\", \"s\", \"e\"}, …] in film time"}, "words_path": {"type": "string"},
+      "marks": {"type": "array", "description": "boxed: [[t, \"LABEL\"], …] chapter marks (default: the comp's markers)"}, "colors": {"type": "array", "items": {"type": "string"}},
+      "brand": {"type": "string"}, "caption_size": {"type": "number"}, "glow": {"type": "boolean"}}),
     ("import_media", t_import_media, "Bring media into After Effects: a local file or an https URL (a Krea or Flora generation, a Figma export…), downloaded first into dest (default: a 'generated' folder next to the open .aep, else renders/generated). Imports it and, unless layer=false, adds it to the comp (default: active) at time_s (default: playhead), scaled to cover the frame (fit=false keeps 100%). Use it for every generated still, clip or audio instead of downloading by hand.",
      {"source": {"type": "string", "description": "file path or https URL"}, "comp": {"type": "string"}, "time_s": {"type": "number"},
       "dest": {"type": "string", "description": "folder to save downloads in (the project's folder, e.g. <project>/generated)"},

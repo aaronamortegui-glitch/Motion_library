@@ -1498,6 +1498,68 @@
    "call": "add_element(kind=\"end_card\", text=\"Motion DNA\", sub=tagline, style=\"horizontal\"?)"
   },
   {
+   "kind": "element",
+   "name": "swap_fields",
+   "energy": [
+    3,
+    5
+   ],
+   "tones": [
+    "bold",
+    "modern",
+    "editorial",
+    "playful"
+   ],
+   "use": "Hold-and-swap: a full-frame field changes colour on every cut or beat while a held word or logo stays (optional 1-frame flash).",
+   "call": "add_element(kind=\"swap_fields\", text=\"DNA\", times=<cuts of audio_markers>, fields=[…], flash=true)"
+  },
+  {
+   "kind": "element",
+   "name": "sentence_cards",
+   "energy": [
+    3,
+    5
+   ],
+   "tones": [
+    "editorial",
+    "bold",
+    "modern"
+   ],
+   "use": "One word per shot on its own field, fitted to 86 % of the width, slamming 112→100 % in 4 frames, a serif-italic accent word.",
+   "call": "add_element(kind=\"sentence_cards\", items=[\"Motion\", \"with\", \"its\", \"own\", \"DNA\"], times=<cuts>, italic=[3])"
+  },
+  {
+   "kind": "element",
+   "name": "logo_grid",
+   "energy": [
+    2,
+    3
+   ],
+   "tones": [
+    "technical",
+    "elegant",
+    "corporate",
+    "editorial"
+   ],
+   "use": "Logo construction grid: guides and circles draw on through the logo's edges, then the logo wipes or pops in and the guides fade.",
+   "call": "add_element(kind=\"logo_grid\", layer=\"<logo layer>\", style=\"wipe\")"
+  },
+  {
+   "kind": "element",
+   "name": "social_box",
+   "energy": [
+    2,
+    3
+   ],
+   "tones": [
+    "modern",
+    "friendly",
+    "corporate"
+   ],
+   "use": "Boxed social cut: a finished film plays in a rounded screen inside 9:16 / 4:5 / 1:1 with karaoke captions, a chapter label, a progress bar and the platform safe zones.",
+   "call": "resize_comp(mode=\"boxed\", sizes=[\"9:16\", \"4:5\", \"1:1\"], words=[[s, e, \"word\"], …], marks=[[t, \"LABEL\"], …])"
+  },
+  {
    "kind": "shape",
    "name": "blob",
    "energy": [

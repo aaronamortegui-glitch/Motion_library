@@ -141,6 +141,8 @@ kit|Solid transitions|Bubble Wipe|2-4|playful/organic/friendly|solid_transition(
 kit|Solid transitions|Bubble Rise|3-4|playful/organic|solid_transition(look="Bubble Rise")|The bubble wipe boiling up from the bottom.
 kit|Solid transitions|Shatter|3-4|modern/technical/bold|solid_transition(look="Shatter")|Voronoi shards pop in from the centre in three colours, then shrink away to the next shot.
 kit|Solid transitions|Shard Sweep|3-5|modern/bold|solid_transition(look="Shard Sweep")|Voronoi shards sweep across from the left and fall away.
+kit|Solid transitions|Shape Portal|3-4|modern/bold/cinematic|solid_transition(look="Shape Portal")|The next scene grows inside a shape (a logo outline, a product mark; default an arch) with a thin edge line, and owns the frame at the cut.
+kit|Solid transitions|Torn Paper|3-4|handmade/playful/editorial/retro|solid_transition(look="Torn Paper")|A sheet with a ragged, white-fibred edge slides in over about a third of a second (Glide) on twos, the next scene printed on it.
 kit|Elements|label|2-3|modern/corporate/friendly|add_element(kind="label", …)|Chip that hugs its text, grows from the left.
 kit|Elements|lower_third|2-3|corporate/editorial/modern|add_element(kind="lower_third", …)|Name and role on a box with an accent bar.
 kit|Elements|title|2-3|elegant/editorial/luxury|add_element(kind="title", …)|Display title with an accent rule and subtitle.
@@ -247,6 +249,10 @@ kit|Backgrounds|mesh|1-2|modern/elegant/luxury|add_look(kind="mesh", …)|Mesh g
 kit|Backgrounds|glass|1-2|modern/luxury/technical|add_look(kind="glass", …)|Mesh gradient behind floating frosted-glass panes.
 kit|Elements|glass_card|1-2|modern/luxury|add_element(kind="glass_card", text=…, sub=…)|Smoky frosted card that blurs what is behind it, title and line.
 kit|Elements|end_card|2-3|modern/elegant/technical|add_element(kind="end_card", text="Motion DNA", sub=tagline, style="horizontal"?)|Logo close: the mark builds piece by piece (stroke build with grain), then the wordmark rises behind line masks. Stacked (as on the box) or horizontal. Closes every Motion DNA demo.
+kit|Elements|swap_fields|3-5|bold/modern/editorial/playful|add_element(kind="swap_fields", text="DNA", times=<cuts of audio_markers>, fields=[…], flash=true)|Hold-and-swap: a full-frame field changes colour on every cut or beat while a held word or logo stays (optional 1-frame flash).
+kit|Elements|sentence_cards|3-5|editorial/bold/modern|add_element(kind="sentence_cards", items=["Motion", "with", "its", "own", "DNA"], times=<cuts>, italic=[3])|One word per shot on its own field, fitted to 86 % of the width, slamming 112→100 % in 4 frames, a serif-italic accent word.
+kit|Elements|logo_grid|2-3|technical/elegant/corporate/editorial|add_element(kind="logo_grid", layer="<logo layer>", style="wipe")|Logo construction grid: guides and circles draw on through the logo's edges, then the logo wipes or pops in and the guides fade.
+kit|Elements|social_box|2-3|modern/friendly/corporate|resize_comp(mode="boxed", sizes=["9:16", "4:5", "1:1"], words=[[s, e, "word"], …], marks=[[t, "LABEL"], …])|Boxed social cut: a finished film plays in a rounded screen inside 9:16 / 4:5 / 1:1 with karaoke captions, a chapter label, a progress bar and the platform safe zones.
 kit|Shapes|blob|1-3|organic/playful|add_shape(kind="blob", …)|Liquid blob that keeps breathing.
 kit|Behaviours|bubbles|2-4|playful/organic/friendly|add_behavior(behavior="bubbles", target="shape", …)|Liquid bubbles that bloom from the origin and melt into each other (metaballs: blur + alpha threshold); as a background they rise like a lava lamp.
 kit|Behaviours|blob|2-3|organic/elegant/playful|add_behavior(behavior="blob", target="shape", …)|One liquid blob growing from the origin with a breathing edge (shared by the ink transition, the blob shape and the blobs background).
