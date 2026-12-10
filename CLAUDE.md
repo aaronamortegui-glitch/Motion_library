@@ -51,6 +51,11 @@ Install everything, library included — the panel reads the library from the re
 - **Open-source sources only with permissive licenses** (MIT, BSD, Apache-2.0, CC0) and with the exact version and license recorded next to the data (see `library/css_presets.json`). If a project changed license, use the last permissive release and say so.
 - **Real people** appear only with their consent; check likeness with `tools/face_check.py` before spending on video. Brands, prices and names on screen are fictional.
 - **Every clip with a real person gets the face refinement pass** before it goes into an edit: `python tools/faceswap_refine.py media/faceswap/jobs.json` (MiniMax H3 head inpainting with the real photo; wardrobe, background and camera stay). Add a job per new clip, then run `face_check.py` on the result. Generated video drifts from the real face; this pass is not optional.
+- **Our look in every example.** Every example, preview, demo or sample (kit pieces, techniques, guide entries, test
+  films, 3D) uses Motion DNA's own graphic line: tokens, fonts and colours from `tokens/` and the brand profile. When a
+  character applies, it is our robot, The Agent, built exactly from `library/characters/the-agent/character.json`
+  (check it against its sheet). Ideas taken from other kits are rebuilt in our look; never carry over their styling,
+  mascots or sample content.
 - **Editable by default.** What you make for After Effects is built from native, editable layers (text, shapes,
   solids, precomps, 3D layers and a camera, keyframes on the library's curves), never delivered as one rendered MP4,
   unless the user asks for a render or a piece cannot be built in AE (shaders, particles, physics: render only that
