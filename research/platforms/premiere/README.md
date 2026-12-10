@@ -9,7 +9,7 @@ Claude / scripts ── HTTP 127.0.0.1:8738 ──► helper.py ◄── WebSoc
 ```
 - `plugin/` — UXP plugin (manifest v5, `premierepro` ≥ 25.6). Panel *Window › UXP Plugins › Motion DNA (spike)*.
   Connects to the helper, reconnects every 2 s, runs each job as an async function `(ppro, uxp, require)`.
-- `helper.py` — standard-library Python: WebSocket server for the plugin, HTTP `/call` and `/status` for callers.
+- `helper.py` — standard-library Python: WebSocket server for the plugin, HTTP `/call` and `/status` for callers. `/call` runs code in Premiere, so it needs the per-session token in `~/.motion_dna/premiere_helper.token` (header `X-MDNA-Token`; `ppro.py` and the MCP server send it), and both ports refuse browser origins and non-localhost hosts.
   Several Premiere versions can be connected at once; `target` picks one by version prefix (`26`, `27`).
 - `ppro.py` — CLI: `python ppro.py --status`, `python ppro.py -f job.js --target 26`.
 - `spike/` — the tests (`t0_status.js`, `t1_mogrt.js`, `t2_bake.py`, `t3_frames.js`, `t4_import.js`).

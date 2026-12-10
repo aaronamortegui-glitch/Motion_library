@@ -5,6 +5,7 @@ Loaded by mcp_premiere.py, which adds TOOLS below to its tool list. Every tool w
 API rules behind each choice: README.md in this folder.
 """
 import json
+import os
 import math
 import pathlib
 import shutil
@@ -173,8 +174,8 @@ def _placeholder_png(what, size=(1920, 1080)):
     d = ImageDraw.Draw(im)
     d.rectangle([24, 24, size[0] - 25, size[1] - 25], outline=BRAND["spark"], width=6)
     try:
-        f1 = ImageFont.truetype(str(ROOT / "assets/fonts/InterTight-Bold.ttf"), 72)
-        f2 = ImageFont.truetype(str(ROOT / "assets/fonts/InterTight-Bold.ttf"), 40)
+        f1 = ImageFont.truetype(str(ROOT / "assets/fonts/static/InterTight-Bold.ttf"), 72)
+        f2 = ImageFont.truetype(str(ROOT / "assets/fonts/static/InterTight-Bold.ttf"), 40)
     except OSError:
         f1 = f2 = ImageFont.load_default()
     d.text((size[0] / 2, size[1] / 2 - 40), "PLACEHOLDER", font=f2, fill=BRAND["spark"], anchor="mm")
@@ -632,7 +633,7 @@ def t_add_mask(shape="rounded", sequence=None, track=1, clip=0, rect=None, cente
         src = pathlib.Path(info["path"])
         out = out_dir / f"{src.stem}_person_matte.mov"
         if not out.exists():
-            py = pathlib.Path(r"D:\ComfyUI_windows_portable_nvidia\ComfyUI_windows_portable\python_embeded\python.exe")
+            py = pathlib.Path(os.environ.get("SS_COMFY_PORTABLE", r"D:\ComfyUI_windows_portable_nvidia\ComfyUI_windows_portable")) / "python_embeded" / "python.exe"
             if not py.exists():
                 raise RuntimeError("the person matte needs the local GPU matting (tools/video_matte.py in ComfyUI's Python): not on this machine")
             rr = subprocess.run([str(py), str(ROOT / "tools/video_matte.py"), str(src), str(out), "--size", f"{fr[0]}x{fr[1]}", "--fps", str(info["fps"])],
@@ -795,7 +796,8 @@ return n;""", premiere, timeout=120)
 
 
 # ---------------------------------------------------------------- text-based editing
-FILLERS = {"um", "uh", "erm", "er", "ah", "eh", "hmm", "mm", "mhm", "ehm", "este", "eh", "o sea", "like", "you know"}
+# Hesitation sounds only: words such as "like", "este" or "o sea" are often real speech, so cut those with `drop`.
+FILLERS = {"um", "uh", "erm", "er", "ah", "eh", "hmm", "mm", "mhm", "ehm"}
 
 
 def _transcript(item, language=None, premiere=None, force=False):

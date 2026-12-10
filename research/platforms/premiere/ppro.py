@@ -8,8 +8,12 @@ Usage:
 The body runs as an async function with (ppro, uxp, require); `return` a JSON-able value.
 """
 import json
+import pathlib
 import sys
 import urllib.request
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from helper import read_token  # noqa: E402
 
 BASE = "http://127.0.0.1:8738"
 
@@ -21,7 +25,7 @@ def status():
 
 def run(js, timeout=60, target=None):
     data = json.dumps({"js": js, "timeout": timeout, "target": target}).encode()
-    req = urllib.request.Request(BASE + "/call", data=data, headers={"Content-Type": "application/json"})
+    req = urllib.request.Request(BASE + "/call", data=data, headers={"Content-Type": "application/json", "X-MDNA-Token": read_token()})
     with urllib.request.urlopen(req, timeout=timeout + 10) as r:
         return json.load(r)
 

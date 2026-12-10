@@ -9,12 +9,20 @@ localhost only:
   http://127.0.0.1:8738/status GET -> {"plugin": true/false, "hello": {...}}
 The JS body receives (ppro, uxp, require) and may `return` any JSON-able value.
 
+Security: /call runs code inside Premiere, so it needs the per-session token the helper writes to
+~/.motion_dna/premiere_helper.token (header X-MDNA-Token; read it with read_token()). Requests that carry a browser
+Origin or a Host other than localhost are refused (blocks web pages and DNS rebinding), on both ports.
+
 No dependencies (Python 3 standard library). Usage: python research/platforms/premiere/helper.py
 Then call it with: python research/platforms/premiere/ppro.py "return ppro.Project.getActiveProject().then(p => p.name)"
 """
 import base64
 import hashlib
+import hmac
 import json
+import os
+import pathlib
+import secrets
 import socket
 import struct
 import threading
@@ -25,6 +33,38 @@ GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 state = {"conns": {}, "order": [], "next": 1, "lock": threading.Lock()}   # conns: socket -> {"hello", "send_lock"}
 pending = {}   # id -> {"event": Event, "reply": dict}
+TOKEN_FILE = pathlib.Path.home() / ".motion_dna" / "premiere_helper.token"
+TOKEN = None
+MAX_BODY = 16 * 1024 * 1024
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
+
+
+def read_token():
+    """The token of the running helper (clients send it as X-MDNA-Token); '' when no helper wrote one."""
+    try:
+        return TOKEN_FILE.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def write_token():
+    global TOKEN
+    TOKEN = secrets.token_urlsafe(32)
+    TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = TOKEN_FILE.with_suffix(".part")
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(TOKEN)
+    os.replace(tmp, TOKEN_FILE)
+
+
+def local_request(headers):
+    """False for anything a web page could send: a browser Origin, or a Host that is not localhost (DNS rebinding)."""
+    host = (headers.get("host") or "").rsplit(":", 1)[0].lower()
+    origin = (headers.get("origin") or "").lower()
+    if host and host not in LOCAL_HOSTS:
+        return False
+    return not origin.startswith(("http://", "https://", "file://", "null"))
 
 
 # ---------------------------------------------------------------- WebSocket (RFC 6455, server side, text frames)
@@ -95,6 +135,9 @@ def handle_plugin(conn):
             k, v = line.split(":", 1)
             headers[k.strip().lower()] = v.strip()
     key = headers.get("sec-websocket-key")
+    if not local_request(headers):
+        print("refused a WebSocket from origin", headers.get("origin"), "host", headers.get("host"), flush=True)
+        conn.sendall(b"HTTP/1.1 403 Forbidden\r\n\r\n"); conn.close(); return
     if not key:
         conn.sendall(b"HTTP/1.1 400 Bad Request\r\n\r\n"); return
     accept = base64.b64encode(hashlib.sha1((key + GUID).encode()).digest()).decode()
@@ -113,6 +156,7 @@ def handle_plugin(conn):
             except ValueError:
                 continue
             if obj.get("hello"):
+                obj["origin"] = headers.get("origin")
                 state["conns"][conn]["hello"] = obj
                 print("hello:", obj, flush=True)
                 continue
@@ -178,16 +222,30 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _local(self):
+        if local_request({k.lower(): v for k, v in self.headers.items()}):
+            return True
+        self._json(403, {"error": "forbidden: only local tools may call the helper"})
+        return False
+
     def do_GET(self):
+        if not self._local():
+            return
         if self.path == "/status":
             hellos = [state["conns"][c]["hello"] for c in state["order"] if c in state["conns"]]
             return self._json(200, {"plugin": bool(hellos), "connected": hellos})
         self._json(404, {"error": "not found"})
 
     def do_POST(self):
+        if not self._local():
+            return
         if self.path != "/call":
             return self._json(404, {"error": "not found"})
+        if not hmac.compare_digest(self.headers.get("X-MDNA-Token", ""), TOKEN or "\0"):
+            return self._json(401, {"error": f"missing or wrong X-MDNA-Token (read it from {TOKEN_FILE})"})
         n = int(self.headers.get("Content-Length", 0))
+        if n > MAX_BODY:
+            return self._json(413, {"error": "request too large"})
         try:
             req = json.loads(self.rfile.read(n) or b"{}")
         except ValueError:
@@ -199,6 +257,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    write_token()
     threading.Thread(target=ws_server, daemon=True).start()
     print(f"Motion DNA Premiere helper: ws://{HOST}:{WS_PORT}/mdna  http://{HOST}:{HTTP_PORT}", flush=True)
     ThreadingHTTPServer((HOST, HTTP_PORT), Handler).serve_forever()

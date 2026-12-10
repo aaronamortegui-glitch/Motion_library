@@ -78,15 +78,54 @@ def diagnose():
 
 
 LABEL = {"text": None}   # the tool being run, in plain words, for the panel
+_APPS = {}
+
+
+def app_roots():
+    """{"26": "<folder holding Settings/ and MediaIO/>"} for each installed Premiere, by major version (cached).
+    Windows: C:/Program Files/Adobe/Adobe Premiere Pro 2026; macOS: the .app's Contents folder."""
+    if _APPS:
+        return _APPS
+    import re
+    if sys.platform == "darwin":
+        for d in pathlib.Path("/Applications").glob("Adobe Premiere*"):
+            app = d if d.suffix == ".app" else next(d.glob("*.app"), None)
+            m = re.search(r"20(\d\d)", d.name)
+            if app and m:
+                _APPS.setdefault(m.group(1), (app / "Contents").as_posix())
+    else:
+        base = pathlib.Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Adobe"
+        for d in base.glob("Adobe Premiere*"):
+            m = re.search(r"20(\d\d)", d.name)
+            if m:
+                _APPS.setdefault(m.group(1), d.as_posix())
+    return _APPS
+
+
+def app_file(major, rel):
+    root = app_roots().get(str(major))
+    if not root:
+        raise RuntimeError(f"Premiere 20{major} was not found in its default install folder, so its presets cannot be read.")
+    return root + "/" + rel
+
+
+def _prelude():
+    return f"const IS_WIN = {json.dumps(sys.platform == 'win32')};\nconst APPS = {json.dumps(app_roots())};\n" + PRELUDE
+
+
+def _token():
+    sys.path.insert(0, str(HERE))
+    from helper import read_token
+    return read_token()
 
 
 def run(js, premiere=None, timeout=30):
     st = ensure_helper()
     if not st.get("plugin"):
         raise RuntimeError(diagnose())
-    data = json.dumps({"js": PRELUDE + js, "timeout": timeout, "target": premiere, "label": LABEL["text"]}).encode()
+    data = json.dumps({"js": _prelude() + js, "timeout": timeout, "target": premiere, "label": LABEL["text"]}).encode()
     LABEL["text"] = None   # only the first job of a tool carries it
-    req = urllib.request.Request(BASE + "/call", data=data, headers={"Content-Type": "application/json"})
+    req = urllib.request.Request(BASE + "/call", data=data, headers={"Content-Type": "application/json", "X-MDNA-Token": _token()})
     with urllib.request.urlopen(req, timeout=timeout + 10) as r:
         res = json.load(r)
     if not res.get("ok"):
@@ -103,8 +142,9 @@ PRELUDE = r"""
 const P = await ppro.Project.getActiveProject();
 if (!P) throw new Error("No project is open in Premiere: open or create one first.");
 const FWD = (s) => String(s).split("\\").join("/");        // importFiles wants forward slashes
-const BACK = (s) => String(s).split("/").join("\\");       // exportSequenceFrame and preset paths want backslashes
+const BACK = (s) => IS_WIN ? String(s).split("/").join("\\") : FWD(s);   // native separators (Windows wants backslashes)
 const MAJOR = parseInt(uxp.host.version, 10);
+const APP = APPS[String(MAJOR)] || null;                  // this Premiere's install folder (Settings/, MediaIO/)
 async function seqBy(name) {
   if (!name) { const s = await P.getActiveSequence(); if (!s) throw new Error("No active sequence: name one."); return s; }
   const s = (await P.getSequences()).find((x) => x.name === name);
@@ -186,7 +226,7 @@ def t_create_sequence(name, fps=25, premiere=None, open=True):
 const name = {json.dumps(name)}; const fps = {float(fps)}; const preset = {json.dumps(presets.get(key) if key else None)};
 if ((await P.getSequences()).some((s) => s.name === name)) throw new Error("A sequence named " + name + " already exists");
 let seq = null;
-if (preset) seq = await P.createSequenceWithPresetPath(name, BACK("C:/Program Files/Adobe/Adobe Premiere Pro 20" + MAJOR + "/Settings/SequencePresets/HD 1080p/HD 1080p " + preset + " fps.sqpreset"));
+if (preset && APP) seq = await P.createSequenceWithPresetPath(name, BACK(APP + "/Settings/SequencePresets/HD 1080p/HD 1080p " + preset + " fps.sqpreset"));
 if (!seq) {{
   seq = await P.createSequence(name);
   const st = await seq.getSettings();
@@ -420,12 +460,17 @@ const seq = await seqBy({json.dumps(sequence)});
 const fps = await fpsOf(seq);
 const a = ppro.TickTime.createWithSeconds({float(time_s)}), b = ppro.TickTime.createWithSeconds({float(time_s)} + 2 / fps);
 const oldIn = await seq.getInPoint(), oldOut = await seq.getOutPoint();
+if (!APP) throw new Error("Premiere 20" + MAJOR + " install folder not found: use exact=False");
+const pre = APP + "/MediaIO/systempresets/4E49434B_48323634/00 - Match Source - High bitrate.epr";
 tx("Motion DNA: frame range", () => [seq.createSetInPointAction(a), seq.createSetOutPointAction(b)]);
-const pre = "C:/Program Files/Adobe/Adobe Premiere Pro 20" + MAJOR + "/MediaIO/systempresets/4E49434B_48323634/00 - Match Source - High bitrate.epr";
-const em = await ppro.EncoderManager.getManager();
-const ok = await em.exportSequence(seq, ppro.Constants.ExportType.IMMEDIATELY, BACK({json.dumps(str(mp4))}), BACK(pre), false);
-const s2 = await seqBy({json.dumps(sequence)});
-tx("Motion DNA: restore range", () => [s2.createSetInPointAction(oldIn), s2.createSetOutPointAction(oldOut)]);
+let ok = false;
+try {{
+  const em = await ppro.EncoderManager.getManager();
+  ok = await em.exportSequence(seq, ppro.Constants.ExportType.IMMEDIATELY, BACK({json.dumps(str(mp4))}), BACK(pre), false);
+}} finally {{                                // the sequence keeps its own in/out even when the export fails
+  const s2 = await seqBy({json.dumps(sequence)});
+  tx("Motion DNA: restore range", () => [s2.createSetInPointAction(oldIn), s2.createSetOutPointAction(oldOut)]);
+}}
 return {{ ok, seq: seq.name }};""", premiere, timeout=120)
     for _ in range(40):
         if mp4.exists() and mp4.stat().st_size:
@@ -1067,6 +1112,7 @@ clip = (await clipsOf(seq, "audio", a))[0];
 const chain = await clip.getComponentChain();
 let lvl = null;
 for (let c = 0; c < chain.getComponentCount(); c++) {{ const k = chain.getComponentAtIndex(c); if (/^Internal Volume/.test(await k.getMatchName())) lvl = k.getParam(1); }}
+if (!lvl) throw new Error("This audio clip has no Volume effect to set the level on (is it a video-only clip?)");
 const inS = (await clip.getInPoint()).seconds, len = (await clip.getEndTime()).seconds - (await clip.getStartTime()).seconds;
 const FIN = {json.dumps(fin)}, FOUT = {json.dumps(fout)}, FO = {float(fade_out_s)};
 const keys = FIN.map(([s, g]) => [s, g]).concat(FOUT.map(([u, g]) => [len - FO + u * FO, g]));
@@ -1079,14 +1125,14 @@ return {{ len: +len.toFixed(2), keys: keys.length }};""", premiere, timeout=90)
             f"on {curve} ({r['keys']} level keys). Premiere {v}.")
 
 
-H264 = "C:/Program Files/Adobe/Adobe Premiere Pro 20{major}/MediaIO/systempresets/4E49434B_48323634/00 - Match Source - High bitrate.epr"
+H264 = "MediaIO/systempresets/4E49434B_48323634/00 - Match Source - High bitrate.epr"   # inside the install folder
 
 
 def t_export_sequence(sequence=None, out=None, preset=None, queue=False, premiere=None):
     """Export a sequence to H.264 (Match Source: the sequence's own size and rate) or any .epr preset."""
     r0, v = run(f"return {{ name: (await seqBy({json.dumps(sequence)})).name, project: P.path }};", premiere)
     major = v.split(".")[0][-2:]
-    pre = preset or H264.format(major=major)
+    pre = preset or app_file(major, H264)
     dest = pathlib.Path(out) if out else _renders_dir(r0["project"]) / f"{r0['name']}.mp4"
     dest.parent.mkdir(parents=True, exist_ok=True)
     mode = "QUEUE_TO_AME" if queue else "IMMEDIATELY"
