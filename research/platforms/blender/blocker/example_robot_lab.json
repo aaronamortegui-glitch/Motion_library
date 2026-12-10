@@ -1,0 +1,307 @@
+{
+ "res": [
+  1280,
+  720
+ ],
+ "fps": 24,
+ "frames": [
+  1,
+  120
+ ],
+ "engine": "eevee",
+ "samples": 32,
+ "rig": "softbox",
+ "background": "#5E5E5E",
+ "floor": 0,
+ "floor_color": "#8A8A8A",
+ "objects": [
+  {
+   "name": "Agent",
+   "type": "character",
+   "character": "the-agent",
+   "size": 2.2,
+   "emotion": "neutral",
+   "pose": "tray",
+   "keys": [
+    [
+     1,
+     {
+      "rot": [
+       0,
+       0,
+       -20
+      ]
+     }
+    ],
+    [
+     120,
+     {
+      "rot": [
+       0,
+       0,
+       15
+      ]
+     }
+    ]
+   ],
+   "ease": "Cruise"
+  },
+  {
+   "name": "Desk",
+   "type": "cube",
+   "size": 1,
+   "loc": [
+    2.2,
+    0.6,
+    0.45
+   ],
+   "scale": [
+    1.8,
+    0.9,
+    0.9
+   ],
+   "material": {
+    "preset": "matte",
+    "color": "#A8A8A8"
+   }
+  },
+  {
+   "name": "Crate",
+   "type": "cube",
+   "size": 1,
+   "loc": [
+    -2.4,
+    0.9,
+    0.5
+   ],
+   "material": {
+    "preset": "matte",
+    "color": "#A0A0A0"
+   }
+  },
+  {
+   "name": "Crate2",
+   "type": "cube",
+   "size": 0.6,
+   "loc": [
+    -2.2,
+    0.9,
+    1.3
+   ],
+   "rot": [
+    0,
+    0,
+    18
+   ],
+   "material": {
+    "preset": "matte",
+    "color": "#B0B0B0"
+   }
+  },
+  {
+   "name": "Pillar L",
+   "type": "cylinder",
+   "size": 0.7,
+   "loc": [
+    -4.2,
+    3.5,
+    2.0
+   ],
+   "scale": [
+    1,
+    1,
+    5.7
+   ],
+   "material": {
+    "preset": "matte",
+    "color": "#9E9E9E"
+   }
+  },
+  {
+   "name": "Pillar R",
+   "type": "cylinder",
+   "size": 0.7,
+   "loc": [
+    4.2,
+    3.5,
+    2.0
+   ],
+   "scale": [
+    1,
+    1,
+    5.7
+   ],
+   "material": {
+    "preset": "matte",
+    "color": "#9E9E9E"
+   }
+  },
+  {
+   "name": "Screen",
+   "type": "cube",
+   "size": 1,
+   "loc": [
+    0,
+    4.8,
+    2.4
+   ],
+   "scale": [
+    3.2,
+    0.08,
+    1.8
+   ],
+   "material": {
+    "preset": "matte",
+    "color": "#6E6E6E"
+   }
+  },
+  {
+   "name": "Back wall",
+   "type": "cube",
+   "size": 1,
+   "loc": [
+    0,
+    5.0,
+    8.0
+   ],
+   "scale": [
+    90,
+    0.3,
+    16
+   ],
+   "material": {
+    "preset": "matte",
+    "color": "#929292"
+   }
+  },
+  {
+   "name": "Rug",
+   "type": "plane",
+   "size": 1,
+   "loc": [
+    0,
+    0.4,
+    0.01
+   ],
+   "scale": [
+    5.5,
+    3.2,
+    1
+   ],
+   "material": {
+    "preset": "matte",
+    "color": "#7A7A7A"
+   }
+  },
+  {
+   "name": "Light strip",
+   "type": "cube",
+   "size": 1,
+   "loc": [
+    0,
+    4.8,
+    6.2
+   ],
+   "scale": [
+    14,
+    0.1,
+    0.15
+   ],
+   "material": {
+    "preset": "matte",
+    "color": "#C8C8C8"
+   }
+  }
+ ],
+ "shots": [
+  {
+   "name": "S1 establishing wide",
+   "frames": [
+    1,
+    24
+   ],
+   "note": "wide and high from the right, the whole set; slow truck left",
+   "camera": {
+    "target": [
+     0,
+     0.5,
+     1.2
+    ],
+    "distance": 11,
+    "height": 3.2,
+    "azimuth": -30,
+    "lens": 28,
+    "move": "truck",
+    "amount": -0.6,
+    "ease": "Cruise"
+   }
+  },
+  {
+   "name": "S2 insert on the display",
+   "frames": [
+    25,
+    48
+   ],
+   "note": "past the robot's head to the wall display behind it; push in",
+   "camera": {
+    "target": [
+     0,
+     3.0,
+     2.1
+    ],
+    "distance": 7.0,
+    "height": -0.4,
+    "azimuth": 14,
+    "lens": 50,
+    "move": "dolly_in",
+    "amount": 0.2,
+    "ease": "Cruise"
+   }
+  },
+  {
+   "name": "S3 low close-up on the face",
+   "frames": [
+    49,
+    72
+   ],
+   "note": "low angle on the robot's face and antenna; crane up",
+   "camera": {
+    "target": [
+     0,
+     0,
+     1.85
+    ],
+    "distance": 2.4,
+    "height": -0.5,
+    "azimuth": 22,
+    "lens": 50,
+    "move": "crane",
+    "amount": 0.6,
+    "ease": "Cruise"
+   }
+  },
+  {
+   "name": "S4 hero push-in",
+   "frames": [
+    73,
+    120
+   ],
+   "note": "frontal medium, slow push in to the robot as it faces camera",
+   "camera": {
+    "target": [
+     0,
+     0,
+     1.1
+    ],
+    "distance": 6.5,
+    "height": 1.3,
+    "azimuth": 0,
+    "lens": 40,
+    "move": "dolly_in",
+    "amount": 0.3,
+    "ease": "Cruise"
+   }
+  }
+ ],
+ "out": "C:/Users/aaron/AppData/Local/Temp/claude/s/939171231516/scratchpad/blocker/v3"
+}

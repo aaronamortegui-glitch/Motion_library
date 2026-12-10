@@ -1,0 +1,38 @@
+TASK / FORMAT
+Video-to-video, reference mode. 5 seconds, 16:9, a handmade stop-motion film of four shots with hard cuts at 1 s, 2 s and 3 s.
+
+REFERENCE AUTHORITY
+@Video1 is a rough grey 3D layout guide, nothing more. Take from it ONLY the camera path and speed of each shot, the framing, the exact cut points, and where things stand. Take nothing from how it looks; the result must not look like a 3D render.
+@Image1, @Image2, @Image3, @Image4 are the finished look of shots 1 to 4, in that order: materials, textures, light, colour, mood and the robot's exact design. Match them closely. They do not set the camera; @Video1 does.
+
+CHARACTER (a stop-motion puppet)
+One capsule of cream plastic: the dome head and the body are a single shape, split by one seam at chest height. A CRT screen on the upper front: dark green glass inside a lighter cream bezel with rounded corners. The face lives on the screen: two bright green pixel eyes, taller than wide, with notched corners. A small red dome light on top of the head, in a cream collar. A thin antenna leaning to the right of the light, with a round tip. Horizontal vent slots on the right side of the head and of the lower body. Jointed arms on round shoulder joints, three-finger claw hands. No legs: it stands and rolls on a round pedestal base. Never: a mouth or face drawn on the plastic; legs or feet; a second antenna, a different screen colour or a metallic finish; logos or brand marks. As a puppet: matte cream resin with a faint hand-sanded texture, tiny brass pins visible at the shoulder joints, the screen a real piece of curved green glass with scanlines etched behind it.
+
+SET
+A one-room repair workshop at 2 a.m., built as a 1:12 tabletop miniature. It is late, quiet and warm; the robot has been waiting all night for a message, and the room feels lived-in and a little lonely, like the last lit window on a street.
+- Back wall: painted card in deep bottle teal, brush strokes visible, the paint a shade lighter where the lamp hits it; hand-drawn paper schematics pinned with tiny dressmaker pins, one corner curling; a strip of masking tape holding a bundle of thin red and black cables that run along the wall.
+- The display on the wall: an old wall-mounted CRT monitor in a chunky cream plastic case, slightly yellowed. On its convex glass a hand-animated green oscilloscope line runs left to right, flat, then one small pulse, as if a signal is trying to arrive; a blinking block cursor in the lower left corner. Faint scanlines and a soft green bloom spill onto the wall around it.
+- Pillars: two cardboard tubes wrapped in torn masking tape, with handwritten pencil notes and a hanging coil of wire on one.
+- Left: two stacked balsa-wood crates with stencilled numbers (no brand names), chipped corners, a loose screw on top of the lower one.
+- Right: a low workbench in raw plywood with a painted teal top worn through at the front edge; on it a tiny desk lamp with a cone shade, a coil of solder wire, a mug with a dried coffee ring, a pair of tweezers.
+- Floor: worn cork tiles, each a slightly different brown, scuffed in a path from the bench to the robot; a felt rug in faded green with fraying edges and a few loose threads under the robot; small screws and a spring scattered near the crates.
+- Air: a light haze, dust specks catching the lamp beam.
+
+LIGHT
+- Key: the bench lamp on the right, a warm tungsten pool (about 3000 K), hard-edged where the cone shade cuts it, falling across the bench and the right side of the robot.
+- Second source: the CRT, a cool green-teal glow from behind the robot, rimming its dome, antenna and shoulders and pulsing faintly with the line on the screen.
+- Fill: very low, cool blue moonlight from camera left, so the left of the room sits in soft shadow.
+- Contrast about 4:1; deep but readable shadows; contact shadows under every base; the robot's own eyes cast a small green spill on its bezel and the rug.
+- Lens: macro, shallow depth of field, a little vignette.
+
+SHOTS
+[0-1s] Shot 1, as @Image1: the establishing wide, high from the right, the camera trucking slowly left. The whole workshop at 2 a.m.: the lamp pool on the bench, the CRT glowing on the back wall, the robot small and still on its rug, waiting.
+[1-2s] Shot 2, as @Image2: hard cut past the robot's head to the CRT on the wall, the camera pushing in. The green oscilloscope line runs flat, then one small pulse jumps across the screen; the block cursor blinks.
+[2-3s] Shot 3, as @Image3: hard cut to a low close-up on the robot's face, the camera craning up. The pixel eyes blink once, then widen; the red dome light flickers on; the antenna twitches and wobbles.
+[3-5s] Shot 4, as @Image4: hard cut to the frontal medium shot, the camera pushing in slowly. The robot rolls a few centimetres forward on its pedestal and lifts one claw hand halfway, hopeful, as the CRT behind it pulses again.
+
+ANIMATION TECHNIQUE
+Animated on twos: 12 poses a second inside a 24 fps clip, so motion steps instead of gliding. Slight boiling of the felt, the paint and the puppet's surface between frames, as if hands touched the set. No motion blur on the puppet. The camera moves on a motion-control rig (smooth path, each frame a separate exposure). A faint exposure flicker from the practical lamps. Tiny secondary wobble of the antenna after each turn settles.
+
+CONTINUITY
+The robot keeps the same design in every shot: CRT screen face with two tall pixel eyes, red dome light in a cream collar, one antenna leaning right, vents on the right, round pedestal base. No mouth, no legs, no logos. Cuts land exactly where @Video1 cuts. No text, no subtitles, no watermark. SFX only, no music.

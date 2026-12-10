@@ -911,6 +911,27 @@ From the MotionMaxxing X kit's gotchas (MIT, 2026-11-03), only what we had not m
   workspace admin to raise it; failed runs are not charged.
 | *The 1974 Boardroom* v3 total (3 stills, 3 clips, 3 mattes, 3 music tracks, 6 VO lines) | ≈ 5.24 |
 | Krea Seedance 2.5 r2v, 6 s **1080p**, start image + 1 image + 1 voice reference (T02 opening) | 2,527.2 compute units (Krea enterprise; no USD rate published) |
+| 3D Blocker test: Seedance 2.5 video-to-video (`v2v-seedance-2-5`, task reference), 5 s **draft (480p)**, a 5 s Blender clay block-out as the only reference | 1.29 (quote 1.389) |
+| 3D Blocker test: HappyWan video-to-video (`v2v-happywan-gateway`), 5 s 480p, no audio, same block-out | 0.695 (quote 0.695) |
+| 3D Blocker v2: Seedance 2.5 v2v draft, closed set, structured stop-motion prompt, block-out only | 1.29 (quote 1.389) |
+| 3D Blocker v2: HappyWan v2v 480p, same inputs | 0.695 |
+| 3D Blocker v3: 4 styled keyframes, Nano Banana 3 image-to-image (`i2i-nano-banana-3-gateway`), 1K 16:9, one per shot | 0.052 each (0.208) |
+| 3D Blocker v3: Seedance 2.5 v2v draft, 4-shot block-out + 4 styled keyframes (`image_urls`) + style-bible prompt | 1.29 (quote 1.389) |
+| 3D Blocker v3: HappyWan v2v 480p, same inputs | 0.695 |
+
+- **3D Blocker on Flora (Blender clay block-out → video model)**: Seedance 2.5 v2v draft keeps the block-out's camera
+  path and layout almost frame for frame but only re-skins it (the grey sky and plain floor stay); HappyWan v2v gives a
+  finished scene (reflective floor, metal pillars, a real desk, The Agent closer to its sheet) but drifts from the camera:
+  it starts frontal and nearer instead of wide and off-angle, and turns the orbit into a push. Use Seedance when the move
+  must match (previs, cuts to a 3D plate), HappyWan for a look pass. Seedance draft can be finalised at 1080p in Flora
+  within 7 days. LTX is not on Flora (Dec 2026).
+  A block-out with a text prompt alone only re-skins the 3D; the look has to come from **styled keyframes** (the first
+  frame of each shot restyled by an image model with the style bible) given as image references next to the block-out.
+  Flora's IP check flagged a v2 Seedance take **High** (Android logo 0.89) for a generic cream robot with an antenna:
+  paste every trait of The Agent's sheet into the prompt. With all three inputs (v3: block-out with cuts at 1/2/3 s, one styled
+  keyframe per shot, a prompt that names each input's job) both Seedance and HappyWan kept every cut, every camera move
+  and the keyframes' look, The Agent stayed on-model and the IP check came back Low; without keyframes (v2) HappyWan
+  turned the eyes into plus signs and the rug red. Recipe, tool and style bible: `research/platforms/blender/blocker/`.
 
 ## 9. Code-rendered video templates (research/video_prompts)
 - **A page that animates with timers or the real clock renders differently on every machine** → templates draw each
