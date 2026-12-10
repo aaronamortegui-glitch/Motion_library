@@ -90,6 +90,7 @@ Every item below cost a review round once; check them all, then render (details:
 | A new MCP tool | `tools/mcp/ss_motion_mcp.py` (`TOOLS_DEF`), documented in README |
 | A new curve or duration | `tokens/superside_motion_tokens.json` (bezier + AE influence/speed) |
 | A test video / case study | `media/<case>/` (specs + final assets), `docs/case-studies/<case>.md` (from `_TEMPLATE.md`), GIFs in `docs/examples/`, a section at the end of `README.md` |
+| A film driven by data (copy, legal, timing on words and bars, every format and region) | a film JSON (`library/films/film.schema.json`; example `library/films/example_launch.json`; a project's own in `media/<case>/film.json`), checked with `python tools/film.py check` and built with MCP `build_film`; a review note is a data edit there and a rebuild |
 | A handoff of a video project (so someone else, or Claude, can resume) | `tools/collect_project.jsx` into a git-ignored `media/<case>/handoff_<v>/` with `HANDOFF.md` (context, build chain, QA, pitfalls) and a `CLAUDE.md` pointing to it |
 | A reference analysis | `library/references/<slug>.json`, then CONTRIBUTING §8 (match, create the gaps, add a style) |
 | A review note while working for a brand | the brand's own folder (`library/brands.local/<slug>/` or the folder it was created in, never the repo) via `tools/brand.py note` or MCP `add_brand_note` (CONTRIBUTING §10) |

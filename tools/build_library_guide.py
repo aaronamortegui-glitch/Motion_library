@@ -157,6 +157,7 @@ def data():
             A("Agent", "Connect your apps", "Project · Connect", "Claude, Figma, Krea and Flora in one click; Drive and Slack come from your Claude account.", "connect", "Connect Figma and Flora."),
             A("Agent", "Resize to every format", "resize_comp", "16:9, 1:1, 9:16 and 4:5 from one comp.", "resize", "Resize this comp into every social format."),
             A("Blender", "Block out a 3D scene", "Blender · Motion DNA add-on", "The Agent's head in Blender: it drops in on Pop while the camera moves on Land, the library's curves on Blender keys.", "blender", "Connect to Blender and block out this scene with a camera move."),
+            A("Agent", "Film as data", "build_film", "One JSON per film: copy, legal, timing on words and bars, every format and region. A review note is a data edit; only what changed is rebuilt.", "film-as-data", "Build this film JSON in 16:9 and 9:16 for the US and the EU."),
             A("Agent", "Show it a video", "+ Image / video", "Drop a clip: Claude gets 8 frames with their times, its length, size and frame rate.", "video-ref", "Here is a reference video: make our intro move like it."),
             A("Agent", "Check before render", "check_layout + render_frame", "Safe area, faces, overlaps; then the key frames to look at.", "check", "Check the layout and render the key frames.")]
     apps = [a for a in apps if a["poster"]]

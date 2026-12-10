@@ -49,6 +49,16 @@ MIX = TMP / "mix.json"; MIX.write_text(json.dumps({"duration": 4, "out": "mix_ou
                                                    "sfx": [{"t": 1.0, "file": BED.name, "db": -12}]}), encoding="utf-8")
 subprocess.run([sys.executable, str(ROOT / "tools/brand.py"), "new", "mcp-test", "--name", "MCP Test", "--dir", str(TMP / "brand")],
                capture_output=True, cwd=ROOT)
+FILM = {"name": COMP, "fps": 30, "duration": 4, "formats": ["16:9", "9:16"], "regions": ["t"],   # build_film: two formats, one edit
+        "timeline": {"words": [{"w": "Hello", "s": 0.4, "e": 0.8}, {"w": "film", "s": 0.9, "e": 1.3}], "music": {"bpm": 120}},
+        "copy": {"*": {"hook": "Hello film", "legal": "Fictional test."}},
+        "elements": [{"id": "bg", "type": "bg"}, {"id": "hook", "type": "text", "text": "$hook", "at": [0.5, 0.3], "size": 72, "in": "@Hello"},
+                     {"id": "shot", "type": "media", "src": "missing.mp4", "what": f"{COMP} shot", "at": [0.5, 0.65], "size": [480, 300], "in": "@bar2"},
+                     {"id": "legal", "type": "text", "text": "$legal", "at": [0.5, 1.0], "anchor": [0.5, 1.0], "size": 32, "font": "text"}]}
+FILM1, FILM2, FILM_BAD = TMP / "film.json", TMP / "film_edit.json", TMP / "film_bad.json"
+FILM1.write_text(json.dumps(FILM), encoding="utf-8")
+FILM2.write_text(json.dumps({**FILM, "copy": {"*": {**FILM["copy"]["*"], "hook": "Hello again"}}}), encoding="utf-8")
+FILM_BAD.write_text(json.dumps({**FILM, "elements": FILM["elements"] + [{"id": "x", "type": "element", "kind": "laser"}]}), encoding="utf-8")
 NO_GPU = "ComfyUI's Python not found"   # matte needs the local InSPyReNet setup: elsewhere these two are skipped, not failed
 setup = f"""var c = app.project.items.addComp("{COMP}", 1280, 720, 1, 4, 30);
 var t = c.layers.addText("Motion DNA"); t.name = "Title";
@@ -180,6 +190,26 @@ var st = c.layer("Title").property("ADBE Text Properties").property("ADBE Text D
     ("essential_graphics", {"comp": COMP}, lambda t: "Headline" in t and "MCP Test" in t),
     ("essential_graphics", {"action": "export", "comp": COMP, "path": str(TMP / "mogrt")}, lambda t: "Exported" in t or "Save the project first" in t or "unsaved changes" in t, None),   # never saved here: a refusal passes
     ("project_dump", {"comp": COMP, "path": str(TMP / "dump2.json"), "compare_to": str(TMP / "dump1.json")}, lambda t: "diff vs earlier dump" in t),
+    ("build_film", {"film": str(FILM_BAD)}, lambda t: "NOT BUILT" in t and "laser" in t),
+    ("build_film", {"film": str(FILM1), "dry_run": True}, lambda t: t.count("plan OK") == 2),
+    ("build_film", {"film": str(FILM1)}, lambda t: t.count(": created.") == 2 and "layout QA: 2 comps" in t and f"PLACEHOLDER · {COMP} shot" in t),
+    ("run_jsx", {"code": f'''// film test: a designer's layer right under hook, and a note in the comp comment
+var c = null; for (var i = 1; i <= app.project.numItems; i++) if (app.project.item(i).name === "{COMP} · 16x9 · T") c = app.project.item(i);
+var h = c.layers.addSolid([1, 0, 0], "Hand grade", 100, 100, 1, c.duration); h.adjustmentLayer = true; h.moveAfter(c.layer("hook"));
+c.comment = "Designer note\\n" + c.comment; return "hand " + c.numLayers;'''}, lambda t: t.startswith("hand ")),
+    ("build_film", {"film": str(FILM2)}, lambda t: len(re.findall(r": updated\. Built 1: hook \(\d+ layers?\)\. Kept 3\.", t)) == 2),
+    ("run_jsx", {"code": f'''// film test: the rebuilt hook went back right above the designer's layer; nothing doubled; the note stayed
+var c = null; for (var i = 1; i <= app.project.numItems; i++) if (app.project.item(i).name === "{COMP} · 16x9 · T") c = app.project.item(i);
+var n = 0; for (var j = 1; j <= c.numLayers; j++) if (c.layer(j).name === "hook") n++;
+return "film kept " + (c.layer("hook").index === c.layer("Hand grade").index - 1) + " " + n + " " + (c.comment.indexOf("Designer note\\n") === 0);'''}, lambda t: "film kept true 1 true" in t),
+    ("run_jsx", {"code": f'''// film test\nvar gone = {{}}, n = 0;   // the film comps, their shared placeholder and the solids only they used
+for (var i = app.project.numItems; i >= 1; i--) {{ var it = app.project.item(i);
+  if (it instanceof CompItem && (it.name === "{COMP} · 16x9 · T" || it.name === "{COMP} · 9x16 · T" || it.name === "PLACEHOLDER · {COMP} shot")) {{
+    for (var j = 1; j <= it.numLayers; j++) {{ var s = it.layer(j).source; if (s instanceof FootageItem && s.mainSource instanceof SolidSource) gone[s.id] = s; }}
+    it.remove(); n++; }} }}
+for (var k in gone) if (gone[k].usedIn.length === 0) gone[k].remove();
+for (var i = app.project.numItems; i >= 1; i--) {{ var f = app.project.item(i); if (f instanceof FolderItem && f.name === "Motion DNA films" && f.numItems === 0) f.remove(); }}
+return "film removed " + n;'''}, lambda t: "film removed 3" in t),
     ("project_tidy", {}, lambda t: t.startswith("Dry run (nothing changed)")),   # never apply=true on the user's project
     ("job_result", {}, lambda t: "No job is waiting" in t or "Jobs that timed out" in t),
     ("job_result", {"job_id": "0_mcp"}, lambda t: t.startswith("No job 0_mcp")),
@@ -193,7 +223,7 @@ ONLY = set(args)
 checks = [c for c in checks if c[0] not in SKIP]
 if ONLY:   # the temporary comp, the asked tools, the removal
     setup_i = next(i for i, c in enumerate(checks) if c[0] == "run_jsx")
-    checks = [c for i, c in enumerate(checks) if i == setup_i or i == len(checks) - 1 or (c[0] in ONLY and " · " not in str(c[1].get("comp", ""))) or (c[0] == "run_jsx" and "font ok" in c[1]["code"])]   # comps made by resize_comp need it
+    checks = [c for i, c in enumerate(checks) if i == setup_i or i == len(checks) - 1 or (c[0] in ONLY and " · " not in str(c[1].get("comp", ""))) or (c[0] == "run_jsx" and ("font ok" in c[1]["code"] or ("// film test" in c[1]["code"] and "build_film" in ONLY)))]   # comps made by resize_comp need it; build_film cleans its own
 report, ok_n = [], 0
 for name, args, check, *refuse in checks:
     ok, text = call(name, args)

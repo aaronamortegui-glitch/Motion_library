@@ -1070,6 +1070,78 @@ return names.join("|") + "\\n" + c.name + " (" + c.width + "x" + c.height + ") -
     return text + "\nLook at each size with render_frame(comp=...)."
 
 
+FILM_INCLUDES = ("ss_presets.jsx", "ss_shapes.jsx", "ss_behaviors.jsx", "ss_looks.jsx", "ss_elements.jsx", "ss_transitions.jsx", "ss_text.jsx", "ss_film.jsx")
+
+
+def t_build_film(film, formats=None, regions=None, full=False, check=True, dry_run=False, slice=6):
+    """Film as data (tools/film.py + tools/ss_film.jsx): lint the film JSON, then build or update one comp per format x
+    region. Only elements whose resolved data changed are rebuilt; layers added by hand stay."""
+    import film as _film
+    path = pathlib.Path(film)
+    if not path.is_absolute():
+        path = ROOT / path
+    if not path.exists():
+        return f"film not found: {path}"
+    try:
+        spec = _film.load(path)
+        variants = _film.check(spec, formats, regions)
+    except (_film.FilmError, ValueError, OSError) as e:
+        return f"film not readable: {e}"
+    out, comps = [], []
+    for f, r, plan in variants:
+        name = plan["comp"]["name"]
+        errs = [i for i in plan["issues"] if i[0] == "error"]
+        warns = [i for i in plan["issues"] if i[0] == "warning"]
+        head = f"{name} ({plan['comp']['w']}x{plan['comp']['h']}, {len(plan['elements'])} elements)"
+        lines = [f"  {lvl}: {eid}: {msg}" for lvl, eid, msg in errs + warns]
+        if errs:
+            out.append(head + ": NOT BUILT, fix the film first\n" + "\n".join(lines))
+            continue
+        if dry_run:
+            out.append(head + ": plan OK" + ("\n" + "\n".join(lines) if lines else ""))
+            continue
+        pj = js(plan)
+        built, res = [], None
+        try:
+            res = json.loads(run_jsx(f"""app.beginUndoGroup("Motion DNA film: setup");
+var r; try {{ r = SSF.setup({pj}, {js({"full": bool(full)})}); }} finally {{ app.endUndoGroup(); }}
+return SSF.enc(r);""", includes=FILM_INCLUDES))
+            todo, step = res["build"], max(1, int(slice))
+            for i in range(0, len(todo), step):
+                built += json.loads(run_jsx(f"""app.beginUndoGroup("Motion DNA film: build");
+var r; try {{ r = SSF.build({pj}, {js(todo[i:i + step])}); }} finally {{ app.endUndoGroup(); }}
+return SSF.enc(r);""", includes=FILM_INCLUDES, timeout=240))
+            fin = json.loads(run_jsx(f"""app.beginUndoGroup("Motion DNA film: markers");
+var r; try {{ r = SSF.finish({pj}); }} finally {{ app.endUndoGroup(); }}
+return SSF.enc(r);""", includes=FILM_INCLUDES))
+        except (RuntimeError, ValueError, KeyError) as e:   # what was built stays registered: the next build_film resumes there
+            msg = str(e).strip()
+            if "No answer from After Effects" in msg:
+                why = ("A build job timed out; After Effects may still be finishing it. Wait, then run build_film again "
+                       "(lower slice for heavy elements): finished elements are kept, nothing is built twice.")
+            elif isinstance(e, RuntimeError):
+                why = "Fix that element in the film and run build_film again: what is built stays."
+            else:
+                why = "After Effects answered something unreadable; run build_film again: what is built stays."
+            out.append(f"{head}: STOPPED. Built {', '.join(built) or 'nothing'} before: {msg[:600]}\n{why}")
+            continue
+        verb = "created" if res["made"] else ("rebuilt in full" if res["full"] else "updated")
+        txt = (f"{head}: {verb}. Built {len(built)}: {', '.join(built) or 'nothing'}. Kept {len(res['kept'])}"
+               + (f". Removed {', '.join(res['removed'])}" if res["removed"] else "") + ".")
+        if fin["placeholders"]:
+            txt += "\n  placeholders to replace: " + ", ".join(fin["placeholders"])
+        txt += "".join("\n  zone: " + w for w in fin["warnings"])
+        if lines:
+            txt += "\n" + "\n".join(lines)
+        out.append(txt)
+        comps.append(name)
+    if check and comps:
+        out.append(t_check_layout(comps))
+    if comps:
+        out.append("Look at each format with render_frame(comp=...). A review note is a data edit in the film JSON and build_film again.")
+    return "\n".join(out)
+
+
 MEDIA_EXT = {".mp4", ".mov", ".m4v", ".webm", ".avi", ".mxf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".gif", ".psd", ".ai", ".pdf",
              ".svg", ".exr", ".webp", ".mp3", ".wav", ".aif", ".aiff", ".m4a", ".aac"}
 MEDIA_TYPES = {"video/mp4": ".mp4", "video/quicktime": ".mov", "video/webm": ".webm", "image/png": ".png", "image/jpeg": ".jpg",
@@ -1537,6 +1609,12 @@ TOOLS_DEF = [
       "words": {"type": "array", "description": "boxed: [[start, end, \"word\"], …] or [{\"w\", \"s\", \"e\"}, …] in film time"}, "words_path": {"type": "string"},
       "marks": {"type": "array", "description": "boxed: [[t, \"LABEL\"], …] chapter marks (default: the comp's markers)"}, "colors": {"type": "array", "items": {"type": "string"}},
       "brand": {"type": "string"}, "caption_size": {"type": "number"}, "glow": {"type": "boolean"}}),
+    ("build_film", t_build_film, "Film as data: build a film JSON (schema library/films/film.schema.json, example library/films/example_launch.json) into one native, editable comp per format x region ('<name> · 9x16 · EU'). The film holds the timing (VO words, music bars/beats/cuts from audio_markers, named keys: '@word', '@bar3', '@cut2-2f'), positions as fractions of the content zone (the format's safe area: 9:16 keeps clear of the platform UI), copy and legal per region ('$key', '$legal'), brand colours and fonts by role, and elements built from the kit: bg, text (text presets), element (any add_element kind), shape, transition (solid_transition looks), look, media (a PLACEHOLDER precomp when the file is missing), captions, audio, each with an optional library preset and per-format overrides. The film is linted first (missing words or copy, unknown kit names, text under 32 px or wider than the zone): an error stops that variant. On a rebuild only the elements whose data changed are rebuilt, back between the same layers; layers added by hand stay, and the comp comment keeps any note above the film's registry line (full=true rebuilds all, and is how a new element order reaches kept elements). An end_card needs the brand's own logo. Then every comp gets the content-zone check and check_layout. A review note = edit the JSON, build_film again. dry_run=true lints only.",
+     {"film": {"type": "string", "description": "path to the film JSON (absolute or from the repo root)"},
+      "formats": {"type": "array", "items": {"type": "string"}, "description": "subset of the film's formats (16:9, 9:16, 1:1, 4:5, WxH); default all"},
+      "regions": {"type": "array", "items": {"type": "string"}, "description": "subset of the film's regions; default all"},
+      "full": {"type": "boolean", "description": "rebuild every element, not only the changed ones"}, "check": {"type": "boolean"},
+      "dry_run": {"type": "boolean", "description": "lint and resolve only, nothing in AE"}, "slice": {"type": "integer", "description": "elements per AE job (default 6)"}}, ["film"]),
     ("import_media", t_import_media, "Bring media into After Effects: a local file or an https URL (a Krea or Flora generation, a Figma export…), downloaded first into dest (default: a 'generated' folder next to the open .aep, else renders/generated). Imports it and, unless layer=false, adds it to the comp (default: active) at time_s (default: playhead), scaled to cover the frame (fit=false keeps 100%). Use it for every generated still, clip or audio instead of downloading by hand.",
      {"source": {"type": "string", "description": "file path or https URL"}, "comp": {"type": "string"}, "time_s": {"type": "number"},
       "dest": {"type": "string", "description": "folder to save downloads in (the project's folder, e.g. <project>/generated)"},
