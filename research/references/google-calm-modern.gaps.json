@@ -2,52 +2,6 @@
  "reference": "google-calm-modern",
  "moves": [
   {
-   "describe": "a container grows from a button into a full card (shape morph)",
-   "role": "transition",
-   "target": "ui",
-   "channels": [
-    "scale",
-    "position",
-    "mask"
-   ],
-   "direction": "in-place",
-   "duration_ms": 500,
-   "bezier": [
-    0.2,
-    0,
-    0,
-    1
-   ],
-   "frequency": "often",
-   "closest": "Iris Reveal",
-   "score": 4.3,
-   "suggested_tags": {
-    "roles": [
-     "transition"
-    ],
-    "targets": [
-     "ui"
-    ],
-    "channels": [
-     "scale",
-     "position",
-     "mask"
-    ],
-    "direction": "in-place",
-    "energy": [
-     1,
-     2
-    ],
-    "tones": [
-     "modern",
-     "friendly",
-     "corporate"
-    ]
-   },
-   "suggested_curve": "Settle",
-   "suggested_duration": "Arrive"
-  },
-  {
    "describe": "product footage pushes in slowly",
    "role": "emphasis",
    "target": "footage",

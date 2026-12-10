@@ -5,9 +5,9 @@ Every preset with its live thumbnail, energy and use, generated from `library/li
 `library/INDEX.txt`. Tags (roles, targets, energy 1–5, tones) for every entry: `library/tags.json`.
 
 <!-- catalog:start -->
-**80 presets** in 5 categories, plus style packs. Every one is also listed in `library/INDEX.txt` (for LLMs) and `library/index.html` (for people).
+**83 presets** in 5 categories, plus style packs. Every one is also listed in `library/INDEX.txt` (for LLMs) and `library/index.html` (for people).
 
-### Motion (32)
+### Motion (35)
 
 Entrances and exits for any layer. `SSP.apply(layer, name, "in" | "out" | "both")`
 
@@ -18,9 +18,10 @@ Entrances and exits for any layer. `SSP.apply(layer, name, "in" | "out" | "both"
 | <img src="../library/gifs/motion/organic-draw.gif" width="200"><br>**Organic Draw** · `medium`<br><sub>Hand-drawn feel: contours, underlines, sketch lines (shape layers only)</sub> | <img src="../library/gifs/motion/organic-stroke.gif" width="200"><br>**Organic Stroke** · `dynamic`<br><sub>Traveling brush stroke: the start chases the end (accent lines, HUD links)</sub> | <img src="../library/gifs/motion/line-draw.gif" width="200"><br>**Line Draw** · `medium`<br><sub>Lines, stroke icons, tracking HUD (shape layers only)</sub> | <img src="../library/gifs/motion/slam-in.gif" width="200"><br>**Slam In** · `dynamic`<br><sub>Hero words, titles over footage, kinetic type</sub> |
 | <img src="../library/gifs/motion/flip-in.gif" width="200"><br>**Flip In** · `medium`<br><sub>Cards, tiles, reveals, before/after</sub> | <img src="../library/gifs/motion/spin-pop.gif" width="200"><br>**Spin Pop** · `dynamic`<br><sub>Badges, stickers, stamps, icons</sub> | <img src="../library/gifs/motion/drop-bounce.gif" width="200"><br>**Drop Bounce** · `dynamic`<br><sub>Icons, products, emoji, playful drops</sub> | <img src="../library/gifs/motion/stretch-slide.gif" width="200"><br>**Stretch Slide** · `dynamic`<br><sub>Cards, chips, pills, fast UI moves</sub> |
 | <img src="../library/gifs/motion/ramp-slide.gif" width="200"><br>**Ramp Slide** · `dynamic`<br><sub>Transitions, product slides, bold entrances</sub> | <img src="../library/gifs/motion/ramp-zoom.gif" width="200"><br>**Ramp Zoom** · `dynamic`<br><sub>Logo reveals, hero products, end cards</sub> | <img src="../library/gifs/motion/ramp-spin.gif" width="200"><br>**Ramp Spin** · `dynamic`<br><sub>Icons, badges, logo spins</sub> | <img src="../library/gifs/motion/whip-pan.gif" width="200"><br>**Whip Pan** · `dynamic`<br><sub>Swipe transitions, camera-style moves, carousels</sub> |
-| <img src="../library/gifs/motion/surge-rise.gif" width="200"><br>**Surge Rise** · `medium`<br><sub>Headlines, cards, elegant entrances</sub> | <img src="../library/gifs/motion/speed-ramp.gif" width="200"><br>**Speed Ramp** · `dynamic`<br><sub>Footage, product shots, action beats, transitions</sub> | <img src="../library/gifs/motion/punch-zoom.gif" width="200"><br>**Punch Zoom** · `medium`<br><sub>Footage, precomps, freeze frames, cut emphasis</sub> | <img src="../library/gifs/motion/coast-rise.gif" width="200"><br>**Coast Rise** · `soft`<br><sub>Product UI, editorial headlines, icons: fast start, clean stop</sub> |
-| <img src="../library/gifs/motion/glide-in.gif" width="200"><br>**Glide In** · `soft`<br><sub>Products, cars, premium heroes: a long glide in that settles, no bounce</sub> | <img src="../library/gifs/motion/wind-up-slide.gif" width="200"><br>**Wind-up Slide** · `soft`<br><sub>Logo slides, premium reveals: a small pull-back, then a long glide</sub> | <img src="../library/gifs/motion/nudge-grow.gif" width="200"><br>**Nudge Grow** · `soft`<br><sub>Bars, charts, columns, panels growing from their anchor (put the anchor at the base)</sub> | <img src="../library/gifs/motion/snap-scale.gif" width="200"><br>**Snap Scale** · `medium`<br><sub>Editorial cuts on the action: shapes and type that jump in size and settle</sub> |
-| <img src="../library/gifs/motion/iris-reveal.gif" width="200"><br>**Iris Reveal** · `medium`<br><sub>Scene changes, photo reveals, opening a new section from a point</sub> | <img src="../library/gifs/motion/wordmark-reveal.gif" width="200"><br>**Wordmark Reveal** · `medium`<br><sub>Wordmarks sliding out from behind their logo mark, names after an icon</sub> | <img src="../library/gifs/motion/push-through.gif" width="200"><br>**Push Through** · `medium`<br><sub>Fly-through transitions: the camera pushes into a word, a logo or a planet and through it</sub> | <img src="../library/gifs/motion/color-wipe.gif" width="200"><br>**Color Wipe** · `medium`<br><sub>Section changes: a full-frame color solid sweeps in diagonally (put it on a solid)</sub> |
+| <img src="../library/gifs/motion/surge-rise.gif" width="200"><br>**Surge Rise** · `medium`<br><sub>Headlines, cards, elegant entrances</sub> | <img src="../library/gifs/motion/speed-ramp.gif" width="200"><br>**Speed Ramp** · `dynamic`<br><sub>Footage, product shots, action beats, transitions</sub> | <img src="../library/gifs/motion/punch-zoom.gif" width="200"><br>**Punch Zoom** · `medium`<br><sub>Footage, precomps, freeze frames, cut emphasis</sub> | <img src="../library/gifs/motion/card-expand.gif" width="200"><br>**Card Expand** · `medium`<br><sub>Full-frame shots and plates that open from a card or a grid tile; cut from a grid to the next scene</sub> |
+| <img src="../library/gifs/motion/card-shrink.gif" width="200"><br>**Card Shrink** · `medium`<br><sub>Frame to card: a full-frame plate or shot shrinks into a rounded card that holds, the first tile of a grid</sub> | <img src="../library/gifs/motion/turntable.gif" width="200"><br>**Turntable** · `soft`<br><sub>Packaging, boxes and product cut-outs turning slowly to show their side</sub> | <img src="../library/gifs/motion/coast-rise.gif" width="200"><br>**Coast Rise** · `soft`<br><sub>Product UI, editorial headlines, icons: fast start, clean stop</sub> | <img src="../library/gifs/motion/glide-in.gif" width="200"><br>**Glide In** · `soft`<br><sub>Products, cars, premium heroes: a long glide in that settles, no bounce</sub> |
+| <img src="../library/gifs/motion/wind-up-slide.gif" width="200"><br>**Wind-up Slide** · `soft`<br><sub>Logo slides, premium reveals: a small pull-back, then a long glide</sub> | <img src="../library/gifs/motion/nudge-grow.gif" width="200"><br>**Nudge Grow** · `soft`<br><sub>Bars, charts, columns, panels growing from their anchor (put the anchor at the base)</sub> | <img src="../library/gifs/motion/snap-scale.gif" width="200"><br>**Snap Scale** · `medium`<br><sub>Editorial cuts on the action: shapes and type that jump in size and settle</sub> | <img src="../library/gifs/motion/iris-reveal.gif" width="200"><br>**Iris Reveal** · `medium`<br><sub>Scene changes, photo reveals, opening a new section from a point</sub> |
+| <img src="../library/gifs/motion/wordmark-reveal.gif" width="200"><br>**Wordmark Reveal** · `medium`<br><sub>Wordmarks sliding out from behind their logo mark, names after an icon</sub> | <img src="../library/gifs/motion/push-through.gif" width="200"><br>**Push Through** · `medium`<br><sub>Fly-through transitions: the camera pushes into a word, a logo or a planet and through it</sub> | <img src="../library/gifs/motion/color-wipe.gif" width="200"><br>**Color Wipe** · `medium`<br><sub>Section changes: a full-frame color solid sweeps in diagonally (put it on a solid)</sub> |   |
 
 ### Classics (17)
 
@@ -64,7 +65,7 @@ Behavior measured from reference animations and rebuilt with our own keyframes. 
 | <img src="../library/gifs/recipe/calibration-1df-unu.gif" width="200"><br>**1DF+UNU** · `dynamic`<br><sub>scale · loop</sub> | <img src="../library/gifs/recipe/calibration-x9r.gif" width="200"><br>**X9R** · `medium`<br><sub>opacity & scale · transition</sub> | <img src="../library/gifs/recipe/calibration-pe6.gif" width="200"><br>**PE6** · `medium`<br><sub>position · transition</sub> | <img src="../library/gifs/recipe/calibration-4vw.gif" width="200"><br>**4VW** · `dynamic`<br><sub>position & scale · transition</sub> |
 | <img src="../library/gifs/recipe/calibration-2jv.gif" width="200"><br>**2JV** · `dynamic`<br><sub>scale · transition</sub> |   |   |   |
 
-### Packs (9)
+### Packs (10)
 
 One click gives a whole comp an identity: each layer gets the preset of its role (title, subtitle, body, shape, media, logo), staggered. `SSP.applyPack(comp, name)`
 
@@ -72,9 +73,9 @@ One click gives a whole comp an identity: each layer gets the preset of its role
 |---|---|---|---|
 | <img src="../library/packs/dynamic.gif" width="260"><br>**Dynamic** · `dynamic`<br><sub>Social, launches, hype: fast slams, whips and speed ramps.</sub> | <img src="../library/packs/elegant.gif" width="260"><br>**Elegant** · `soft`<br><sub>Premium, fashion, hospitality: slow blurs, soft rises, generous timing.</sub> | <img src="../library/packs/modern.gif" width="260"><br>**Modern** · `medium`<br><sub>Corporate, SaaS, product: clean rises and slides on the brand curves.</sub> | <img src="../library/packs/playful.gif" width="260"><br>**Playful** · `dynamic`<br><sub>Kids, food, consumer apps: bounces, wobbles and jack-in-the-box reveals.</sub> |
 | <img src="../library/packs/tech.gif" width="260"><br>**Tech** · `medium`<br><sub>Data, AI, fintech, HUDs: decoding text, line draws and holographic flicker.</sub> | <img src="../library/packs/calm-modern.gif" width="260"><br>**Calm Modern** · `soft`<br><sub>Product and brand pieces: small travel, word-by-word text, quiet exits, no bounce.</sub> | <img src="../library/packs/editorial.gif" width="260"><br>**Editorial** · `medium`<br><sub>Brand systems, tech launches, type-led films: typing, snaps on the action, construction lines, clean ease-outs (Motion Style Map: Editorial).</sub> | <img src="../library/packs/storybook.gif" width="260"><br>**Storybook** · `soft`<br><sub>Warm product launches and character explainers: line-by-line rises, soft 3% overshoots, circular reveals (Motion Style Map: Warm editorial, Character).</sub> |
-| <img src="../library/packs/collage.gif" width="260"><br>**Collage** · `dynamic`<br><sub>Mixed media, cut-outs, archive and texture: whips through layers, hand-made boil on 3s, decoding type (Motion Style Map: Mixed media).</sub> |   |   |   |
+| <img src="../library/packs/collage.gif" width="260"><br>**Collage** · `dynamic`<br><sub>Mixed media, cut-outs, archive and texture: whips through layers, hand-made boil on 3s, decoding type (Motion Style Map: Mixed media).</sub> | <img src="../library/packs/pop-grid.gif" width="260"><br>**Pop Grid** · `dynamic`<br><sub>Flat palette plates cut on the beat, rounded cards that shrink from and grow back to full frame, small drops with a nudge of overshoot; no blur, no glow (reference: pop-palette-grid).</sub> |   |   |
 
-## The kit (201 pieces in 52 families)
+## The kit (207 pieces in 53 families)
 
 Built by Claude on the open comp through the MCP server, on the same token curves. One row per family: a still of its first piece and every variant by name (ask for any of them in the chat; `list_kit` shows energy and tones). Moving previews: hover a card in `library/index.html` or open *Agent › Library › Kit* in the panel.
 
@@ -102,7 +103,7 @@ Built by Claude on the open comp through the MCP server, on the same token curve
 | <img src="../library/gifs/kit-transition/camera-shake_md.png" width="160"> | **Shake, slices and glitch**<br><sub>Camera shake, sliced frames and an RGB glitch.</sub><br><sub>`solid_transition(look="Camera Shake")`</sub> | `Camera Shake` · `Slice Cut` · `Glitch Cut` |
 | <img src="../library/gifs/kit-gltransition/heartwipe_md.png" width="160"> | **Shader wipes**<br><sub>Shapes, patterns and noise reveal the next shot (gl-transitions shaders as luma mattes; 73 in all with gl_transition).</sub><br><sub>`gl_transition(name="HeartWipe", outgoing="…", incoming="…")`</sub> | `HeartWipe` · `StarWipe` · `FlowerWipe` · `Pinwheel` · `ClockWipe` · `PolkaDotsCurtain` · `Crosshatch` · `WindowBlinds` · `RadialWipe` · `PerlinDissolve` · `DoomMelt` · `UndulatingBurnOut` |
 
-### Elements (30)
+### Elements (35)
 
 | | Family | Variants (ask for them by name) |
 |---|---|---|
@@ -116,6 +117,7 @@ Built by Claude on the open comp through the MCP server, on the same token curve
 | <img src="../library/gifs/kit-element/media_md.png" width="160"> | **Media slot**<br><sub>A rounded slot that fits an image or a clip.</sub><br><sub>`add_element(kind="media", …)`</sub> | `media` |
 | <img src="../library/gifs/kit-element/glass-card_md.png" width="160"> | **Glass card**<br><sub>A smoky frosted card over a moving background.</sub><br><sub>`add_element(kind="glass_card", text=…, sub=…)`</sub> | `glass_card` |
 | <img src="../library/gifs/kit-element/end-card_md.png" width="160"> | **Logo close**<br><sub>Our logo built stroke by stroke (Motion DNA videos only).</sub><br><sub>`add_element(kind="end_card", text="Motion DNA", sub=tagline, style="horizontal"?)`</sub> | `end_card` |
+| <img src="../library/gifs/kit-element/bento_md.png" width="160"> | **Palette grid**<br><sub>Flat palette plates and rounded cards cut on the beat: oversize word, one word per cut, bento grid, masonry wall, count-up drop.</sub><br><sub>`add_element(kind="bento", items=[layers…], palette=[…], out=4)`</sub> | `bento` · `oversize` · `word_cuts` · `masonry` · `count_drop` |
 
 ### Shapes (42)
 
@@ -128,11 +130,11 @@ Built by Claude on the open comp through the MCP server, on the same token curve
 | <img src="../library/gifs/kit-shape/shape-row_md.png" width="160"> | **Rows and loaders**<br><sub>Rows of shapes, dot rows and a loader.</sub><br><sub>`add_shape(kind="shape_row", …)`</sub> | `shape_row` · `dots` · `loader` |
 | <img src="../library/gifs/kit-shape/blob_md.png" width="160"> | **Blob**<br><sub>A liquid blob that keeps breathing.</sub><br><sub>`add_shape(kind="blob", …)`</sub> | `blob` |
 
-### Backgrounds (12)
+### Backgrounds (13)
 
 | | Family | Variants (ask for them by name) |
 |---|---|---|
-| <img src="../library/gifs/kit-background/stripes_md.png" width="160"> | **Patterns**<br><sub>Stripes, dots, grids and topographic lines.</sub><br><sub>`add_look(kind="stripes", …)`</sub> | `stripes` · `dots` · `grid` · `topo` |
+| <img src="../library/gifs/kit-background/stripes_md.png" width="160"> | **Patterns**<br><sub>Stripes, dots, grids and topographic lines.</sub><br><sub>`add_look(kind="stripes", …)`</sub> | `stripes` · `dots` · `grid` · `topo` · `repeat` |
 | <img src="../library/gifs/kit-background/gradient_md.png" width="160"> | **Gradients**<br><sub>Moving gradients: four-colour, liquid and mesh.</sub><br><sub>`add_look(kind="gradient", …)`</sub> | `gradient` · `liquid` · `mesh` · `living gradient` |
 | <img src="../library/gifs/kit-background/network_md.png" width="160"> | **Organic**<br><sub>A plexus network, breathing blobs and frosted glass.</sub><br><sub>`add_look(kind="network", …)`</sub> | `network` · `blobs` · `glass` · `flow field` |
 

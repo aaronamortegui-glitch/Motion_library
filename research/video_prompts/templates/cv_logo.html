@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CV · Logo Truquitos</title>
+<script src="../runtime/mdna.js"></script>
+<script src="cv_common.js"></script>
+<div id="stage"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// Channel logo "Truquitos de belleza" (Victor's satire channel): his real face cut out inside a pink-to-violet badge,
+// curved title on top, small "con Victor" ribbon below, sparkles. Square, alpha. ?still renders the final pose only;
+// otherwise a 2.4 s reveal (badge pops, ring draws, letters drop along the arc, face slides up, sparkles twinkle).
+const D = MDNA.draw(document.getElementById("c")), g = D.g, S = 1080, CX = 540, CY = 540;
+const PINK = "#FF4FA3", VIOLET = "#7A3CF0", LILAC = "#F3D6FF", DEEP = "#3B126E";
+const face = new Image(); face.src = "cv_victor_cutout.png";
+const STILL = /[?&]still\b/.test(location.search);
+function arcText(s, r, mid, size, col, t0, t, dir = 1, weight = 900) {
+  g.font = `${weight} ${size}px ${T.font.ui}`; g.letterSpacing = "0px"; const ws = [...s].map(ch => g.measureText(ch).width + size * 0.12);
+  const tot = ws.reduce((a, b) => a + b, 0); let a = mid - dir * tot / r / 2;
+  [...s].forEach((ch, i) => { const ang = a + dir * ws[i] / r / 2, p = STILL ? 1 : seg(t, t0 + i * 0.03, t0 + i * 0.03 + 0.35, "Pop");
+    D.alpha(clamp(p * 2), () => D.at(CX + Math.cos(ang) * r, CY + Math.sin(ang) * r - (1 - p) * 30, 1, ang + dir * Math.PI / 2, () =>
+      D.txt(ch, 0, 0, size, col, weight, T.font.ui, "center"))); a += dir * ws[i] / r; });
+}
+function sparkle(x, y, r, t, ph) { const k = 0.6 + 0.4 * Math.sin(t * 6 + ph);
+  g.save(); g.translate(x, y); g.scale(k, k); g.beginPath();
+  for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * 0.28 : r, an = i * Math.PI / 4; g.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); }
+  g.closePath(); g.fillStyle = "#fff"; g.fill(); g.restore(); }
+MDNA.scene({ w: S, h: S, duration: STILL ? 0.1 : 2.4, alpha: true, images: [face], render(t) {
+  if (STILL) t = 2.4;
+  g.clearRect(0, 0, S, S);
+  const pop = seg(t, 0, 0.45, "Pop");
+  D.at(CX, CY, lerp(0.3, 1, pop), 0, () => {
+    D.alpha(clamp(pop * 3), () => {
+      g.beginPath(); g.arc(0, 0, 500, 0, 7); g.fillStyle = VIOLET; g.fill();                     // outer violet ring
+      const gr = g.createRadialGradient(-80, -120, 40, 0, 0, 420); gr.addColorStop(0, "#FF9CCD"); gr.addColorStop(0.55, PINK); gr.addColorStop(1, "#C2299A");
+      g.beginPath(); g.arc(0, 0, 360, 0, 7); g.fillStyle = gr; g.fill();                          // pink face disc
+      g.lineWidth = 10; g.strokeStyle = LILAC; g.beginPath(); g.arc(0, 0, 360, -Math.PI / 2, -Math.PI / 2 + 7 * seg(t, 0.2, 0.9, "Cruise")); g.stroke();
+    });
+  });
+  // face, clipped to the disc, slides up
+  const fu = STILL ? 1 : seg(t, 0.35, 0.95, "Land");
+  if (face.complete && face.naturalWidth) D.alpha(fu, () => { g.save(); g.beginPath(); g.arc(CX, CY, 356 * lerp(0.3, 1, pop), 0, 7); g.clip();
+    const fw = 1150, fh = fw * face.naturalHeight / face.naturalWidth; g.drawImage(face, CX - fw / 2, CY + 356 - fh + 40 + (1 - fu) * 200, fw, fh); g.restore(); });
+  arcText("TRUQUITOS DE BELLEZA", 428, -Math.PI / 2, 70, "#fff", 0.45, t, 1);
+  // bottom ribbon
+  const rb = STILL ? 1 : seg(t, 1.1, 1.5, "Pop");
+  D.alpha(clamp(rb * 2), () => D.at(CX, CY + 440, lerp(0.5, 1, rb), -0.04, () => { D.rr(-210, -50, 420, 100, 50); D.fill(DEEP);
+    D.txt("con Victor", 0, 4, 58, "#fff", 400, T.font.display, "center"); }));
+  [[95, 110, 34, 0], [985, 125, 28, 2], [975, 965, 36, 4], [105, 955, 26, 1]].forEach(([x, y, r, ph]) =>
+    D.alpha(STILL ? 1 : seg(t, 1.3 + ph * 0.08, 1.6 + ph * 0.08), () => sparkle(x, y, r, t, ph)));
+}});
+</script>

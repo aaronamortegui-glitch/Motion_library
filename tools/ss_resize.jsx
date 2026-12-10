@@ -8,7 +8,7 @@
 //
 // Modes: reflow (default) — layers that rest on or next to each other form a group; each group keeps its own size where
 //        it fits (never above the source size) and gets its own "SS fit · <layer>" null that places it in the title-safe area
-//        (a 16:9 title stays legible in 9:16); fit — the whole layout is scaled as one block into the title-safe area, and a
+//        (a 16:9 title stays legible in 9:16); groups that would overlap are stacked in reading order; fit — the whole layout is scaled as one block into the title-safe area, and a
 //        text that would still rest outside it gets its own fit null.
 // Usage: #include "ss_presets.jsx" then #include "ss_resize.jsx"
 //        SSRZ.resize(comp, ["9:16", "1:1", "4:5", "1200x628"], {})  ->  [{comp, name, w, h, scale, bg, content, texts, fixed}]
@@ -42,6 +42,8 @@ var SSRZ = (function () {
     }
     function box(L, t) {   // comp-space bounding box of the layer's content at t, or null
         var r;
+        if (L.adjustmentLayer) return null;   // its source is the whole frame: it goes where the layers it serves go
+        if (L.nullLayer || !L.enabled) return null;   // controllers and hidden layers take no room on screen
         try { r = L.sourceRectAtTime(t, false); } catch (e) { return null; }
         if (!r || r.width < 1 || r.height < 1) return null;
         var m = mat(L, t), xs = [], ys = [], cs = [[r.left, r.top], [r.left + r.width, r.top], [r.left, r.top + r.height], [r.left + r.width, r.top + r.height]];
@@ -74,9 +76,38 @@ var SSRZ = (function () {
         }
         return b || any;
     }
+    // Layers built by expressions (kit elements: a box drawn round its text, a subtitle placed under its title) read other
+    // layers by name and write comp-space geometry with toComp(), assuming they have no parent. They move as one group, and
+    // once parented their toComp() results are taken back into the parent's space, so they keep hugging their text.
+    function eachExpr(g, fn) {
+        for (var k = 1; k <= g.numProperties; k++) {
+            var q = g.property(k);
+            if (q.propertyType === PropertyType.PROPERTY) { if (q.canSetExpression && q.expressionEnabled && q.expression) fn(q); }
+            else eachExpr(q, fn);
+        }
+    }
+    function refsOf(L) {
+        var out = [];
+        eachExpr(L, function (q) { var m, re = /layer\(\s*"([^"]+)"\s*\)/g; while ((m = re.exec(q.expression))) out.push(m[1]); });
+        return out;
+    }
+    var TC_MARK = "// SS resize: toComp results in the parent's space\n";
+    function retarget(L) {   // L.toComp(p[, t]) -> the same point in L's parent space (what an unparented layer reads as comp space)
+        var n = 0;
+        eachExpr(L, function (q) {
+            var e = q.expression;
+            if (e.indexOf("toComp(") < 0 || e.indexOf(TC_MARK) === 0) return;
+            e = e.replace(/([A-Za-z_$][\w$]*(?:\([^()]*\))?)\.toComp\(/g, "__ssTc($1, ").replace(/(^|[^.\w$])toComp\(/g, "$1__ssTc(thisLayer, ");
+            q.expression = TC_MARK + "function __ssTc(L, p, t) { var v = t === undefined ? L.toComp(p) : L.toComp(p, t); return thisLayer.hasParent ? thisLayer.parent.fromComp(v) : v; }\n" + e;
+            n++;
+        });
+        return n;
+    }
     function skip(L) { return L instanceof CameraLayer || L instanceof LightLayer || (!L.hasVideo && L.hasAudio); }
     function isBackground(L, W, H) {
-        if (L.adjustmentLayer) return true;
+        if (L.adjustmentLayer) {   // a masked adjustment layer is a piece of the design (a glass pane), not the whole frame
+            var mk = L.property("ADBE Mask Parade"); return !mk || mk.numProperties === 0;
+        }
         if (L instanceof TextLayer || L.nullLayer) return false;
         for (var t = L.inPoint; t < L.outPoint; t += Math.max(STEP, (L.outPoint - L.inPoint) / 8)) {
             var b = box(L, t), c = b && clip(b, W, H);
@@ -129,6 +160,24 @@ var SSRZ = (function () {
             // every top-level layer (with its children) rests somewhere; layers that rest on or next to each other move as one group
             var items = [], loose = [], pad = 0.015 * Math.max(W, H);
             for (var q = 0; q < tops.length; q++) { var rb = restBox(c, tops[q]); if (rb) items.push({ Ls: [tops[q]], b: rb }); else loose.push(tops[q]); }
+            var linkOf = function (L) {   // names this layer (or a child of it) reads, and its own name
+                var fam = family(c, L), names = {}; for (var f = 0; f < fam.length; f++) { names[fam[f].name] = 1; var r = refsOf(fam[f]); for (var x = 0; x < r.length; x++) names[r[x]] = 1; }
+                return names;
+            };
+            var linked = function (a, b) {   // one reads the other, or both read the same layer (an element's controller)
+                for (var x = 0; x < a.Ls.length; x++) for (var y = 0; y < b.Ls.length; y++) {
+                    var na = linkOf(a.Ls[x]), nb = linkOf(b.Ls[y]);
+                    for (var k in na) if (na.hasOwnProperty(k) && nb[k]) return true;
+                }
+                return false;
+            };
+            for (var lz = loose.length - 1; lz >= 0; lz--) for (var li = 0; li < items.length; li++) if (linked(items[li], { Ls: [loose[lz]] })) { items[li].Ls.push(loose[lz]); loose.splice(lz, 1); break; }
+            for (var lm = true; lm;) {
+                lm = false;
+                for (var j1 = 0; j1 < items.length && !lm; j1++) for (var j2 = j1 + 1; j2 < items.length && !lm; j2++) if (linked(items[j1], items[j2])) {
+                    items[j1] = { Ls: items[j1].Ls.concat(items[j2].Ls), b: union(items[j1].b, items[j2].b) }; items.splice(j2, 1); lm = true;
+                }
+            }
             for (var merged = true; merged;) {
                 merged = false;
                 for (var i1 = 0; i1 < items.length && !merged; i1++) for (var i2 = i1 + 1; i2 < items.length && !merged; i2++) {
@@ -149,16 +198,27 @@ var SSRZ = (function () {
                 it.p = [x, y]; it.nb = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
             };
             for (var m1 = 0; m1 < items.length; m1++) { var ib = items[m1].b; items[m1].k = Math.min(kmax, sw / (ib[2] - ib[0]), sh / (ib[3] - ib[1])); place(items[m1]); }
-            for (var pass = 0; pass < 16; pass++) {   // groups that now overlap shrink a little at a time, down to the uniform fit
-                var hit = false;
-                for (var u = 0; u < items.length; u++) for (var w2 = u + 1; w2 < items.length; w2++) {
-                    var P1 = items[u].nb, P2 = items[w2].nb;
-                    if (P1[0] < P2[2] && P2[0] < P1[2] && P1[1] < P2[3] && P2[1] < P1[3]) {
-                        hit = true;
-                        items[u].k = Math.max(s, items[u].k * 0.92); items[w2].k = Math.max(s, items[w2].k * 0.92); place(items[u]); place(items[w2]);
+            // groups that now overlap are stacked in reading order (top to bottom, then left to right) with a clear gap;
+            // only when the stack is taller than the safe area does every group shrink (never below the uniform fit)
+            var gap = 0.035 * nh, order = items.slice();
+            order.sort(function (p, q) { var d = ((p.b[1] + p.b[3]) - (q.b[1] + q.b[3])) / 2; return Math.abs(d) > 8 ? d : p.b[0] - q.b[0]; });
+            for (var pass = 0; pass < 12; pass++) {
+                for (var u = 0; u < order.length; u++) {
+                    for (var w2 = 0; w2 < u; w2++) {
+                        var P1 = order[w2].nb, P2 = order[u].nb;
+                        if (P1[0] < P2[2] + gap && P2[0] < P1[2] + gap && P2[1] < P1[3] + gap) {   // under (or on) an earlier group
+                            var dy = P1[3] + gap - P2[1]; order[u].p[1] += dy; order[u].nb[1] += dy; order[u].nb[3] += dy;
+                        }
                     }
                 }
-                if (!hit) break;
+                var top = 1e9, bot = -1e9; for (var v = 0; v < order.length; v++) { top = Math.min(top, order[v].nb[1]); bot = Math.max(bot, order[v].nb[3]); }
+                if (bot - top <= sh + 0.5) {   // it fits: bring an overflow back inside the safe area
+                    var sh2 = (safe[1] + safe[3]) / 2 - (top + bot) / 2;   // the stack sits centred in the safe area (no empty half in 9:16)
+                    for (var v2 = 0; v2 < order.length; v2++) { order[v2].p[1] += sh2; order[v2].nb[1] += sh2; order[v2].nb[3] += sh2; }
+                    break;
+                }
+                var f2 = Math.max(0.5, sh / (bot - top));
+                for (var v3 = 0; v3 < order.length; v3++) { order[v3].k = Math.max(s, order[v3].k * f2); place(order[v3]); }
             }
             for (var n1 = 0; n1 < items.length; n1++) {
                 var label = items[n1].Ls[0].name + (items[n1].Ls.length > 1 ? " +" + (items[n1].Ls.length - 1) : "");
@@ -188,6 +248,7 @@ var SSRZ = (function () {
                 fixed.push(tops[x].name);
             }
         }
+        var rt = 0; for (var r1 = 0; r1 < tops.length; r1++) rt += retarget(tops[r1]); for (var r2 = 0; r2 < bgs.length; r2++) rt += retarget(bgs[r2]);
         c.width = nw; c.height = nh;
         if (mode === "fit") { T(R).property("ADBE Anchor Point").setValue([cx, cy]); T(R).property("ADBE Position").setValue([tx, ty]); T(R).property("ADBE Scale").setValue([s * 100, s * 100]); }
         else { T(R).property("ADBE Anchor Point").setValue([nw / 2, nh / 2]); T(R).property("ADBE Position").setValue([nw / 2, nh / 2]); }   // identity: scale it to adjust everything

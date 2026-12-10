@@ -3,7 +3,7 @@
   "tool": "ae_status",
   "ok": true,
   "args": {},
-  "answer": "AE 26.5x89 · project: unsaved · active: none · panel: loaded (Window > Extensions > Motion DNA) · fonts ok"
+  "answer": "AE 26.5x89 · project: unsaved · active: _AUD_TEST (1280x720, 6.00s, 4 layers, selected: 1) · panel: loaded (Window > Extensions > Motion DNA) · fonts ok"
  },
  {
   "tool": "list_presets",
@@ -12,7 +12,7 @@
    "kind": "motion",
    "energy": "soft"
   },
-  "answer": "motion|Fade|Fade|soft|Corporate, UI, supporting text\nmotion|Fade Up|Fade & Position|soft|Headlines, paragraphs, lists\nmotion|Blur In|Blur & Fade|soft|Photos, backgrounds, premium moments\nmotion|Coast Rise|Fade & Position (Coast curve)|soft|Product UI, editorial headlines, icons: fast start, clean st"
+  "answer": "motion|Fade|Fade|soft|Corporate, UI, supporting text\nmotion|Fade Up|Fade & Position|soft|Headlines, paragraphs, lists\nmotion|Blur In|Blur & Fade|soft|Photos, backgrounds, premium moments\nmotion|Turntable|Rotate Y (3D, Cruise curve)|soft|Packaging, boxes and product cut-outs turning slowly to show th"
  },
  {
   "tool": "list_packs",
@@ -47,7 +47,7 @@
   "args": {
    "profile_path": "library/references/google-calm-modern.json"
   },
-  "answer": "# Reference match: Google — calm, modern product motion (example profile)\n\nEnergy 1–2 (calm to soft) · tones: modern, friendly, corporate · avoid: overshoot, anticipation, retro, Shake, Jitter\n\n## Presets that fit (21)\nChars Rise, Coast Rise, Count Up, Fade, Fade Up, Flip In, Flip In X, Float, Glide"
+  "answer": "# Reference match: Google — calm, modern product motion (example profile)\n\nEnergy 1–2 (calm to soft) · tones: modern, friendly, corporate · avoid: overshoot, anticipation, retro, Shake, Jitter\n\n## Presets that fit (22)\nChars Rise, Coast Rise, Count Up, Fade, Fade Up, Flip In, Flip In X, Float, Glide"
  },
  {
   "tool": "list_assets",
@@ -119,7 +119,55 @@
    "comp": "_MCP_TEST · 9x16",
    "time_s": 0.5
   },
-  "answer": "Saved D:\\motion category ai library\\research\\mcp\\frame_1793065262880.png (open it to look at the frame)"
+  "answer": "_MCP_TEST · 9x16 · 1080x1920 shown at 540x960 · 0.50 s (frame 15)\nSaved D:\\motion category ai library\\research\\mcp\\frame_20261109-145319_657_0.png"
+ },
+ {
+  "tool": "render_frame",
+  "ok": true,
+  "args": {
+   "comp": "_MCP_TEST",
+   "times": [
+    0,
+    1
+   ]
+  },
+  "answer": "_MCP_TEST · 1280x720 shown at 960x540 · 0.00 s (frame 0), 1.00 s (frame 30)\nSaved D:\\motion category ai library\\research\\mcp\\frame_20261109-145323_202_0.png\nSaved D:\\motion category ai library\\research\\mcp\\frame_20261109-145323_202_1.png"
+ },
+ {
+  "tool": "contact_sheet",
+  "ok": true,
+  "args": {
+   "comp": "_MCP_TEST",
+   "frames": 4
+  },
+  "answer": "_MCP_TEST · 4 frames, 0.00-3.97 s, 2 per row (read left to right, top to bottom)\nSaved D:\\motion category ai library\\research\\mcp\\sheet_20261109-145326_691.png"
+ },
+ {
+  "tool": "compare_frame",
+  "ok": true,
+  "args": {
+   "comp": "_MCP_TEST",
+   "reference": "D:/motion category ai library/research/_mcp_test/20261109-145309/product_car_side.jpg",
+   "time_s": 0.5
+  },
+  "answer": "_MCP_TEST at 0.50 s vs product_car_side.jpg\nMean difference: 51.2% (0 = identical)\nSaved D:\\motion category ai library\\research\\mcp\\compare_20261109-145330_741.png"
+ },
+ {
+  "tool": "versions",
+  "ok": true,
+  "args": {
+   "comp": "_MCP_TEST",
+   "rows": [
+    {
+     "name": "es",
+     "Title": "Movimiento",
+     "Chip:color": "#D8FF85",
+     "Note": "row data"
+    }
+   ],
+   "check": false
+  },
+  "answer": "_MCP_TEST -> 1 version(s), every keyframe kept:\n_MCP_TEST · es: Title, Chip:color (1 fill(s))\nNo layer named (kept as row data): Note\nLook at them with contact_sheet(comp=...) or render_frame(comp=...)."
  },
  {
   "tool": "apply_preset",
@@ -156,7 +204,7 @@
    "kind": "motion",
    "name": "Surge Rise"
   },
-  "answer": "selected motion/Surge Rise"
+  "answer": "The Motion DNA panel (Window > Extensions > Motion DNA) cannot be driven from a script yet: tell the user which preset to pick."
  },
  {
   "tool": "render_frame",
@@ -165,7 +213,7 @@
    "comp": "_MCP_TEST",
    "time_s": 0.5
   },
-  "answer": "Saved D:\\motion category ai library\\research\\mcp\\frame_1793065267491.png (open it to look at the frame)"
+  "answer": "_MCP_TEST · 1280x720 shown at 960x540 · 0.50 s (frame 15)\nSaved D:\\motion category ai library\\research\\mcp\\frame_20261109-145341_293_0.png"
  },
  {
   "tool": "check_layout",
@@ -653,7 +701,7 @@
   "tool": "list_brands",
   "ok": true,
   "args": {},
-  "answer": "vela: Vela · style Elegant · curve Coast · tones premium/calm/modern · energy [1, 3] · 2 rules · local\nlume: Lumé · style Elegant · curve Coast · tones luxury/calm/elegant · energy [1, 2] · 2 rules · external\noku: Oku Optics · style Calm Modern · curve Coast · tones calm/premium/eyewear · energy [1,"
+  "answer": "conair: Conair · style Pop Grid · curve Land · tones playful/bold/friendly/colorful · energy [3, 4] · 21 rules · local\nvela: Vela · style Elegant · curve Coast · tones premium/calm/modern · energy [1, 3] · 2 rules · local\nlume: Lumé · style Elegant · curve Coast · tones luxury/calm/elegant · energy "
  },
  {
   "tool": "get_brand",
@@ -711,32 +759,32 @@
   "tool": "import_media",
   "ok": true,
   "args": {
-   "source": "D:\\motion category ai library\\research\\_mcp_test\\20261026-214053\\product_car_side.jpg",
+   "source": "D:\\motion category ai library\\research\\_mcp_test\\20261109-145309\\product_car_side.jpg",
    "comp": "_MCP_TEST",
    "time_s": 0.5,
    "name": "imported_photo"
   },
-  "answer": "file D:/motion category ai library/research/_mcp_test/20261026-214053/product_car_side.jpg\nimported imported_photo as layer 1 in _MCP_TEST at 0.50 s"
+  "answer": "file D:/motion category ai library/research/_mcp_test/20261109-145309/product_car_side.jpg\nimported imported_photo as layer 1 in _MCP_TEST at 0.50 s"
  },
  {
   "tool": "import_media",
   "ok": true,
   "args": {
    "source": "https://raw.githubusercontent.com/aaronamortegui-glitch/Motion_library/main/library/packs/calm-modern.png",
-   "dest": "D:\\motion category ai library\\research\\_mcp_test\\20261026-214053\\generated",
+   "dest": "D:\\motion category ai library\\research\\_mcp_test\\20261109-145309\\generated",
    "comp": "_MCP_TEST",
    "fit": false
   },
-  "answer": "saved D:/motion category ai library/research/_mcp_test/20261026-214053/generated/calm-modern.png\nimported calm-modern.png as layer 1 in _MCP_TEST at 0.00 s"
+  "answer": "saved D:/motion category ai library/research/_mcp_test/20261109-145309/generated/calm-modern.png\nimported calm-modern.png as layer 1 in _MCP_TEST at 0.00 s"
  },
  {
   "tool": "import_media",
   "ok": true,
   "args": {
-   "source": "D:\\motion category ai library\\research\\_mcp_test\\20261026-214053\\missing.png",
+   "source": "D:\\motion category ai library\\research\\_mcp_test\\20261109-145309\\missing.png",
    "comp": "_MCP_TEST"
   },
-  "answer": "not found: D:\\motion category ai library\\research\\_mcp_test\\20261026-214053\\missing.png"
+  "answer": "not found: D:\\motion category ai library\\research\\_mcp_test\\20261109-145309\\missing.png"
  },
  {
   "tool": "add_asset",
@@ -759,16 +807,16 @@
    "category": "motion",
    "why": "test"
   },
-  "answer": "saved rule 1 (motion) in D:/motion category ai library/research/_mcp_test/20261026-214053/brand/brand.json: Product shots glide in, never pop"
+  "answer": "saved rule 1 (motion) in D:/motion category ai library/research/_mcp_test/20261109-145309/brand/brand.json: Product shots glide in, never pop"
  },
  {
   "tool": "matte",
   "ok": true,
   "args": {
-   "source": "D:\\motion category ai library\\research\\_mcp_test\\20261026-214053\\product_car_side.jpg",
-   "out": "D:\\motion category ai library\\research\\_mcp_test\\20261026-214053\\product_cutout.png"
+   "source": "D:\\motion category ai library\\research\\_mcp_test\\20261109-145309\\product_car_side.jpg",
+   "out": "D:\\motion category ai library\\research\\_mcp_test\\20261109-145309\\product_cutout.png"
   },
-  "answer": "matte: D:/motion category ai library/research/_mcp_test/20261026-214053/product_cutout.png"
+  "answer": "matte: D:/motion category ai library/research/_mcp_test/20261109-145309/product_cutout.png"
  },
  {
   "tool": "run_jsx",
@@ -913,6 +961,108 @@
   "answer": "EL · selection 1 built (0.20-4.00 s). Restyle it on the controller: Reveal, Padding X/Y, Radius, Gap, Box/Accent/Text colours.\nCheck it with render_frame and check_layout (text must not touch other objects)."
  },
  {
+  "tool": "add_element",
+  "ok": true,
+  "args": {
+   "kind": "oversize",
+   "text": "motion",
+   "palette": [
+    "#0A211F",
+    "#174A46",
+    "#D8FF85",
+    "#F7F9F2"
+   ],
+   "comp": "_MCP_TEST",
+   "t": 0.2
+  },
+  "answer": "EL · oversize 1 built (0.20-4.00 s). Restyle it on the controller: Reveal, Padding X/Y, Radius, Gap, Box/Accent/Text colours.\nCheck it with render_frame and check_layout (text must not touch other objects)."
+ },
+ {
+  "tool": "add_element",
+  "ok": true,
+  "args": {
+   "kind": "word_cuts",
+   "items": [
+    "one",
+    "word",
+    "per",
+    "beat"
+   ],
+   "palette": [
+    "#0A211F",
+    "#174A46",
+    "#D8FF85",
+    "#F7F9F2"
+   ],
+   "comp": "_MCP_TEST",
+   "t": 0.2
+  },
+  "answer": "EL · word cuts 1 built (0.20-2.72 s). Restyle it on the controller: Reveal, Padding X/Y, Radius, Gap, Box/Accent/Text colours.\nCheck it with render_frame and check_layout (text must not touch other objects)."
+ },
+ {
+  "tool": "add_element",
+  "ok": true,
+  "args": {
+   "kind": "bento",
+   "palette": [
+    "#0A211F",
+    "#174A46",
+    "#D8FF85",
+    "#F7F9F2"
+   ],
+   "comp": "_MCP_TEST",
+   "t": 0.2,
+   "out": 2.4
+  },
+  "answer": "EL · bento 1 built (0.20-2.92 s). Restyle it on the controller: Reveal, Padding X/Y, Radius, Gap, Box/Accent/Text colours.\nCheck it with render_frame and check_layout (text must not touch other objects)."
+ },
+ {
+  "tool": "add_element",
+  "ok": true,
+  "args": {
+   "kind": "masonry",
+   "palette": [
+    "#0A211F",
+    "#174A46",
+    "#D8FF85",
+    "#F7F9F2"
+   ],
+   "comp": "_MCP_TEST",
+   "t": 0.2
+  },
+  "answer": "EL · masonry 1 built (0.20-4.00 s). Restyle it on the controller: Reveal, Padding X/Y, Radius, Gap, Box/Accent/Text colours.\nCheck it with render_frame and check_layout (text must not touch other objects)."
+ },
+ {
+  "tool": "add_element",
+  "ok": true,
+  "args": {
+   "kind": "count_drop",
+   "palette": [
+    "#0A211F",
+    "#174A46",
+    "#D8FF85",
+    "#F7F9F2"
+   ],
+   "comp": "_MCP_TEST",
+   "t": 0.2
+  },
+  "answer": "EL · count drop 1 built (0.20-4.00 s). Restyle it on the controller: Reveal, Padding X/Y, Radius, Gap, Box/Accent/Text colours.\nCheck it with render_frame and check_layout (text must not touch other objects)."
+ },
+ {
+  "tool": "add_look",
+  "ok": true,
+  "args": {
+   "kind": "repeat",
+   "text": "motion dna",
+   "colors": [
+    "#174A46",
+    "#D8FF85"
+   ],
+   "comp": "_MCP_TEST"
+  },
+  "answer": "BG · repeat 1"
+ },
+ {
   "tool": "animate_text",
   "ok": true,
   "args": {
@@ -944,12 +1094,25 @@
   "answer": "7 beat markers on Bed · 99.8 BPM\nFirst: 0.28, 0.88, 1.48, 2.08, 2.68, 3.28, 3.88 s (comp time). Snap cuts and key moves to the markers."
  },
  {
+  "tool": "animate_to_audio",
+  "ok": true,
+  "args": {
+   "audio": "Bed",
+   "layers": [
+    "Chip"
+   ],
+   "mode": "beats",
+   "comp": "_MCP_TEST"
+  },
+  "answer": "bed.wav → 7 beats, scale 100 → 115\nChip · Scale: 21 keys (replaced 12)\nLook at it with contact_sheet (around a few hits)."
+ },
+ {
   "tool": "add_sound",
   "ok": true,
   "args": {
    "comp": "_MCP_TEST"
   },
-  "answer": "Motion DNA sound in _MCP_TEST: 12 cues, layer 96, D:/motion category ai library/renders/sound/_MCP_TEST_mdna_sound.wav\n0.13 s  tick  · EL · end card 1 tagline arrives\n0.23 s  whoosh  · cut to FX · scribble · Title\n0.53 s  whoosh (take 2)  · cut to imported_photo\n0.93 s  whoosh (take 3)  · EL · selec"
+  "answer": "Motion DNA sound in _MCP_TEST: 13 cues, layer 127, D:/motion category ai library/renders/sound/_MCP_TEST_mdna_sound.wav\n0.13 s  tick  · EL · end card 1 tagline arrives\n0.23 s  whoosh  · cut to FX · scribble · Title\n0.51 s  whoosh (take 2)  · EL · count drop 1 product crosses the frame\n0.91 s  whoosh"
  },
  {
   "tool": "record_screen",

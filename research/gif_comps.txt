@@ -21,6 +21,9 @@ GIF__motion__Whip Pan
 GIF__motion__Surge Rise
 GIF__motion__Speed Ramp
 GIF__motion__Punch Zoom
+GIF__motion__Card Expand
+GIF__motion__Card Shrink
+GIF__motion__Turntable
 GIF__motion__Coast Rise
 GIF__motion__Glide In
 GIF__motion__Wind-up Slide

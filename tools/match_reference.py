@@ -62,8 +62,9 @@ def score_move(m, p, prof):
 
 def nearest_curve(bez, avoid):
     best, dist = None, 9
+    springy = not (0 <= bez[1] <= 1 and 0 <= bez[3] <= 1)   # a measured overshoot or anticipation may match Pop / Recoil
     for n, b in BEZ.items():
-        if n in avoid or FAMILY.get(n) in avoid or n in ("Pop", "Recoil"):
+        if n in avoid or FAMILY.get(n) in avoid or (n in ("Pop", "Recoil") and not springy):
             continue
         d = math.dist(b, bez)
         if d < dist:

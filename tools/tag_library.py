@@ -45,6 +45,10 @@ P = {
     "Surge Rise": (["enter"], ["title", "ui", "media"], "up", [2, 3], ["elegant", "cinematic", "modern"]),
     "Speed Ramp": (["transition", "emphasis"], ["footage"], "in-place", [3, 5], ["cinematic", "bold"]),
     "Punch Zoom": (["emphasis"], ["footage", "media"], "in-place", [3, 4], ["cinematic", "bold"]),
+    # --- Pop palette grid set (library/references/pop-palette-grid.json) ---
+    "Card Expand": (["transition", "enter"], ["media", "footage", "ui", "background"], "in-place", [3, 4], ["playful", "modern", "colorful"]),
+    "Card Shrink": (["transition", "exit"], ["media", "footage", "ui", "background"], "in-place", [3, 4], ["playful", "modern", "colorful"]),
+    "Turntable": (["emphasis"], ["media"], "in-place", [1, 3], ["modern", "friendly", "corporate"]),
     # --- Motion Style Map set (measured on 20 references, research/styles) ---
     "Coast Rise": (["enter", "exit"], ["title", "text", "ui", "icon"], "up", [2, 3], ["modern", "corporate", "technical"]),
     "Glide In": (["enter", "exit"], ["media", "logo", "title"], "right", [1, 2], ["luxury", "calm", "elegant", "modern"]),
@@ -133,6 +137,12 @@ TECH = {
     "Cut on the voice": ([1, 5], [], ["voiceover"]),
     "Stroke build": ([2, 3], ["modern", "elegant", "technical"], ["a filled logo or shape (SVG)"]),
     "Sound pass": ([1, 5], [], []),
+    "Palette strobe": ([3, 4], ["bold", "playful", "colorful"], ["palette"]),
+    "Frame to card grid": ([3, 4], ["playful", "modern", "colorful"], ["media"]),
+    "Masonry scroll wall": ([2, 3], ["playful", "modern", "colorful"], []),
+    "Word per cut": ([3, 4], ["bold", "playful", "colorful"], ["palette"]),
+    "Count-up product drop": ([3, 4], ["playful", "bold", "colorful"], ["product cut-out"]),
+    "Pattern repeat drift": ([2, 3], ["playful", "colorful", "bold"], []),
 }
 
 CHANNELS = [("opacity", r"fade|opacity"), ("position", r"position"), ("scale", r"scale|zoom|squash"), ("rotation", r"rotat|spin"),

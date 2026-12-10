@@ -28,6 +28,7 @@ var SSM = (function () {
         return prop.propertyValueType === PropertyValueType.TwoD_SPATIAL || prop.propertyValueType === PropertyValueType.ThreeD_SPATIAL;
     }
     function avgSpeed(v0, v1, dur, spatial) {
+        if (v0 instanceof Shape) return [0];   // mask / shape paths: one ease, influence only (speed has no meaning for a path)
         if (!(v0 instanceof Array)) return [Math.abs(v1 - v0) / dur];
         if (spatial) { // spatial speed: a single value over the total distance
             var d = 0;

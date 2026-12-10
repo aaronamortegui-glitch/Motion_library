@@ -1,0 +1,45 @@
+{
+ "name": "Pop palette grid: personal-care brand sizzle (lilac base, five brights, oversized lowercase wordmark)",
+ "slug": "pop-palette-grid",
+ "sources": [
+  "https://www.youtube.com/watch?v=aK6geUe5Brw (60 s brand sizzle, 1280x720, 30 fps; analysed frame by frame)",
+  "Press on the 2025 rebrand (design agency Mrs&Mr): lowercase rounded wordmark used oversized, a soft lilac anchor with five vibrant supporting hues used to sort product lines and tiers, real people and real hair"
+ ],
+ "analysed_by": "Aaron Amortegui + Claude (2026-10-27)",
+ "energy": [3, 4],
+ "tones": ["playful", "bold", "friendly", "modern", "colorful"],
+ "avoid": ["glitch", "shake", "retro", "cinematic", "luxury", "blur-heavy", "Jello", "Rubber Band", "anticipation"],
+ "moves": [
+  {"describe": "giant crop of the wordmark pans sideways across the letters while plate and letter colours strobe through the palette every 5 frames, then the camera pulls out to the whole wordmark on the base colour", "role": "enter", "target": "logo", "channels": ["position", "scale", "color"], "direction": "left", "duration_ms": 1500, "bezier": [0.7, 0, 0.3, 1], "frequency": "often"},
+  {"describe": "a single word shown far too big to fit pans across the frame, then snaps out to its normal size (the word 'reads' after it has been felt)", "role": "enter", "target": "title", "channels": ["position", "scale"], "direction": "left", "duration_ms": 700, "bezier": [0.7, 0, 0.3, 1], "frequency": "sometimes"},
+  {"describe": "the full-frame colour plate with the logo shrinks into a rounded card, which becomes the first tile of a grid", "role": "transition", "target": "ui", "channels": ["scale", "mask"], "direction": "in-place", "duration_ms": 500, "bezier": [0.16, 1, 0.3, 1], "frequency": "often"},
+  {"describe": "bento grid assembles: tiles (colour blocks, product boxes, portraits, short lines) pop in one by one around the first card", "role": "enter", "target": "ui", "channels": ["scale", "mask", "opacity"], "direction": "in-place", "duration_ms": 250, "bezier": [0.16, 1, 0.3, 1], "frequency": "often"},
+  {"describe": "while the grid holds, tiles swap their content by hard cuts on the beat (another portrait, another box colour)", "role": "emphasis", "target": "ui", "channels": ["cut"], "direction": "in-place", "duration_ms": 400, "frequency": "often"},
+  {"describe": "one tile grows back to fill the frame and becomes the next shot (card to frame)", "role": "transition", "target": "ui", "channels": ["scale", "mask"], "direction": "in-place", "duration_ms": 500, "bezier": [0.7, 0, 0.3, 1], "frequency": "often"},
+  {"describe": "headline told one word per cut, each word centred on a new flat palette colour, 15 frames per word", "role": "enter", "target": "title", "channels": ["cut", "color", "per-word"], "direction": "in-place", "duration_ms": 500, "frequency": "often"},
+  {"describe": "a word holds still in the centre while the footage behind it cuts every 3-6 frames (portraits, hair flips)", "role": "emphasis", "target": "footage", "channels": ["cut"], "direction": "in-place", "duration_ms": 1800, "frequency": "sometimes"},
+  {"describe": "masonry wall of cards scrolls in columns, neighbouring columns in opposite directions, constant speed", "role": "loop", "target": "ui", "channels": ["position"], "direction": "up", "duration_ms": 3000, "bezier": [0, 0, 1, 1], "frequency": "sometimes"},
+  {"describe": "a diagonal repeat of one product drifts across a flat colour (pattern wallpaper)", "role": "loop", "target": "background", "channels": ["position"], "direction": "left", "duration_ms": 3000, "bezier": [0, 0, 1, 1], "frequency": "sometimes"},
+  {"describe": "product drops in from above with a small overshoot, then becomes two, then three copies on the beat", "role": "enter", "target": "media", "channels": ["position", "scale"], "direction": "down", "duration_ms": 300, "bezier": [0.34, 1.4, 0.64, 1], "frequency": "sometimes"},
+  {"describe": "the background cuts through palette colours (about 10 frames each) while the product in front holds still", "role": "transition", "target": "background", "channels": ["color", "cut"], "direction": "in-place", "duration_ms": 330, "frequency": "often"},
+  {"describe": "packaging box turns slowly on its vertical axis on white (turntable)", "role": "emphasis", "target": "media", "channels": ["rotation"], "direction": "in-place", "duration_ms": 2000, "bezier": [0.4, 0, 0.2, 1], "frequency": "sometimes"},
+  {"describe": "a long pack slides diagonally through frame while turning", "role": "transition", "target": "media", "channels": ["position", "rotation"], "direction": "left", "duration_ms": 1200, "bezier": [0.4, 0, 0.2, 1], "frequency": "sometimes"},
+  {"describe": "tagline fades in left to right in the wordmark's rounded face, light tint on the colour plate", "role": "enter", "target": "title", "channels": ["opacity", "per-char"], "direction": "right", "duration_ms": 600, "bezier": [0.16, 1, 0.3, 1], "frequency": "once"},
+  {"describe": "lineup of colourways slides sideways, each product over the wordmark set in its own palette colour", "role": "transition", "target": "media", "channels": ["position", "color"], "direction": "left", "duration_ms": 400, "bezier": [0.7, 0, 0.3, 1], "frequency": "sometimes"},
+  {"describe": "end card: white wordmark centred on the base colour, holds still for 3 s", "role": "enter", "target": "logo", "channels": ["cut"], "direction": "in-place", "duration_ms": 3000, "frequency": "once"}
+ ],
+ "curves": [
+  {"name": "tile snap", "bezier": [0.16, 1, 0.3, 1], "use": "card shrink, tiles popping in, tagline"},
+  {"name": "macro swing", "bezier": [0.7, 0, 0.3, 1], "use": "oversized pans, card to frame, colourway slides"},
+  {"name": "drop nudge", "bezier": [0.34, 1.4, 0.64, 1], "use": "products dropping in"}
+ ],
+ "techniques": [
+  {"name": "palette strobe", "describe": "plate and type colours step through a fixed palette on a frame count (5 frames per colour here), then land on the base colour", "needs": ["palette"]},
+  {"name": "frame to card grid", "describe": "a full-frame shot shrinks into a rounded card, the rest of a bento grid pops in around it, tiles swap content on the beat, then any tile grows back to full frame", "needs": ["media"]},
+  {"name": "masonry scroll wall", "describe": "columns of cards scrolling in alternating directions at constant speed", "needs": ["media"]},
+  {"name": "word per cut", "describe": "a sentence told one word per beat, each word on a new flat palette plate", "needs": ["palette"]},
+  {"name": "count-up product drop", "describe": "one product, then two, then three, each step on the beat, with the background colour cutting underneath", "needs": ["media", "palette"]},
+  {"name": "pattern repeat drift", "describe": "a product or wordmark tiled in a diagonal repeat that drifts", "needs": ["media"]}
+ ],
+ "notes": "Rhythm comes from hard cuts on a 5/10/15-frame grid (30 fps) more than from easing. Flat colour plates only: no gradients, glows or blur. Corners are rounded (cards ~4% of the short side). Real people laughing, hair moving; products shot on flat palette colours. Type: oversized rounded lowercase for the brand line, a clean grotesk in sentence case for messages. Every scene changes colour; the base colour comes back at the open and the close. Built from this reference (2026-10-27): moves 1-2 = add_element oversize; 3-6 = bento + presets Card Shrink / Card Expand; 7 = word_cuts; 8 = a word layer over footage cut on 3-6 frames; 9 = masonry; 10 = add_look repeat; 11-12 = count_drop; 13-14 = Turntable; 15 = Chars Rise; 16 = Card Expand on each colourway; 17 = the end card held. Curve 'drop nudge' = token Pop. Style: Pop Grid."
+}

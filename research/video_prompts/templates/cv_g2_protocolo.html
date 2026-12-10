@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CV2 · Protocolo</title>
+<script src="../runtime/mdna.js"></script>
+<script src="cv_common.js"></script>
+<div id="stage"><canvas id="c" width="1080" height="1920"></canvas></div>
+<script>
+// CV2 · the real protocol: three counting numbers, then 7 bars (sites per muscle area, FDA label Table 2),
+// then a coral warning strip (boxed warning). 6.5 s.
+const D = MDNA.draw(document.getElementById("c"));
+const ZONAS = [["Sienes (temporal)", 8], ["Nuca (occipital)", 6], ["Hombros (trapecio)", 6], ["Frente (frontal)", 4],
+               ["Cuello (paraespinales)", 4], ["Entrecejo (corrugador)", 2], ["Raíz de la nariz (prócer)", 1]];
+MDNA.scene({ w: W, h: H, duration: 6.5, render(t) {
+  bg(D, t);
+  D.alpha(seg(t, 0, 0.4), () => MDNA.kicker(D, "Protocolo real (FDA)", SIDE, 260, C.spark, "left", 30));
+  const nums = [[31, "puntos"], [155, "unidades"], [12, "semanas entre sesiones"]];
+  nums.forEach(([v, u], i) => { const p = seg(t, 0.2 + i * 0.25, 1.2 + i * 0.25, "Cruise"), x = SIDE + i * 300;
+    D.alpha(seg(t, 0.2 + i * 0.25, 0.5 + i * 0.25), () => { D.txt(String(Math.round(v * p)), x, 330, 130, C.cloud, 800, T.font.ui, "left", -3, "top");
+      block(D, t, 0.3 + i * 0.25, u, x, 480, 30, C.mint, 600, 260); }); });
+  const top = 640, rowH = 78, X0 = SIDE + 390, maxW = W - SIDE - X0 - 60;
+  ZONAS.forEach(([n, v], i) => { const t0 = 1.5 + i * 0.12, p = seg(t, t0, t0 + 0.5, "Land"), y = top + i * rowH;
+    D.alpha(seg(t, t0, t0 + 0.2), () => { D.txt(n, SIDE, y + 26, 30, C.cloud, 600, T.font.ui, "left", 0, "middle");
+      D.rr(X0, y + 6, Math.max(8, maxW * v / 8 * p), 40, 20); D.fill(i < 1 ? C.spark : C.mint);
+      D.txt(String(v), X0 + maxW * v / 8 * p + 16, y + 26, 30, C.cloud, 800, T.font.ui, "left", 0, "middle"); }); });
+  if (t > 4.3) { const p = seg(t, 4.3, 4.8, "Land"), y = 1210;
+    D.alpha(p, () => { D.rr(SIDE - 20, y + (1 - p) * 50, W - 2 * SIDE + 40, 210, 30); D.fill(C.coral); });
+    block(D, t, 4.45, "Puede extenderse más allá de la inyección: dificultad para tragar o respirar.", SIDE + 10, y + 32, 44, C.ink, 800, W - 2 * SIDE - 20); }
+  foot(D, t, "Fuente: ficha técnica FDA (2019), tabla 2 y advertencia en recuadro", 1.6);
+  MDNA.finish(D.g, t, { grain: 0.05 });
+}});
+</script>

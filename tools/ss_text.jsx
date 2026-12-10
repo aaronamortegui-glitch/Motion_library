@@ -181,9 +181,12 @@ var SSTX = (function () {
         var maxWords = o.maxWords || 99, lines = [], cur = [], len = 0;
         for (var i = 0; i < words.length; i++) {
             var w = words[i], gap = cur.length ? w.s - cur[cur.length - 1].e : 0;
-            if (cur.length && (len + w.w.length + 1 > maxChars || cur.length >= maxWords || gap > (o.pause || 0.6))) {
+            var prevW = cur.length ? cur[cur.length - 1].w : "";
+            // cut after . ? ! : always, and after a comma once the line has two words (docs/LEARNINGS.md, review 2026-11-04)
+            var punct = cur.length && (/[.?!:;]["')]?$/.test(prevW) || (/,$/.test(prevW) && cur.length >= 2));
+            if (cur.length && (punct || len + w.w.length + 1 > maxChars || cur.length >= maxWords || gap > (o.pause || 0.6))) {
                 var carry = [];
-                while (cur.length > 1 && SMALL.test(cur[cur.length - 1].w.replace(/[^\w\u00C0-\u017F]/g, "")) && gap <= (o.pause || 0.6)) carry.unshift(cur.pop());
+                while (!punct && cur.length > 1 && SMALL.test(cur[cur.length - 1].w.replace(/[^\w\u00C0-\u017F]/g, "")) && gap <= (o.pause || 0.6)) carry.unshift(cur.pop());
                 lines.push(cur); cur = carry; len = 0; for (var q = 0; q < cur.length; q++) len += cur[q].w.length + 1;
             }
             cur.push(w); len += w.w.length + 1;

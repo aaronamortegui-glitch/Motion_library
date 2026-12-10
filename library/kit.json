@@ -2348,6 +2348,96 @@
    ],
    "use": "A circle with a wavy edge burns out from the center to reveal the incoming image (gl-transitions shader by pthrasher, MIT; a luma matte between two layers).",
    "call": "gl_transition(name=\"UndulatingBurnOut\", outgoing=\"…\", incoming=\"…\")"
+  },
+  {
+   "kind": "element",
+   "name": "oversize",
+   "energy": [
+    3,
+    4
+   ],
+   "tones": [
+    "bold",
+    "playful",
+    "colorful"
+   ],
+   "use": "A word or wordmark far too big to fit pans across the frame while plate and type strobe through the palette, then pulls out to the whole word on the base colour: brand opens and closes.",
+   "call": "add_element(kind=\"oversize\", text=\"motion\", palette=[base, …])"
+  },
+  {
+   "kind": "element",
+   "name": "word_cuts",
+   "energy": [
+    3,
+    4
+   ],
+   "tones": [
+    "bold",
+    "playful",
+    "colorful"
+   ],
+   "use": "A line told one word per beat, each word centred on a new flat palette plate: manifestos, taglines, hooks.",
+   "call": "add_element(kind=\"word_cuts\", items=[\"one\", \"word\", \"per\", \"beat\"], palette=[…])"
+  },
+  {
+   "kind": "element",
+   "name": "bento",
+   "energy": [
+    3,
+    4
+   ],
+   "tones": [
+    "playful",
+    "modern",
+    "colorful"
+   ],
+   "use": "Frame to card grid: the plate shrinks into the hero card, tiles pop in around it and swap on the beat; at out the hero grows back to full frame. Range overviews, brand worlds.",
+   "call": "add_element(kind=\"bento\", items=[layers…], palette=[…], out=4)"
+  },
+  {
+   "kind": "element",
+   "name": "masonry",
+   "energy": [
+    2,
+    3
+   ],
+   "tones": [
+    "playful",
+    "modern",
+    "colorful"
+   ],
+   "use": "A wall of rounded cards scrolling in columns, neighbours in opposite directions: content walls, social feeds, 'so much to choose from'.",
+   "call": "add_element(kind=\"masonry\", palette=[…], count=7)"
+  },
+  {
+   "kind": "element",
+   "name": "count_drop",
+   "energy": [
+    3,
+    4
+   ],
+   "tones": [
+    "playful",
+    "bold",
+    "colorful"
+   ],
+   "use": "A product drops in, becomes two, then three on the beat, and the plate behind cuts through the palette: product ranges, packs, bundles.",
+   "call": "add_element(kind=\"count_drop\", layer=\"Product\", value=3, palette=[…])"
+  },
+  {
+   "kind": "background",
+   "name": "repeat",
+   "energy": [
+    2,
+    3
+   ],
+   "tones": [
+    "playful",
+    "colorful",
+    "bold"
+   ],
+   "use": "A product or a word tiled in a brick repeat on a diagonal, drifting on a flat colour: pattern wallpaper as on packaging and merch.",
+   "call": "add_look(kind=\"repeat\", layer=\"Product\" | text=\"word\", colors=[plate, word])"
   }
  ]
 }

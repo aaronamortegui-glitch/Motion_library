@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CV0 · Titulo</title>
+<script src="../runtime/mdna.js"></script>
+<script src="cv_common.js"></script>
+<div id="stage"><canvas id="c" width="1080" height="1920"></canvas></div>
+<script>
+// CV0 · alpha overlay for the dance opener: a tilted sticker title and a small label. 4.6 s.
+const D = MDNA.draw(document.getElementById("c"));
+MDNA.scene({ w: W, h: H, duration: 4.6, alpha: true, render(t) {
+  D.g.clearRect(0, 0, W, H);
+  const p = seg(t, 0.2, 0.7, "Pop"), out = seg(t, 4.2, 4.6, "Launch");
+  D.alpha(clamp(p * 3) * (1 - out), () => D.at(W / 2, 330, lerp(0.6, 1, p), -0.05, () => {
+    D.rr(-430, -110, 860, 220, 28); D.fill(C.spark);
+    D.txt("TRUCOS DE BELLEZA", 0, -36, 74, C.ink, 900, T.font.ui, "center", 2);
+    D.txt("prematrimoniales", 0, 46, 82, C.ink, 400, T.font.display, "center"); }));
+  D.alpha(seg(t, 0.8, 1.1) * (1 - out), () => { D.rr(SIDE, 500, 300, 56, 28); D.fill(C.ink); D.txt("con Victor", SIDE + 150, 528, 30, C.cloud, 700, T.font.ui, "center"); });
+}});
+</script>

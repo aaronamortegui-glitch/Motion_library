@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Announcement · The Agent ate two repos</title>
+<script src="../runtime/mdna.js"></script>
+<script src="../runtime/pixel_rig.js"></script>
+<div id="stage"><canvas id="c" width="1080" height="1350"></canvas></div>
+<script>
+// One-off still (not a catalog template): The Agent, full and happy, announces the two skill sets it "ate".
+const { T, rng } = MDNA, C = T.color;
+const cv = document.getElementById("c"), D = MDNA.draw(cv), g = D.g, W = 1080, H = 1350;
+const PX = 6, LW = W / PX, LH = H / PX, low = Object.assign(document.createElement("canvas"), { width: LW, height: LH }), lg = low.getContext("2d");
+new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open("GET", "../../../library/characters/the-agent/character.json");
+  x.onload = () => ok(JSON.parse(x.responseText)); x.onerror = no; x.send(); }).then(CH => {
+  CH.poses.belly = { L: [6, -100], R: [6, -88], use: "rubs its belly" };
+  const rig = PixelRig(CH), GROUND = 136, RX = 90;
+  function render() {
+    // pixel world: dot wall, floor line, the robot rubbing its belly, crumbs of paper and code around it
+    lg.fillStyle = C.pine; lg.fillRect(0, 0, LW, LH);
+    lg.fillStyle = "#123A35"; for (let y = 6; y < LH; y += 9) for (let x = 4 + (y / 9 % 2) * 4; x < LW; x += 8) lg.fillRect(x, y, 1, 1);
+    lg.fillStyle = C.sea; lg.fillRect(30, GROUND - 2, LW - 60, 1);
+    rig.shadow(lg, RX, GROUND, 0);
+    lg.drawImage(rig.render({ emotion: "love", pose: "belly", armT: 1, light: 1, sy: 1.02, t: 0.3 }), RX - rig.CX, GROUND - rig.G);
+    const r = rng(4);
+    for (let i = 0; i < 26; i++) { const a = r() * Math.PI * 2, d = 38 + r() * 26, x = Math.round(RX + Math.cos(a) * d * 1.2), y = Math.round(GROUND - 46 + Math.sin(a) * d * 0.8);
+      if (y > GROUND - 3) continue; lg.fillStyle = [C.spark, C.mint, "#F6EEDB", "#9E8964"][i % 4]; lg.fillRect(x, y, i % 5 ? 1 : 2, i % 5 ? 1 : 2); }
+    g.imageSmoothingEnabled = false; g.drawImage(low, 0, 0, W, H);
+    MDNA.glow(g, RX * PX, (GROUND - rig.G + 31) * PX, 200, C.mint, 0.18);
+    MDNA.glow(g, RX * PX, (GROUND - rig.G + 9) * PX, 70, "#E2402F", 0.35);
+    // headline
+    MDNA.kicker(D, "New in Motion DNA", W / 2, 118, C.spark, "center", 28);
+    MDNA.rich(D, "I ate *two more* repos.", W / 2, 232, 92, C.cloud, C.spark, "center");
+    // two cards
+    const cards = [
+      { name: "Stageshow", src: "benjitaylor/skills · MIT", lines: ["UI demo rules: pace, framing, spacing", "A cursor that moves like a person", "motion_qa: finds pops and frozen holds"] },
+      { name: "claude-animation-skills", src: "artemnovitckii · MIT", lines: ["4 reel templates: steps, map route,", "exploded view, a line-tip stat", "Captions that never end on “the”"] }];
+    const CW = 456, CHh = 300, GAP = 24, Y = 870, X0 = (W - 2 * CW - GAP) / 2;
+    cards.forEach((c, i) => { const x = X0 + i * (CW + GAP);
+      D.rr(x, Y, CW, CHh, 24); D.fill("#0E2B27"); g.strokeStyle = C.sea; g.lineWidth = 2; D.rr(x, Y, CW, CHh, 24); g.stroke();
+      D.txt(String(i + 1).padStart(2, "0"), x + 32, Y + 48, 24, C.spark, 600, T.font.ui, "left");
+      D.txt(c.name, x + 32, Y + 96, i ? 32 : 40, C.cloud, 700, T.font.ui, "left");
+      D.txt(c.src, x + 32, Y + 136, 21, C.mint, 500, T.font.ui, "left");
+      g.fillStyle = C.sea; g.fillRect(x + 32, Y + 160, CW - 64, 1);
+      c.lines.forEach((l, j) => { const yy = Y + 200 + j * 34; if (!(i === 1 && j === 1)) { g.fillStyle = C.spark; g.beginPath(); g.arc(x + 38, yy - 6, 4, 0, 7); g.fill(); }
+        D.txt(l, x + 54, yy, 22, C.cloud, 500, T.font.ui, "left"); });
+    });
+    // footer
+    D.txt("Rebuilt on our tokens · playing in the library guide and the Web Motion tab", W / 2, 1255, 24, C.mint, 500, T.font.ui, "center");
+    MDNA.finish(g, 0, { vignette: 0.25, grain: 0 });
+  }
+  MDNA.scene({ w: W, h: H, duration: 1, fps: 1, render });
+});
+</script>

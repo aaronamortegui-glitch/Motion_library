@@ -55,8 +55,11 @@ var SS_ROOT = (typeof SS_ROOT !== "undefined" && SS_ROOT) || File($.fileName).pa
             }
             try { app.endSuppressDialogs(false); } catch (e2) {}
             try {
-                var res = new File(BASE + "outbox/" + name + ".txt");
+                // written beside the answer and renamed into place: a caller polling for <name>.txt never reads it half-written
+                var res = new File(BASE + "outbox/" + name + ".part"), fin = new File(BASE + "outbox/" + name + ".txt");
                 res.encoding = "UTF-8"; res.open("w"); res.write(result); res.close();
+                if (fin.exists) fin.remove();
+                if (!res.rename(name + ".txt")) { res.copy(fin.fsName); res.remove(); }
                 job.copy(BASE + "done/" + job.name);
                 job.remove();
             } catch (e3) {}

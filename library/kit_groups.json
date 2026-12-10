@@ -522,6 +522,33 @@
    ]
   },
   {
+   "category": "Elements",
+   "name": "Palette grid",
+   "desc": "Flat palette plates and rounded cards cut on the beat: oversize word, one word per cut, bento grid, masonry wall, count-up drop.",
+   "members": [
+    {
+     "kind": "element",
+     "name": "bento"
+    },
+    {
+     "kind": "element",
+     "name": "oversize"
+    },
+    {
+     "kind": "element",
+     "name": "word_cuts"
+    },
+    {
+     "kind": "element",
+     "name": "masonry"
+    },
+    {
+     "kind": "element",
+     "name": "count_drop"
+    }
+   ]
+  },
+  {
    "category": "Shapes",
    "name": "Primitives",
    "desc": "Circles, polygons, stars, badges, hearts, checks.",
@@ -751,6 +778,10 @@
     {
      "kind": "background",
      "name": "topo"
+    },
+    {
+     "kind": "background",
+     "name": "repeat"
     }
    ]
   },

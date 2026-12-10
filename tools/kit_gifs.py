@@ -116,7 +116,11 @@ ELEMENTS = {
     "rating": dict(value=5), "ring": dict(value=72), "glass_card": dict(text="Glass card", sub="Frosted and smoky"),
     "end_card": dict(text="Motion DNA", sub="The motion library for After Effects"),
     "cursor": dict(text="Dana", items=[[520, 300], [860, 420], [640, 520]]), "selection": dict(text="Frame 1", slot=[560, 300], position=[480, 290]),
+    # palette pieces: the neutral DNA palette (light plates, pine type), never a brand's colours
+    "oversize": dict(text="motion"), "word_cuts": dict(items=["one", "word", "per", "beat"]), "bento": dict(out=2.4, swap=0.35),
+    "masonry": dict(count=7, speed=160), "count_drop": dict(value=3, beat=0.35),
 }
+PALETTE = {"oversize", "word_cuts", "bento", "masonry", "count_drop"}
 TEXT = {
     "Chars Pop Rise": dict(unit="chars", channels=["fade", "rise"], ease="Pop"),
     "Words Decode": dict(unit="words", channels=["decode", "fade"], mode="flicker"),
@@ -140,7 +144,9 @@ def build_one(kind, name, rows):
         cols = [PINE, SPARK, CLOUD]
         if name in ("label", "sticker"): cols = [SPARK, PINE, PINE]
         if name in ("title", "scale_title", "media"): cols = [CLOUD, SPARK, PINE]   # boxless: the text takes the Box colour
-        if name not in ("end_card", "cursor", "selection"): args["out"] = 2.5   # in, hold, out: the preview moves from start to end
+        if name not in ("end_card", "cursor", "selection") and name not in PALETTE: args["out"] = 2.5   # in, hold, out: the preview moves from start to end
+        if name in PALETTE:
+            return cn, m.t_add_element(kind=name, comp=cn, t=0.2, palette=[SPARK, MINT, CLOUD, TEAL], ink=PINE, **args)
         return cn, m.t_add_element(kind=name, comp=cn, t=0.2, colors=cols, **args)
     if kind == "shape":
         cn = setup(kind, name, 2.6)
@@ -157,6 +163,8 @@ def build_one(kind, name, rows):
         return cn, m.t_animate_text(layers=["Sample"], comp=cn, t=0.2, **dict(dict(phase="both"), **TEXT[name]))
     if kind == "background":
         cn = setup(kind, name, 3.0, None)
+        if name == "repeat":
+            return cn, m.t_add_look(kind=name, comp=cn, colors=[SEA, SPARK], text="motion dna")
         return cn, m.t_add_look(kind=name, comp=cn, colors=[PINE, SEA, TEAL, MINT, SPARK, CLOUD])
     if kind == "look":
         cn = setup(kind, name, 2.6, None, MESH + SAMPLE)

@@ -364,6 +364,47 @@
    "modifiers": [
     "line_boil"
    ]
+  },
+  {
+   "name": "Pop Grid",
+   "slug": "pop-grid",
+   "energy": "dynamic",
+   "desc": "Flat palette plates cut on the beat, rounded cards that shrink from and grow back to full frame, small drops with a nudge of overshoot; no blur, no glow (reference: pop-palette-grid).",
+   "stagger": 2,
+   "delay": 0,
+   "roles": {
+    "title": {
+     "text": "Chars Pop"
+    },
+    "subtitle": {
+     "text": "Words Fade Up"
+    },
+    "body": {
+     "text": "Words Fade Up"
+    },
+    "shape": {
+     "motion": "Scale Pop"
+    },
+    "media": {
+     "motion": "Card Expand"
+    },
+    "logo": {
+     "motion": "Snap Scale"
+    }
+   },
+   "tones": [
+    "playful",
+    "bold",
+    "friendly",
+    "colorful"
+   ],
+   "energy_range": [
+    3,
+    4
+   ],
+   "curve": "Land",
+   "transition": "Color Wipe",
+   "source": "reference:pop-palette-grid"
   }
  ]
 }

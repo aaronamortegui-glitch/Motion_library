@@ -12,6 +12,7 @@
   "bold",
   "calm",
   "cinematic",
+  "colorful",
   "corporate",
   "editorial",
   "elegant",
@@ -622,6 +623,89 @@
    "tones": [
     "cinematic",
     "bold"
+   ]
+  },
+  {
+   "name": "Card Expand",
+   "kind": "motion",
+   "family": "own",
+   "roles": [
+    "transition",
+    "enter"
+   ],
+   "targets": [
+    "media",
+    "footage",
+    "ui",
+    "background"
+   ],
+   "channels": [
+    "scale",
+    "mask"
+   ],
+   "direction": "in-place",
+   "energy": [
+    3,
+    4
+   ],
+   "tones": [
+    "playful",
+    "modern",
+    "colorful"
+   ]
+  },
+  {
+   "name": "Card Shrink",
+   "kind": "motion",
+   "family": "own",
+   "roles": [
+    "transition",
+    "exit"
+   ],
+   "targets": [
+    "media",
+    "footage",
+    "ui",
+    "background"
+   ],
+   "channels": [
+    "scale",
+    "mask"
+   ],
+   "direction": "in-place",
+   "energy": [
+    3,
+    4
+   ],
+   "tones": [
+    "playful",
+    "modern",
+    "colorful"
+   ]
+  },
+  {
+   "name": "Turntable",
+   "kind": "motion",
+   "family": "own",
+   "roles": [
+    "emphasis"
+   ],
+   "targets": [
+    "media"
+   ],
+   "channels": [
+    "rotation",
+    "3d"
+   ],
+   "direction": "in-place",
+   "energy": [
+    1,
+    3
+   ],
+   "tones": [
+    "modern",
+    "friendly",
+    "corporate"
    ]
   },
   {
@@ -2206,6 +2290,92 @@
     5
    ],
    "tones": [],
+   "needs": []
+  },
+  {
+   "name": "Palette strobe",
+   "energy": [
+    3,
+    4
+   ],
+   "tones": [
+    "bold",
+    "playful",
+    "colorful"
+   ],
+   "needs": [
+    "palette"
+   ]
+  },
+  {
+   "name": "Frame to card grid",
+   "energy": [
+    3,
+    4
+   ],
+   "tones": [
+    "playful",
+    "modern",
+    "colorful"
+   ],
+   "needs": [
+    "media"
+   ]
+  },
+  {
+   "name": "Masonry scroll wall",
+   "energy": [
+    2,
+    3
+   ],
+   "tones": [
+    "playful",
+    "modern",
+    "colorful"
+   ],
+   "needs": []
+  },
+  {
+   "name": "Word per cut",
+   "energy": [
+    3,
+    4
+   ],
+   "tones": [
+    "bold",
+    "playful",
+    "colorful"
+   ],
+   "needs": [
+    "palette"
+   ]
+  },
+  {
+   "name": "Count-up product drop",
+   "energy": [
+    3,
+    4
+   ],
+   "tones": [
+    "playful",
+    "bold",
+    "colorful"
+   ],
+   "needs": [
+    "product cut-out"
+   ]
+  },
+  {
+   "name": "Pattern repeat drift",
+   "energy": [
+    2,
+    3
+   ],
+   "tones": [
+    "playful",
+    "colorful",
+    "bold"
+   ],
    "needs": []
   }
  ]

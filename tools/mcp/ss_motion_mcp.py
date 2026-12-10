@@ -182,7 +182,9 @@ def run_jsx(body, timeout=180, includes=("ss_presets.jsx", "ss_assets.jsx")):
     head = "".join(f'#include "{i}"\n' for i in includes)
     job.write_text(head + "(function () {\n" + body + "\n})();\n", encoding="utf-8")
     try:
-        (INBOX / f"{name}.jsx").write_text(f'$.evalFile(new File("{job.as_posix()}"));\n', encoding="utf-8")
+        part = INBOX / f"{name}.part"   # renamed into place: the bridge only picks up whole .jsx requests
+        part.write_text(f'$.evalFile(new File("{job.as_posix()}"));\n', encoding="utf-8")
+        os.replace(part, INBOX / f"{name}.jsx")
         out = OUTBOX / f"{name}.txt"
         if not wait_answer(out, timeout):
             ANSWERED["at"] = 0.0   # check the process again next time
@@ -329,7 +331,8 @@ def _brand_colors(brand):
 
 def t_add_element(kind, text=None, sub=None, layer=None, point=None, comp=None, t=None, out=None, colors=None, brand=None,
                   size=None, position=None, padding=None, radius=None, text_preset=None, items=None, value=None, start=None,
-                  style=None, mode=None, outline=None, slot=None, click=None, pressed=None, prefix=None, suffix=None, decimals=None, width=None, pressed_box=None, logo=None):
+                  style=None, mode=None, outline=None, slot=None, click=None, pressed=None, prefix=None, suffix=None, decimals=None, width=None, pressed_box=None, logo=None,
+                  palette=None, hold=None, swap=None, beat=None, speed=None, count=None, ink=None, strobe=None):
     """Self-sizing graphic elements (tools/ss_elements.jsx): label, lower_third, title, underline, highlight, callout."""
     cols = {}
     if colors:
@@ -338,9 +341,14 @@ def t_add_element(kind, text=None, sub=None, layer=None, point=None, comp=None, 
         b = _brand.load(brand); vals = [v for v in (b.get("identity", {}).get("colors") or {}).values() if str(v).startswith("#")]
         cols = dict(zip(("box", "accent", "text"), vals[:3]))
         f = b.get("identity", {}).get("fonts") or {}
+    PALETTE_KINDS = ("oversize", "word_cuts", "bento", "masonry", "count_drop")
+    if kind in PALETTE_KINDS and not palette:   # palette pieces take every colour: the list given, or all the brand's colours
+        palette = colors or (_brand_colors(brand) if brand else None)
     o = {k: v for k, v in dict(t=t, out=out, colors=cols or None, size=size, position=position, padding=padding, radius=radius,
                                textPreset=text_preset, style=style, mode=mode, outline=outline, slot=slot, click=click, prefix=prefix,
-                               suffix=suffix, decimals=decimals, width=width, pressedBox=pressed_box, items=items if kind == "cursor" else None, sub=sub if kind == "selection" else None, logo=str((ROOT / logo).as_posix()) if logo and not pathlib.Path(logo).is_absolute() else logo, layer=layer if kind == "media" else None).items() if v is not None}
+                               suffix=suffix, decimals=decimals, width=width, pressedBox=pressed_box, items=items if kind in ("cursor", "bento", "count_drop") else None, sub=sub if kind == "selection" else None, logo=str((ROOT / logo).as_posix()) if logo and not pathlib.Path(logo).is_absolute() else logo, layer=layer if kind == "media" else None,
+                               palette=palette if kind in PALETTE_KINDS else None, hold=hold, swap=swap, beat=beat, speed=speed, count=count, ink=ink, strobe=strobe,
+                               value=value if kind == "count_drop" else None).items() if v is not None}
     if brand and colors is None:
         fonts = {k: [f[k]] for k in ("title", "text") if f.get(k)}
         if f.get("accent"): fonts["display"] = [f["accent"]]
@@ -364,6 +372,8 @@ def t_add_element(kind, text=None, sub=None, layer=None, point=None, comp=None, 
              "ring": f"SSE.ring(c, {js(value if value is not None else 70)}, {o_js})",
              "cursor": f"SSE.cursor(c, {js(text or 'Dana')}, {o_js})", "selection": f"SSE.selection(c, {js(text or 'Frame 1')}, {o_js})",
              "end_card": f"SSE.endCard(c, {end_o})",
+             "oversize": f"SSE.oversize(c, {js(text or 'motion')}, {o_js})", "word_cuts": f"SSE.wordCuts(c, {js(items or [])}, {o_js})",
+             "bento": f"SSE.bento(c, {o_js})", "masonry": f"SSE.masonry(c, {o_js})", "count_drop": f"SSE.countDrop(c, {js(layer)}, {o_js})",
              "glass_card": f"{{name: SSL.glassCard(c, {js(text)}, {js(sub)}, {o_js}), inPoint: c.time, outPoint: c.duration}}"}
     if kind not in calls:
         return "unknown kind: " + kind + " (" + ", ".join(calls) + ")"
@@ -424,11 +434,14 @@ return r.length ? r.join("\\n") : "No text layer among the named or selected lay
 
 
 def t_add_look(kind, comp=None, layer=None, t=None, dur=None, colors=None, brand=None, amount=None, length=None, angle=None, color=None,
-               ratio=None, speed=None, count=None, particle_color=None):
+               ratio=None, speed=None, count=None, particle_color=None, text=None):
     """Backgrounds, finishing looks, long shadow and glitch (tools/ss_looks.jsx)."""
     cols = colors or (_brand_colors(brand) if brand else None)
     bgs = ("stripes", "dots", "grid", "gradient", "liquid", "topo", "network", "blobs", "mesh", "glass")
-    if kind in bgs:
+    if kind == "repeat":
+        o = {k: v for k, v in dict(colors=cols, speed=speed, t=t, angle=angle, layer=layer, text=text).items() if v is not None}
+        call = f"var r = SSL.background(c, {js(kind)}, {js(o)}).name;"
+    elif kind in bgs:
         o = {k: v for k, v in dict(colors=cols, speed=speed, t=t).items() if v is not None}
         call = f"var r = SSL.background(c, {js(kind)}, {js(o)}).name;"
     elif kind == "long_shadow":
@@ -771,17 +784,153 @@ def t_show_in_panel(kind, name):
     return run_jsx(f"""if (typeof SS_PANEL === "undefined") return $.global.MDNA_CEP ? "The Motion DNA panel (Window > Extensions > Motion DNA) cannot be driven from a script yet: tell the user which preset to pick." : "Motion DNA panel is not open (Window > Extensions > Motion DNA)"; return SS_PANEL.select({js(kind)}, {js(name)});""", includes=())
 
 
-def t_render_frame(time_s=None, comp=None):
-    out = (ROOT / "research" / "mcp" / f"frame_{int(time.time() * 1000)}.png")
-    out.parent.mkdir(parents=True, exist_ok=True)
-    t = "c.time" if time_s is None else str(float(time_s))
-    run_jsx(COMP_JS + f"""var c = findComp({js(comp)}); c.saveFrameToPng({t}, new File({js(out.as_posix())})); return "ok";""", includes=())
-    for _ in range(120):
-        if out.exists() and out.stat().st_size > 0:
-            time.sleep(0.3)
-            return f"Saved {out} (open it to look at the frame)"
-        time.sleep(0.25)
-    raise RuntimeError("Frame was not written in time")
+# ---------------------------------------------------------------- looking at the result (frames come back as images)
+VIEW_DIR = ROOT / "research" / "mcp"   # git-ignored
+TEMP_JS = """
+function mdnaClean() {   // temporary comps and footage of render_frame / contact_sheet / compare_frame
+    for (var i = app.project.numItems; i >= 1; i--) { var it = app.project.item(i); if (it.comment === "mdna-temp") try { it.remove(); } catch (e) {} }
+}
+function mdnaTemp(it) { it.comment = "mdna-temp"; return it; }
+function mdnaLabel(sheet, txt, x, y, size) {
+    var t = sheet.layers.addText(txt), p = t.property("Source Text"), d = p.value;
+    d.fontSize = size; d.fillColor = [1, 1, 1]; d.applyStroke = true; d.strokeColor = [0, 0, 0]; d.strokeWidth = Math.max(2, size / 8);
+    d.strokeOverFill = false; d.justification = ParagraphJustification.LEFT_JUSTIFY; p.setValue(d);
+    t.property("Position").setValue([x, y]); return t;
+}
+function mdnaPlate(sheet, col, x, y, w, h) {   // the comp's background colour under its cell: a PNG keeps the alpha, a render paints it
+    var P = sheet.layers.addShape(), g = P.property("ADBE Root Vectors Group").addProperty("ADBE Vector Group").property("ADBE Vectors Group");
+    g.addProperty("ADBE Vector Shape - Rect").property("ADBE Vector Rect Size").setValue([w, h]);
+    g.addProperty("ADBE Vector Graphic - Fill").property("ADBE Vector Fill Color").setValue(col);
+    P.property("Position").setValue([x + w / 2, y + h / 2]); return P;
+}
+function mdnaCell(sheet, src, t, x, y, w, h) {   // the comp at time t, scaled into the cell whose top-left is x, y
+    mdnaPlate(sheet, src.bgColor, x, y, w, h);
+    var L = sheet.layers.add(src); L.startTime = -t;
+    L.property("Scale").setValue([w / src.width * 100, h / src.height * 100]);
+    L.property("Position").setValue([x + w / 2, y + h / 2]); return L;
+}
+"""
+
+
+def _wait_files(paths, timeout=60):
+    for p in paths:
+        for _ in range(int(timeout * 4)):
+            if p.exists() and p.stat().st_size > 0:
+                break
+            time.sleep(0.25)
+        else:
+            raise RuntimeError(f"Frame was not written in time: {p}")
+    time.sleep(0.3)
+
+
+def _images(text, paths):
+    """MCP answer with the PNGs inline, so the model looks at them without opening files."""
+    import base64
+    content = [{"type": "text", "text": text}]
+    for p in paths:
+        if p.stat().st_size < 4_000_000:
+            content.append({"type": "image", "data": base64.b64encode(p.read_bytes()).decode(), "mimeType": "image/png"})
+    return {"content": content}
+
+
+def _clean_temp():
+    try:
+        run_jsx(TEMP_JS + "mdnaClean(); return 'ok';", includes=())
+    except Exception:
+        pass
+
+
+def _stamp():
+    return time.strftime("%Y%m%d-%H%M%S") + f"_{int(time.time() * 1000) % 1000:03d}"
+
+
+def t_render_frame(time_s=None, comp=None, times=None, max_width=960):
+    """One or more frames of a comp, saved as PNG and returned as images. max_width caps the longest side (0 = full size)."""
+    VIEW_DIR.mkdir(parents=True, exist_ok=True)
+    ts = [float(t) for t in times] if times else [None if time_s is None else float(time_s)]
+    stamp = _stamp()
+    outs = [VIEW_DIR / f"frame_{stamp}_{i}.png" for i in range(len(ts))]
+    res = run_jsx(COMP_JS + TEMP_JS + f"""var c = findComp({js(comp)}), ts = {js(ts)}, outs = {js([o.as_posix() for o in outs])}, mw = {int(max_width or 0)}, v = c, k = 1;
+mdnaClean();
+if (mw > 0 && Math.max(c.width, c.height) > mw) k = mw / Math.max(c.width, c.height);   // a scaled view of the comp: smaller images, same picture, background painted
+var w = Math.round(c.width * k / 2) * 2, h = Math.round(c.height * k / 2) * 2;
+v = mdnaTemp(app.project.items.addComp("_MDNA view", w, h, 1, c.duration, c.frameRate));
+mdnaPlate(v, c.bgColor, 0, 0, w, h);
+var L = v.layers.add(c); L.property("Scale").setValue([w / c.width * 100, h / c.height * 100]); L.property("Position").setValue([w / 2, h / 2]);
+var o = [];
+for (var i = 0; i < ts.length; i++) {{ var t = ts[i] === null ? c.time : Math.min(Math.max(ts[i], 0), c.duration - c.frameDuration);
+    v.saveFrameToPng(t, new File(outs[i])); o.push(t.toFixed(2) + " s (frame " + Math.round(t / c.frameDuration) + ")"); }}
+return c.name + " · " + c.width + "x" + c.height + (k === 1 ? "" : " shown at " + v.width + "x" + v.height) + " · " + o.join(", ");""", includes=())
+    _wait_files(outs)
+    _clean_temp()
+    return _images(res + "\n" + "\n".join(f"Saved {o}" for o in outs), outs)
+
+
+def t_contact_sheet(comp=None, frames=9, start_s=None, end_s=None, cols=None, cell_width=480, times=None):
+    """N frames of a comp in one labelled grid image: timing, easing and holds at a glance."""
+    VIEW_DIR.mkdir(parents=True, exist_ok=True)
+    out = VIEW_DIR / f"sheet_{_stamp()}.png"
+    res = run_jsx(COMP_JS + TEMP_JS + f"""var c = findComp({js(comp)}), n = Math.max(1, Math.min(36, {int(frames or 9)})), ts = {js([float(t) for t in times] if times else None)};
+var a = {js(start_s)}, b = {js(end_s)}; if (a === null) a = 0; if (b === null) b = c.duration - c.frameDuration;
+if (!ts) {{ ts = []; for (var i = 0; i < n; i++) ts.push(n === 1 ? a : a + (b - a) * i / (n - 1)); }}
+for (var j = 0; j < ts.length; j++) ts[j] = Math.round(Math.min(Math.max(ts[j], 0), c.duration - c.frameDuration) / c.frameDuration) * c.frameDuration;
+n = ts.length;
+var cw = {int(cell_width or 480)}, ch = Math.round(cw * c.height / c.width), cols = {js(cols)};
+if (!cols) cols = Math.max(1, Math.min(n, Math.round(Math.sqrt(n * (16 / 9) * ch / cw))));
+var rows = Math.ceil(n / cols), g = 8, W = cols * cw + (cols + 1) * g, H = rows * ch + (rows + 1) * g;
+mdnaClean();
+var s = mdnaTemp(app.project.items.addComp("_MDNA sheet", Math.round(W / 2) * 2, Math.round(H / 2) * 2, 1, 1, c.frameRate));
+mdnaPlate(s, [0.06, 0.06, 0.06], 0, 0, s.width, s.height);
+var fs = Math.max(14, Math.round(ch * 0.075));
+for (var k = 0; k < n; k++) {{ var x = g + (k % cols) * (cw + g), y = g + Math.floor(k / cols) * (ch + g);
+    mdnaCell(s, c, ts[k], x, y, cw, ch);
+    mdnaLabel(s, ts[k].toFixed(2) + " s  ·  f" + Math.round(ts[k] / c.frameDuration), x + fs * 0.5, y + ch - fs * 0.5, fs).moveToBeginning(); }}
+s.saveFrameToPng(0, new File({js(out.as_posix())}));
+return c.name + " · " + n + " frames, " + ts[0].toFixed(2) + "-" + ts[n - 1].toFixed(2) + " s, " + cols + " per row (read left to right, top to bottom)";""", includes=())
+    _wait_files([out])
+    _clean_temp()
+    return _images(res + f"\nSaved {out}", [out])
+
+
+def t_compare_frame(reference, time_s=None, comp=None, cell_width=640):
+    """A frame of the comp next to a reference image, plus their difference (black where they match)."""
+    ref = pathlib.Path(reference)
+    if not ref.is_absolute():
+        ref = ROOT / ref
+    if not ref.exists():
+        raise RuntimeError(f"Reference not found: {ref}")
+    VIEW_DIR.mkdir(parents=True, exist_ok=True)
+    out = VIEW_DIR / f"compare_{_stamp()}.png"
+    res = run_jsx(COMP_JS + TEMP_JS + f"""var c = findComp({js(comp)}), t = {js(time_s)}; if (t === null) t = c.time;
+t = Math.min(Math.max(t, 0), c.duration - c.frameDuration);
+mdnaClean();
+var r = mdnaTemp(app.project.importFile(new ImportOptions(new File({js(ref.as_posix())}))));
+var cw = {int(cell_width or 640)}, ch = Math.round(cw * c.height / c.width), g = 8, fs = Math.max(14, Math.round(ch * 0.06));
+var s = mdnaTemp(app.project.items.addComp("_MDNA compare", 3 * cw + 4 * g, ch + 2 * g, 1, 1, c.frameRate));
+mdnaPlate(s, [0.06, 0.06, 0.06], 0, 0, s.width, s.height);
+function refCell(x) {{ var L = s.layers.add(r); L.startTime = 0;   // stretched to the cell: same frame, same pixels to compare
+    L.property("Scale").setValue([cw / r.width * 100, ch / r.height * 100]); L.property("Position").setValue([x + cw / 2, g + ch / 2]); return L; }}
+mdnaCell(s, c, t, g, g, cw, ch); refCell(2 * g + cw);
+mdnaCell(s, c, t, 3 * g + 2 * cw, g, cw, ch); refCell(3 * g + 2 * cw).blendingMode = BlendingMode.DIFFERENCE;
+mdnaLabel(s, "render " + t.toFixed(2) + " s", g + fs * 0.5, g + ch - fs * 0.5, fs).moveToBeginning();
+mdnaLabel(s, "reference", 2 * g + cw + fs * 0.5, g + ch - fs * 0.5, fs).moveToBeginning();
+mdnaLabel(s, "difference (black = same)", 3 * g + 2 * cw + fs * 0.5, g + ch - fs * 0.5, fs).moveToBeginning();
+s.saveFrameToPng(0, new File({js(out.as_posix())}));
+var ra = r.width / r.height, ca = c.width / c.height;
+return c.name + " at " + t.toFixed(2) + " s vs " + r.name + (Math.abs(ra / ca - 1) > 0.02 ? " (reference is " + r.width + "x" + r.height + ", stretched to the comp's frame)" : "");""", includes=())
+    _wait_files([out])
+    _clean_temp()
+    score = ""
+    try:   # how far apart they are, when Pillow is there (the server itself needs only the standard library)
+        from PIL import Image, ImageStat
+        im = Image.open(out).convert("L")
+        w, h = im.size
+        cw = (w - 32) // 3
+        d = im.crop((w - 8 - cw, 8, w - 8, int(h * 0.8)))   # the difference cell above its label
+        score = f"\nMean difference: {ImageStat.Stat(d).mean[0] / 255 * 100:.1f}% (0 = identical)"
+    except Exception:
+        pass
+    return _images(res + score + f"\nSaved {out}", [out])
 
 
 def t_render_comp(comp=None, wait_s=600):
@@ -921,6 +1070,126 @@ def t_check_layout(comps=None):
 if (!names.length) {{ var c = findComp(null); names = [c.name]; }}
 $.global.QA_COMPS = names; QA_COMPS = names;
 return String($.evalFile(new File(SS_ROOT + "/tools/check_layout.jsx")));""", timeout=300)
+
+
+def t_versions(rows=None, csv_path=None, comp=None, name=None, sizes=None, check=True):
+    """Versions from data (tools/ss_versions.jsx): the comp duplicated per row with its texts, footage and colours swapped."""
+    if csv_path:
+        import csv
+        f = pathlib.Path(csv_path)
+        f = f if f.is_absolute() else ROOT / f
+        with open(f, encoding="utf-8-sig", newline="") as h:
+            rows = [{k: v for k, v in r.items() if k and v not in (None, "")} for r in csv.DictReader(h)]
+    if not rows:
+        raise RuntimeError("Pass rows (a list of {layer: value}) or csv_path (one column per layer, one row per version)")
+    if len(rows) > 200:
+        raise RuntimeError(f"{len(rows)} rows: make at most 200 versions per call")
+    res = run_jsx(COMP_JS + f"""var c = findComp({js(comp)}), rows = {js(rows)}, miss = SSV.unknown(c, rows, {js(name)}), r;
+app.beginUndoGroup("Motion DNA: versions");
+try {{ r = SSV.make(c, rows, {{name: {js(name)}}}); }} finally {{ app.endUndoGroup(); }}
+var names = [], lines = [];
+for (var i = 0; i < r.length; i++) {{ names.push(r[i].name);
+  lines.push(r[i].name + ": " + (r[i].done.length ? r[i].done.join(", ") : "nothing set") + (r[i].failed.length ? " · FAILED " + r[i].failed.join("; ") : "")); }}
+return names.join("|") + "\\n" + c.name + " -> " + r.length + " version(s), every keyframe kept:\\n" + lines.join("\\n") +
+  (miss.length ? "\\nNo layer named (kept as row data): " + miss.join(", ") : "");""", includes=("ss_versions.jsx",))
+    names, _, text = res.partition("\n")
+    names = names.split("|")
+    if sizes:
+        for n in names:
+            text += "\n" + t_resize_comp(comp=n, sizes=sizes, check=check)
+    elif check:
+        text += "\n" + t_check_layout(names)
+    return text + "\nLook at them with contact_sheet(comp=...) or render_frame(comp=...)."
+
+
+AUDIO_PROPS = {   # property -> (ExtendScript path from the layer, default [rest, peak], relative to the current value?)
+    "scale": ('L.property("ADBE Transform Group").property("ADBE Scale")', [100, 115], False),
+    "opacity": ('L.property("ADBE Transform Group").property("ADBE Opacity")', [40, 100], False),
+    "rotation": ('L.property("ADBE Transform Group").property("ADBE Rotate Z")', [0, 8], True),
+    "position_x": ('L.property("ADBE Transform Group").property("ADBE Position")', [0, 40], True),
+    "position_y": ('L.property("ADBE Transform Group").property("ADBE Position")', [0, -40], True),
+}
+
+
+def t_animate_to_audio(audio, layers, property="scale", mode="level", rest=None, peak=None, smooth=0.5, decay_s=0.35,
+                       every=1, threshold_db=-50.0, comp=None):
+    """Keyframes from sound (tools/audio_markers.py): a property follows the level of an audio or video layer, or punches
+    on its hits or beats and settles back."""
+    import numpy as np
+    import audio_markers as am
+    info = run_jsx(COMP_JS + f"""var c = findComp({js(comp)}), A = findLayers(c, [{js(audio)}])[0];
+if (!(A.source instanceof FootageItem) || !A.source.file) throw new Error(A.name + " is not a sound or video file");
+return A.source.file.fsName.split("\\\\").join("/") + "|" + A.startTime + "|" + A.stretch + "|" + A.inPoint + "|" + Math.min(A.outPoint, c.duration) + "|" + c.frameRate;""", includes=())
+    path, start, stretch, tin, tout, fps = info.strip().split("|")[:6]
+    start, k, tin, tout, fps = float(start), float(stretch) / 100, float(tin), float(tout), float(fps)
+    y = am.load(path)
+    if property in AUDIO_PROPS:
+        prop_js, dflt, rel = AUDIO_PROPS[property]
+    elif "/" in property:   # "Effect name/Parameter name" on the layer
+        fx, par = property.split("/", 1)
+        prop_js, dflt, rel = f'L.property("ADBE Effect Parade").property({js(fx)}).property({js(par)})', None, False
+    else:
+        raise RuntimeError("property: scale, opacity, rotation, position_x, position_y or 'Effect name/Parameter'")
+    if rest is None or peak is None:
+        if not dflt:
+            raise RuntimeError("an effect parameter needs rest and peak values")
+        rest = dflt[0] if rest is None else rest
+        peak = dflt[1] if peak is None else peak
+    to_comp = lambda t: start + t * k   # source time -> comp time
+    times, vals = [], []
+    if mode == "level":
+        hop = max(1, int(round(am.SR / fps * k)))
+        n = len(y) // hop
+        rms = np.sqrt(np.mean(y[:n * hop].reshape(n, hop) ** 2, axis=1) + 1e-12)
+        db = 20 * np.log10(rms / (np.percentile(rms, 98) + 1e-9))
+        x = np.clip((db - threshold_db) / -threshold_db, 0, 1)
+        rel_a, out, v = 1 - math.exp(-1 / max(0.5, smooth * fps * 0.4)), [], 0.0   # fast attack, release set by smooth
+        for u in x:
+            v = u if u > v else v + (u - v) * rel_a
+            out.append(v)
+        step = max(1, int(every))
+        for i in range(0, n, step):
+            t = to_comp(i * hop / am.SR)
+            if tin <= t <= tout:
+                times.append(round(float(t), 4)); vals.append(round(float(rest + (peak - rest) * out[i]), 3))
+        punches = []
+    elif mode in ("hits", "beats"):
+        ts = am.hits(y) if mode == "hits" else am.beats(y)[1]
+        punches = [round(float(to_comp(t)), 4) for t in ts if tin <= to_comp(t) <= tout]
+        if not punches:
+            return "No " + mode + " found in " + pathlib.Path(path).name
+    else:
+        raise RuntimeError("mode: level, hits or beats")
+    res = run_jsx(COMP_JS + f"""var c = findComp({js(comp)}), ls = findLayers(c, {js(layers)}), mode = {js(mode)}, rel = {js(rel)}, axis = {js(property)};
+var times = {js(times)}, vals = {js(vals)}, punches = {js(punches if mode != "level" else [])}, rest = {js(rest)}, peak = {js(peak)}, dec = {float(decay_s)}, done = [];
+function val(P, base, v) {{   // a scalar on the property's own shape (scale [v, v], position offsets one axis)
+    if (axis === "position_x") return [base[0] + v, base[1]].concat(base.length > 2 ? [base[2]] : []);
+    if (axis === "position_y") return [base[0], base[1] + v].concat(base.length > 2 ? [base[2]] : []);
+    if (base instanceof Array) {{ var o = []; for (var i = 0; i < base.length; i++) o.push(axis === "scale" && i < 2 ? v : base[i]); return o; }}
+    return rel ? base + v : v;
+}}
+app.beginUndoGroup("Motion DNA: animate to audio");
+try {{ for (var j = 0; j < ls.length; j++) {{ var L = ls[j], P = {prop_js};
+  if (!P) throw new Error("No property " + axis + " on " + L.name);
+  if (P.dimensionsSeparated) throw new Error(L.name + ": separate dimensions are on, turn them off for " + axis);
+  var had = P.numKeys; while (P.numKeys) P.removeKey(1);
+  var base = P.value, T = [], V = [];
+  if (mode === "level") {{ for (var i = 0; i < times.length; i++) {{ T.push(times[i]); V.push(val(P, base, vals[i])); }} }}
+  else for (var h = 0; h < punches.length; h++) {{ var t = punches[h], fd = c.frameDuration;
+    if (h === 0 || t - punches[h - 1] > 2 * fd) {{ T.push(Math.max(0, t - fd)); V.push(val(P, base, rest)); }}
+    T.push(t); V.push(val(P, base, peak));
+    var back = Math.min(t + dec, h + 1 < punches.length ? punches[h + 1] - fd : t + dec);
+    if (back > t + fd / 2) {{ T.push(back); V.push(val(P, base, rest)); }} }}
+  P.setValuesAtTimes(T, V);
+  if (mode !== "level") for (var q = 1; q <= P.numKeys; q++) {{   // a punch: hard in, a long settle out (the token Settle shape)
+    var dims = P.propertyValueType === PropertyValueType.TwoD_SPATIAL || P.propertyValueType === PropertyValueType.ThreeD_SPATIAL ? 1 : (P.value instanceof Array ? P.value.length : 1);
+    var inE = [], outE = []; for (var d = 0; d < dims; d++) {{ inE.push(new KeyframeEase(0, 16)); outE.push(new KeyframeEase(0, 80)); }}
+    try {{ P.setTemporalEaseAtKey(q, inE, outE); }} catch (e) {{}} }}
+  done.push(L.name + " · " + P.name + ": " + P.numKeys + " keys" + (had ? " (replaced " + had + ")" : "")); }} }}
+finally {{ app.endUndoGroup(); }}
+return done.join("\\n");""", includes=())
+    what = f"{len(times)} level samples" if mode == "level" else f"{len(punches)} {mode}"
+    return f"{pathlib.Path(path).name} → {what}, {property} {rest} → {peak}\n{res}\nLook at it with contact_sheet (around a few {'hits' if mode != 'level' else 'loud passages'})."
 
 
 def t_resize_comp(comp=None, sizes=None, mode=None, safe=None, suffix=None, check=True):
@@ -1308,19 +1577,24 @@ TOOLS_DEF = [
       "phase": {"type": "string", "enum": ["in", "out", "both"]}, "t": {"type": "number"}, "dur": {"type": "string"}, "ease": {"type": "string"}, "spread": {"type": "number"},
       "amount": {"type": "number"}, "color": {"type": "string"}, "mask": {"type": "boolean"}, "typewriter": {"type": "boolean"}, "cps": {"type": "number"}, "cursor": {"type": "string"},
       "font_swap": {"type": ["boolean", "string"]}, "settle": {"type": "number"}, "stagger": {"type": "number"}, "step": {"type": "number"}, "fonts": {"type": "array", "items": {"type": "string"}}}),
-    ("add_look", t_add_look, "Backgrounds and finishing looks from native effects (AC Backgrounds / Overlays / Mixed): backgrounds stripes | dots | grid | gradient | liquid | topo | network (plexus: drifting points joined by lines that fade with distance) | blobs (liquid shapes breathing) | mesh (blurred colour mesh gradient) | glass (mesh behind frosted panes) (at the bottom, looping); looks tritone | duotone | vignette | grain | scanlines | letterbox | dust | embers | snow (on top; for light leaks use real footage with add_asset); long_shadow and glitch on a named layer. Colours from a list or brand.",
+    ("add_look", t_add_look, "Backgrounds and finishing looks from native effects (AC Backgrounds / Overlays / Mixed): backgrounds stripes | dots | grid | gradient | liquid | topo | network (plexus: drifting points joined by lines that fade with distance) | blobs (liquid shapes breathing) | mesh (blurred colour mesh gradient) | glass (mesh behind frosted panes) | repeat (layer = a product, or text = a word: tiled in a brick repeat on a diagonal (angle, default -30) drifting on the first colour; pattern wallpaper) (at the bottom, looping); looks tritone | duotone | vignette | grain | scanlines | letterbox | dust | embers | snow (on top; for light leaks use real footage with add_asset); long_shadow and glitch on a named layer. Colours from a list or brand.",
      {"kind": {"type": "string"}, "comp": {"type": "string"}, "layer": {"type": "string"}, "t": {"type": "number"}, "dur": {"type": "number"}, "colors": {"type": "array", "items": {"type": "string"}},
       "brand": {"type": "string"}, "amount": {"type": "number"}, "length": {"type": "number"}, "angle": {"type": "number"}, "color": {"type": "string"}, "ratio": {"type": "number"},
-      "speed": {"type": "number"}, "count": {"type": "integer"}, "particle_color": {"type": "string"}}, ["kind"]),
+      "speed": {"type": "number"}, "count": {"type": "integer"}, "particle_color": {"type": "string"}, "text": {"type": "string", "description": "repeat: the word to tile"}}, ["kind"]),
     ("add_captions", t_add_captions, "Captions from word timings (words [{w, s, e}] or words_path from tools/vo_words.py) or an SRT file: lines grouped by length and pauses; style highlight (spoken word in the accent) | karaoke | build (words appear as spoken) | pop | word (one word at a time); optional box and outline.",
      {"words": {"type": "array", "items": {"type": "object"}}, "words_path": {"type": "string"}, "srt_path": {"type": "string"}, "comp": {"type": "string"},
       "style": {"type": "string", "enum": ["highlight", "karaoke", "build", "pop", "word"]}, "size": {"type": "number"}, "position": {"type": "array", "items": {"type": "number"}},
       "colors": {"type": "array", "items": {"type": "string"}}, "brand": {"type": "string"}, "box": {"type": "boolean"}, "stroke": {"type": "boolean"}, "max_chars": {"type": "integer"},
       "max_words": {"type": "integer", "description": "at most this many words per caption (reels: 1-3); a caption never ends on a small word like the, a, de, la"}}),
-    ("add_element", t_add_element, "Semi-finished graphic element that sizes itself to its text (like Animation Composer's titles, callouts, social and counters): label (chip), lower_third (text = name, sub = role), title (text + sub, accent rule), underline / highlight (layer = an existing text layer), callout (point = [x, y]), counter (start → value, prefix/suffix/decimals), timer (value = countdown s, 0 counts up), price_tag (text = price, sub = label), handle (@name pill), bubble, chat (typing dots then text), sticker (tilted outlined word), quote (text, sub = author), text_box (text = title, sub = body), list (items), progress / ring (value %), rating (value of 5), button (text, pressed, click time; a cursor clicks; pressed_box Box on light scenes), kinetic (items = lines), tiles (letters on 3D tiles), media (slot [w, h] + optional layer to fit), scale_title (mode push|drop), cinematic (style neon|blur|kerning), glass_card (text, sub: a smoky frosted pane that blurs what is behind it; size [w, h]), end_card (the Motion DNA logo close, as in the logo manual: the helix mark grows up its diagonal with overshoot, the arrow kicks, MOTION / DNA rise into place below it; style horizontal for the side-by-side lockup; text = wordmark, sub = tagline, size = mark height; close every Motion DNA demo with it), cursor (text = the collaborator's name: a design-tool cursor with a name tag enters from the edge, travels on arcs to each items point, clicks there with a ripple, trails when fast and leaves), selection (text = frame name, slot = [w, h] at position: a cursor drags a selection marquee open from its corner, handles pop, the tag and the live size show; sub = the size line). outline = true draws boxes as outlines. list_kit shows them all with energy and tones. One controller per element (Reveal, Padding, Radius, Gap, Box/Accent/Text colours). Colours: [box, accent, text] hex, or brand = slug (its colours and fonts). t = in (s, default playhead), out = exit (s, optional).",
+    ("add_element", t_add_element, "Semi-finished graphic element that sizes itself to its text (like Animation Composer's titles, callouts, social and counters): label (chip), lower_third (text = name, sub = role), title (text + sub, accent rule), underline / highlight (layer = an existing text layer), callout (point = [x, y]), counter (start → value, prefix/suffix/decimals), timer (value = countdown s, 0 counts up), price_tag (text = price, sub = label), handle (@name pill), bubble, chat (typing dots then text), sticker (tilted outlined word), quote (text, sub = author), text_box (text = title, sub = body), list (items), progress / ring (value %), rating (value of 5), button (text, pressed, click time; a cursor clicks; pressed_box Box on light scenes), kinetic (items = lines), tiles (letters on 3D tiles), media (slot [w, h] + optional layer to fit), scale_title (mode push|drop), cinematic (style neon|blur|kerning), glass_card (text, sub: a smoky frosted pane that blurs what is behind it; size [w, h]), end_card (the Motion DNA logo close, as in the logo manual: the helix mark grows up its diagonal with overshoot, the arrow kicks, MOTION / DNA rise into place below it; style horizontal for the side-by-side lockup; text = wordmark, sub = tagline, size = mark height; close every Motion DNA demo with it), cursor (text = the collaborator's name: a design-tool cursor with a name tag enters from the edge, travels on arcs to each items point, clicks there with a ripple, trails when fast and leaves), selection (text = frame name, slot = [w, h] at position: a cursor drags a selection marquee open from its corner, handles pop, the tag and the live size show; sub = the size line), oversize (text: a word far too big to fit pans across while plate and type strobe through the palette every hold frames, then pulls out to the whole word on the base colour; strobe false = pan only), word_cuts (items = words: one word per beat, each centred on a new flat palette plate), bento (frame to card grid: the base plate shrinks into the hero card, tiles pop in around it, swap colours on the beat; at out the grid folds and the hero grows back to full frame; items = layers to fit in the tiles), masonry (a wall of rounded cards scrolling in columns, neighbours in opposite directions, loops), count_drop (layer = a product, or a placeholder card: it drops in, becomes two, then value copies on the beat, then the plate behind cuts through the palette). outline = true draws boxes as outlines. list_kit shows them all with energy and tones. One controller per element (Reveal, Padding, Radius, Gap, Box/Accent/Text colours). Colours: [box, accent, text] hex, or brand = slug (its colours and fonts). t = in (s, default playhead), out = exit (s, optional).",
      {"kind": {"type": "string", "enum": ["label", "lower_third", "title", "underline", "highlight", "callout", "counter", "timer", "price_tag", "handle", "bubble", "sticker",
-                                          "quote", "list", "progress", "button", "kinetic", "tiles", "text_box", "media", "scale_title", "cinematic", "chat", "rating", "ring", "glass_card", "end_card", "cursor", "selection"]},
-      "items": {"type": "array", "description": "list / kinetic: strings; cursor: click points [[x, y], …]"}, "value": {"type": "number"}, "start": {"type": "number"}, "style": {"type": "string"}, "mode": {"type": "string"},
+                                          "quote", "list", "progress", "button", "kinetic", "tiles", "text_box", "media", "scale_title", "cinematic", "chat", "rating", "ring", "glass_card", "end_card", "cursor", "selection",
+                                          "oversize", "word_cuts", "bento", "masonry", "count_drop"]},
+      "palette": {"type": "array", "items": {"type": "string"}, "description": "oversize / word_cuts / bento / masonry / count_drop: every colour, base first (default: colors, else all the brand's colours)"},
+      "hold": {"type": "number", "description": "frames per colour or word (oversize 5, word_cuts 15, count_drop 10)"}, "swap": {"type": "number", "description": "bento: s between tile colour swaps (0 = never)"},
+      "beat": {"type": "number", "description": "count_drop: s between copies"}, "speed": {"type": "number", "description": "masonry: px/s"}, "count": {"type": "integer", "description": "masonry: columns"},
+      "ink": {"type": "string", "description": "oversize / word_cuts: type colour on the plates"}, "strobe": {"type": "boolean", "description": "oversize: false = pan without the colour strobe"},
+      "items": {"type": "array", "description": "list / kinetic: strings; word_cuts: the words; bento: layer names to fit into the tiles; count_drop: a different product layer per step; cursor: click points [[x, y], …]"}, "value": {"type": "number"}, "start": {"type": "number"}, "style": {"type": "string"}, "mode": {"type": "string"},
       "outline": {"type": "boolean"}, "slot": {"type": "array", "items": {"type": "number"}}, "click": {"type": "number"}, "pressed": {"type": "string"}, "prefix": {"type": "string"},
       "suffix": {"type": "string"}, "decimals": {"type": "integer"}, "width": {"type": "number"}, "text": {"type": "string"}, "sub": {"type": "string"}, "pressed_box": {"type": "string", "enum": ["Text", "Box"]}, "logo": {"type": "string", "description": "end_card: a mark JSON from tools/logo_to_shape.py + tools/logo_strokes.py (default: the Motion DNA mark)"},
       "layer": {"type": "string"}, "point": {"type": "array", "items": {"type": "number"}}, "comp": {"type": "string"}, "t": {"type": "number"}, "out": {"type": "number"},
@@ -1364,8 +1638,20 @@ TOOLS_DEF = [
       "gain_db": {"type": "number"}, "density": {"type": "string", "enum": ["few", "all"]}, "replace": {"type": "boolean"}}),
     ("show_in_panel", t_show_in_panel, "Select a preset in the open Motion DNA panel so the user sees its live preview.",
      {"kind": {"type": "string"}, "name": {"type": "string"}}, ["kind", "name"]),
-    ("render_frame", t_render_frame, "Save one frame of a comp as PNG (default: active comp at the playhead) and return its path, to check the result visually.",
-     {"time_s": {"type": "number"}, "comp": {"type": "string"}}),
+    ("versions", t_versions, "Versions from data: the comp (default: active) is duplicated once per row and each row swaps texts, footage and colours; keyframes, effects and every other layer carry over. Language versions (a row per language; Arabic, Hebrew and other right-to-left scripts are set right to left), personalised or A/B variants, price/date/offer swaps. rows = [{key: value}] or csv_path (a header row of keys). Keys: 'Layer' or 'Layer:text' (text, style kept), 'Layer:file' (footage or image, cover-fitted into the box of the one it replaces), 'Layer:color' (#RRGGBB: a text fill, every fill of a shape, a Fill effect on anything else), 'Layer:font' (a PostScript name: a script the template's font lacks, e.g. SegoeUI-Bold for Arabic, which Inter Tight does not cover), 'Layer:hide' (true). A layer inside a precomp is 'Precomp > Layer' (the precomp is duplicated for the row, the template never changes). name = a pattern for the new comp names with {key} fields (default the row's 'name', else v1, v2…). sizes = also resize every version (as resize_comp: 9:16, 1:1, 4:5, WxH). Runs check_layout on what it made unless check=false: a longer translation can overflow its box.",
+     {"rows": {"type": "array", "items": {"type": "object"}}, "csv_path": {"type": "string"}, "comp": {"type": "string"}, "name": {"type": "string"},
+      "sizes": {"type": "array", "items": {"type": "string"}}, "check": {"type": "boolean"}}),
+    ("animate_to_audio", t_animate_to_audio, "Keyframes from sound, so motion moves with the music or the voice: audio = an audio or video layer, layers = what moves. mode level = the property follows the loudness frame by frame (smooth 0-1 sets how slowly it falls back; every = a key every N frames), hits = a punch on each strong accent, beats = a punch on each beat of the tempo; a punch goes hard to peak and settles back to rest over decay_s. property: scale | opacity | rotation | position_x | position_y (rest/peak are offsets from where the layer is) | 'Effect name/Parameter' (rest and peak required). Defaults: scale 100 -> 115, opacity 40 -> 100, rotation 0 -> 8, position_y 0 -> -40. Replaces the property's keys. For markers instead of keys, use audio_markers.",
+     {"audio": {"type": "string"}, "layers": {"type": "array", "items": {"type": "string"}}, "property": {"type": "string"},
+      "mode": {"type": "string", "enum": ["level", "hits", "beats"]}, "rest": {"type": "number"}, "peak": {"type": "number"}, "smooth": {"type": "number"},
+      "decay_s": {"type": "number"}, "every": {"type": "number"}, "threshold_db": {"type": "number"}, "comp": {"type": "string"}}, ["audio", "layers"]),
+    ("render_frame", t_render_frame, "Look at a comp: one frame (time_s; default the playhead) or several (times = [s, …]) come back as images, also saved as PNG in research/mcp. max_width caps the longest side (default 960 px; 0 = full size).",
+     {"time_s": {"type": "number"}, "times": {"type": "array", "items": {"type": "number"}}, "comp": {"type": "string"}, "max_width": {"type": "number"}}),
+    ("contact_sheet", t_contact_sheet, "Look at a whole animation in one image: frames (default 9, max 36) sampled evenly between start_s and end_s (default the whole comp), or at times = [s, …], in a labelled grid (time and frame on each cell, left to right, top to bottom). Use it to judge timing, easing, holds and staggers before rendering, for a fraction of the cost of separate frames.",
+     {"comp": {"type": "string"}, "frames": {"type": "number"}, "start_s": {"type": "number"}, "end_s": {"type": "number"}, "times": {"type": "array", "items": {"type": "number"}},
+      "cols": {"type": "number"}, "cell_width": {"type": "number"}}),
+    ("compare_frame", t_compare_frame, "Compare a frame of the comp with a reference image (a design frame from Figma, a still of the video being matched, an earlier approved render): render | reference | difference side by side, black where they match, plus the mean difference in %. Use it to converge on a match.",
+     {"reference": {"type": "string"}, "time_s": {"type": "number"}, "comp": {"type": "string"}, "cell_width": {"type": "number"}}, ["reference"]),
     ("render_comp", t_render_comp, "Render a comp to MP4 through AE's render queue (renders/mcp/<comp>.mp4). Blocks AE while rendering.",
      {"comp": {"type": "string"}, "wait_s": {"type": "number"}}),
     ("list_brands", t_list_brands, "List brand profiles (library/brands): custom styles that learn from every review, each with its base style, curve, tones and how many rules it has learned.", {}),
@@ -1389,7 +1675,7 @@ TOOLS_DEF = [
      {"subject": {"type": "string"}, "text": {"type": "string"}, "comp": {"type": "string"}}, ["subject", "text"]),
     ("check_layout", t_check_layout, "Layout QA on built comps (default: the active comp), before you report a build as done: text overlapping text, text outside the 40 px safe area, text under 32 px, low contrast, graphics on faces, substituted fonts. Fix every warning or say why it stays.",
      {"comps": {"type": "array", "items": {"type": "string"}}}),
-    ("resize_comp", t_resize_comp, "Social resizes of a comp (default: the active one): duplicates it once per size — 9:16 (1080x1920), 1:1 (1080x1080) and 4:5 (1080x1350) by default; also 16:9, 4:3, 2:3 or any WxH such as 1200x628 — keeping every keyframe and expression (nothing is re-keyed), and reframes it inside the size's title-safe area (9:16 stays clear of the Reels/TikTok/Shorts interface). Full-frame backgrounds (plates, solids, footage, adjustment layers) cover the new frame. mode reflow (default): layers that rest on or next to each other move as a group, each group keeps its own size where it fits (never above the source size) and is placed round the frame centre, so a 16:9 title stays legible in 9:16; mode fit: the whole layout scales as one block, and a text that would still rest outside the safe area gets its own fit null. Every placement is a null ('SS resize · content', 'SS resize · bg', 'SS fit · <layer>': shy guide layers) to adjust by hand. New comps are named '<comp> · 9x16' etc. Runs check_layout on each (check=false skips it); then look at each with render_frame. Layers inside precomps are not reframed. safe = title-safe insets [top, right, bottom, left] as fractions to override the default.",
+    ("resize_comp", t_resize_comp, "Social resizes of a comp (default: the active one): duplicates it once per size — 9:16 (1080x1920), 1:1 (1080x1080) and 4:5 (1080x1350) by default; also 16:9, 4:3, 2:3 or any WxH such as 1200x628 — keeping every keyframe and expression (nothing is re-keyed), and reframes it inside the size's title-safe area (9:16 stays clear of the Reels/TikTok/Shorts interface). Full-frame backgrounds (plates, solids, footage, adjustment layers) cover the new frame. mode reflow (default): layers that rest on or next to each other, or read each other by expression (kit elements and their boxes), move as a group, each group keeps its own size where it fits (never above the source size) and is placed round the frame centre, groups that would collide are stacked in reading order, so a 16:9 title stays legible in 9:16; mode fit: the whole layout scales as one block, and a text that would still rest outside the safe area gets its own fit null. Every placement is a null ('SS resize · content', 'SS resize · bg', 'SS fit · <layer>': shy guide layers) to adjust by hand. New comps are named '<comp> · 9x16' etc. Runs check_layout on each (check=false skips it); then look at each with render_frame. Layers inside precomps are not reframed. safe = title-safe insets [top, right, bottom, left] as fractions to override the default.",
      {"comp": {"type": "string"}, "sizes": {"type": "array", "items": {"type": "string"}, "description": "9:16 | 1:1 | 4:5 | 16:9 | 4:3 | 2:3 | WxH; default 9:16, 1:1, 4:5"},
       "mode": {"type": "string", "enum": ["reflow", "fit"]}, "safe": {"type": "array", "items": {"type": "number"}}, "suffix": {"type": "string"}, "check": {"type": "boolean"}}),
     ("import_media", t_import_media, "Bring media into After Effects: a local file or an https URL (a Krea or Flora generation, a Figma export…), downloaded first into dest (default: a 'generated' folder next to the open .aep, else renders/generated). Imports it and, unless layer=false, adds it to the comp (default: active) at time_s (default: playhead), scaled to cover the frame (fit=false keeps 100%). Use it for every generated still, clip or audio instead of downloading by hand.",
@@ -1472,6 +1758,8 @@ def handle(req):
             return {"content": [{"type": "text", "text": blocked}], "isError": True}
         try:
             text = fn(**(p.get("arguments") or {}))
+            if isinstance(text, dict) and "content" in text:   # a tool that answers with images (render_frame, contact_sheet…)
+                return text
             return {"content": [{"type": "text", "text": str(text)}]}
         except Exception as e:  # tool errors go back to the model, not as protocol errors
             return {"content": [{"type": "text", "text": f"Error: {e}"}], "isError": True}

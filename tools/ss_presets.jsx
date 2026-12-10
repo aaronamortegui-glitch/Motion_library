@@ -332,6 +332,49 @@ var SSP = (function () {
             "in": function (L, t) { return SSM.animate(T(L, "ADBE Scale"), t, mul(scl(L), 1.08), scl(L), "Glide", "Land"); },
             "out": function (L, t) { return SSM.animate(T(L, "ADBE Scale"), t, scl(L), mul(scl(L), 1.08), "Glide", "Launch"); }
         },
+        // ---- Pop palette grid set (library/references/pop-palette-grid.json): a full-frame shot and a rounded card are one object ----
+        // in: a card in the middle grows to fill the frame while its corners straighten (card to frame).
+        // out: the frame shrinks into a rounded card and stays there, ready to become a grid tile (frame to card).
+        "Card Expand": {
+            channels: "Scale & rounded Mask (Ramp curve)", energy: "medium", use: "Full-frame shots and plates that open from a card or a grid tile; cut from a grid to the next scene",
+            "in": function (L, t) {
+                var m = cardMask(L, t), s = scl(L);
+                SSM.animate(m.path, t, m.round, m.square, "Glide", "Ramp");
+                return SSM.animate(T(L, "ADBE Scale"), t, mul(s, CARD_K), s, "Glide", "Ramp");
+            },
+            "out": function (L, t) {
+                var m = cardMask(L, t), s = scl(L);
+                SSM.animate(m.path, t, m.square, m.round, "Glide", "Launch");
+                return SSM.animate(T(L, "ADBE Scale"), t, s, mul(s, CARD_K), "Glide", "Launch");
+            }
+        },
+        "Card Shrink": {
+            channels: "Scale & rounded Mask (Land curve)", energy: "medium", use: "Frame to card: a full-frame plate or shot shrinks into a rounded card that holds, the first tile of a grid",
+            "in": function (L, t) {   // arrives as a card from full frame: the shrink lands hard, then holds
+                var m = cardMask(L, t), s = scl(L);
+                SSM.animate(m.path, t, m.square, m.round, "Arrive", "Land");
+                return SSM.animate(T(L, "ADBE Scale"), t, mul(s, 1 / CARD_K), s, "Arrive", "Land");
+            },
+            "out": function (L, t) {   // the card shrinks to nothing on its centre
+                var m = cardMask(L, t), s = scl(L);
+                SSM.animate(m.path, t, m.round, m.round, "Blink", "Flat");
+                return SSM.animate(T(L, "ADBE Scale"), t, s, [0, 0, 100], "Arrive", "Launch");
+            }
+        },
+        // Packshot turntable: a box or product turns slowly on Y, as on a turntable (3D layer; light it for shading).
+        "Turntable": {
+            channels: "Rotate Y (3D, Cruise curve)", energy: "soft", use: "Packaging, boxes and product cut-outs turning slowly to show their side",
+            "in": function (L, t) {
+                L.threeDLayer = true;
+                var r = T(L, "ADBE Rotate Y").valueAtTime(REF(L), true);
+                return SSM.animate(T(L, "ADBE Rotate Y"), t, r - 35, r, "Stage", "Cruise");
+            },
+            "out": function (L, t) {
+                L.threeDLayer = true;
+                var r = T(L, "ADBE Rotate Y").valueAtTime(REF(L), true);
+                return SSM.animate(T(L, "ADBE Rotate Y"), t, r, r + 35, "Stage", "Cruise");
+            }
+        },
         // ---- Motion Style Map set: behaviors measured on 20 references (research/styles), curves Coast / Nudge / Wind-up / Snap ----
         "Coast Rise": {
             channels: "Fade & Position (Coast curve)", energy: "soft", use: "Product UI, editorial headlines, icons: fast start, clean stop", family: "stylemap",
@@ -432,6 +475,26 @@ var SSP = (function () {
         var fx = L.property("ADBE Effect Parade"), w = fx.property(name);
         if (!w) { w = fx.addProperty("ADBE Linear Wipe"); w.name = name; w.property("ADBE Linear Wipe-0002").setValue(angle); w.property("ADBE Linear Wipe-0003").setValue(0); }
         return w;
+    }
+    // Card Expand / Card Shrink: a rounded-rect mask on the layer bounds. The card is CARD_K of the frame; its radius is
+    // 4% of the card's short side as seen on screen, so the mask radius is that divided by CARD_K (the mask scales with the layer).
+    var CARD_K = 0.42;
+    function cardMask(L, t) {
+        var masks = L.property("ADBE Mask Parade"), m = masks.property("SS Card");
+        var r = L.sourceRectAtTime(t, false), x0 = r.left, y0 = r.top, x1 = r.left + r.width, y1 = r.top + r.height;
+        var rad = Math.min(r.width, r.height) * 0.04 / CARD_K, k = rad * 0.4477;   // 1 - 0.5523: handle length of a quarter circle
+        function rounded(R, K) {
+            var sh = new Shape();
+            sh.vertices = [[x0 + R, y0], [x1 - R, y0], [x1, y0 + R], [x1, y1 - R], [x1 - R, y1], [x0 + R, y1], [x0, y1 - R], [x0, y0 + R]];
+            var hk = R - K;
+            sh.inTangents = [[-hk, 0], [0, 0], [0, -hk], [0, 0], [hk, 0], [0, 0], [0, hk], [0, 0]];
+            sh.outTangents = [[0, 0], [hk, 0], [0, 0], [0, hk], [0, 0], [-hk, 0], [0, 0], [0, -hk]];
+            sh.closed = true; return sh;
+        }
+        if (!m) { m = masks.addProperty("ADBE Mask Atom"); m.name = "SS Card"; }
+        var round = rounded(rad, k), square = rounded(0.01, 0);
+        if (m.property("ADBE Mask Shape").numKeys === 0) m.property("ADBE Mask Shape").setValue(round);   // in and out on one layer: the keys already shape it
+        return { path: m.property("ADBE Mask Shape"), round: round, square: square };
     }
     function irisMask(L, t) {   // small circle at the layer center; Mask Expansion opens it to cover the whole layer
         var masks = L.property("ADBE Mask Parade"), m = masks.property("SS Iris");

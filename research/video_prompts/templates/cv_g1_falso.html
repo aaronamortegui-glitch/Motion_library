@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CV1 · Falso</title>
+<script src="../runtime/mdna.js"></script>
+<script src="cv_common.js"></script>
+<div id="stage"><canvas id="c" width="1080" height="1920"></canvas></div>
+<script>
+// CV1 · Victor's claim typed on a card, a red FALSO stamp drops on it, then the real fact rises in a mint card. 6 s.
+const D = MDNA.draw(document.getElementById("c"));
+MDNA.scene({ w: W, h: H, duration: 6.0, render(t) {
+  bg(D, t);
+  D.alpha(seg(t, 0, 0.4), () => MDNA.kicker(D, "La lógica de Victor", SIDE, 300, C.spark, "left", 30));
+  const cy = 360, ch = 430, out = seg(t, 3.0, 3.5, "Cruise");
+  D.alpha(seg(t, 0.05, 0.4) * (1 - 0.55 * out), () => D.at(0, -out * 40, 1, 0, () => {
+    D.rr(SIDE - 20, cy, W - 2 * SIDE + 40, ch, 36); D.fill(C.cloud);
+    typed(D, t, 0.25, 2.3, "“El bótox es para la migraña… entonces me lo pongo yo solito.”", SIDE + 30, cy + 50, 72, C.ink, W - 2 * SIDE - 40);
+    stamp(D, t, 2.45, "FALSO", W / 2 + 120, cy + ch - 40, 120, RED); }));
+  if (t > 3.0) {
+    const y0 = 880, p = seg(t, 3.0, 3.5, "Land");
+    D.alpha(p, () => { D.rr(SIDE - 20, y0 + (1 - p) * 60, W - 2 * SIDE + 40, 520, 36); D.fill(C.mint); });
+    D.alpha(seg(t, 3.15, 3.5), () => MDNA.kicker(D, "Lo real", SIDE + 30, y0 + 70, C.ink, "left", 30));
+    const y = block(D, t, 3.3, "La FDA lo aprobó para prevenir la migraña crónica.", SIDE + 30, y0 + 120, 62, C.ink, 800, W - 2 * SIDE - 40);
+    block(D, t, 3.8, "Lo pone un profesional entrenado, con un protocolo fijo.", SIDE + 30, y + 24, 44, C.pine, 600, W - 2 * SIDE - 40);
+  }
+  foot(D, t, "Fuente: ficha técnica de onabotulinumtoxinA (BOTOX), FDA", 3.4);
+  MDNA.finish(D.g, t, { grain: 0.05 });
+}});
+</script>

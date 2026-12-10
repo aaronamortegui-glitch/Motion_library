@@ -90,6 +90,54 @@
    "how": "MCP add_sound (auto: reads the comp through tools/sound_events.jsx; or cues [{t, sfx}]); tools/sound_kit.py renders the WAV in headless Chrome. Hear the kit: tools/sound/kit.html. Run it when the animation is final and again after retiming; real music goes in with add_asset.",
    "ask": "Give this comp its sound effects.",
    "image": "techniques/sound-pass.png"
+  },
+  {
+   "name": "Palette strobe",
+   "what": "Plate and type colours step through a fixed palette on a frame count (5 frames a colour), then land on the base colour: a brand open that shows the whole palette in a second.",
+   "how": "SSE.oversize(comp, word, {palette: [base, …], hold: 5}) in tools/ss_elements.jsx (Hold frames and Strobe on its controller).",
+   "ask": "Open with our wordmark huge, strobing through the brand palette, then pull out to the logo on the base colour.",
+   "image": "techniques/palette-strobe.png",
+   "tool": "add_element"
+  },
+  {
+   "name": "Frame to card grid",
+   "what": "A full-frame shot shrinks into a rounded card, a bento grid pops in around it, tiles swap on the beat, then one tile grows back to full frame and becomes the next shot.",
+   "how": "SSE.bento(comp, {items: [layers], palette, out}) for the grid; Card Shrink / Card Expand presets on any full-frame layer.",
+   "ask": "Shrink this shot into a card, build a grid of our products around it, then open the hero tile into the next scene.",
+   "image": "techniques/frame-to-card-grid.png",
+   "tool": "add_element"
+  },
+  {
+   "name": "Masonry scroll wall",
+   "what": "Columns of rounded cards scrolling in alternating directions at constant speed: a wall of content.",
+   "how": "SSE.masonry(comp, {palette, count, speed}) in tools/ss_elements.jsx (Speed on its controller).",
+   "ask": "A masonry wall of cards scrolling behind the headline, columns in opposite directions.",
+   "image": "techniques/masonry-scroll-wall.png",
+   "tool": "add_element"
+  },
+  {
+   "name": "Word per cut",
+   "what": "A sentence told one word per beat (15 frames), each word centred on a new flat palette plate; the last word lands on the base colour.",
+   "how": "SSE.wordCuts(comp, [words], {palette, hold: 15}) in tools/ss_elements.jsx: one text layer and one plate driven by expressions.",
+   "ask": "Say 'made for every day' one word per cut, each on a new brand colour.",
+   "image": "techniques/word-per-cut.png",
+   "tool": "add_element"
+  },
+  {
+   "name": "Count-up product drop",
+   "what": "One product drops in, then two, then three on the beat, and the plate behind cuts through the palette while they hold.",
+   "how": "SSE.countDrop(comp, productLayer, {value: 3, beat: 0.4, hold: 10, palette}) in tools/ss_elements.jsx.",
+   "ask": "Drop the brush in, then three of them, then cut the background through our colours.",
+   "image": "techniques/count-up-product-drop.png",
+   "tool": "add_element"
+  },
+  {
+   "name": "Pattern repeat drift",
+   "what": "A product or a word tiled in a brick repeat on a diagonal, drifting on a flat colour: packaging and merch patterns in motion.",
+   "how": "SSL.background(comp, \"repeat\", {layer | text, colors: [plate, word], angle: -30, speed}) in tools/ss_looks.jsx (the tile is its own comp).",
+   "ask": "Make a pattern of this product on pink, on a diagonal, drifting slowly.",
+   "image": "techniques/pattern-repeat-drift.png",
+   "tool": "add_look"
   }
  ]
 }

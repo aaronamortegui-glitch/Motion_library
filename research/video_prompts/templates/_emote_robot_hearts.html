@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Emote · The Agent with hearts</title>
+<script src="../runtime/pixel_rig.js"></script>
+<style>html,body{margin:0;background:transparent}</style>
+<canvas id="c" width="128" height="128"></canvas>
+<script>
+// One-off Slack emote (not a catalog template): The Agent's head with heart eyes, hearts floating up. 128 x 128,
+// transparent, pixel art at 2x. window.drawFrame(i, n) draws frame i of an n-frame loop.
+const cv = document.getElementById("c"), g = cv.getContext("2d"); g.imageSmoothingEnabled = false;
+const HEART = [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."];
+const HEART_S = [".#.#.", "#####", ".###.", "..#.."];
+function heart(rows, x, y, s, col, out) {
+  const h = rows.length, w = rows[0].length;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (rows[j][i] === "#") {
+    // a 1 px outline around the heart so it reads on light and dark Slack themes
+    g.fillStyle = out; g.fillRect(x + (i - 1) * s, y + j * s, s, s); g.fillRect(x + (i + 1) * s, y + j * s, s, s);
+    g.fillRect(x + i * s, y + (j - 1) * s, s, s); g.fillRect(x + i * s, y + (j + 1) * s, s, s);
+  }
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (rows[j][i] === "#") { g.fillStyle = col; g.fillRect(x + i * s, y + j * s, s, s); }
+  g.fillStyle = "#FFB0A0"; g.fillRect(x + s, y + s, s, s);   // a highlight pixel
+}
+const x = new XMLHttpRequest(); x.open("GET", "../../../library/characters/the-agent/character.json");
+x.onload = () => {
+  const CH = JSON.parse(x.responseText), rig = PixelRig(CH);
+  window.drawFrame = (i, n) => {
+    const u = i / n, TAU = Math.PI * 2;
+    g.clearRect(0, 0, 128, 128);
+    const bob = Math.round(Math.sin(u * TAU) * 1.5), beat = (i % (n / 2)) < 2;   // two heartbeats per loop
+    const sp = rig.render({ emotion: "love", pose: "idle", light: 1, sy: beat ? 1.03 : 1, t: u });
+    // the whole head with its antenna (sprite rows 0..45) at 2x, low in the square so the hearts have room above
+    g.drawImage(sp, 0, 0, 64, 45, 0, 38 + bob, 128, 90);
+    // three hearts rising on their own phase, each fades by flicker near the top
+    // they rise from the top of the dome into the band above it, never over the screen
+    [[22, 0.0, 3, "#E2402F"], [70, 0.33, 2, "#E2402F"], [104, 0.66, 3, "#FF6B5A"]].forEach(([hx, ph, s, col], k) => {
+      const v = (u + ph) % 1, y = Math.round(44 - v * 42), sway = Math.round(Math.sin((v + k) * TAU) * 3);
+      if (v > 0.82 && i % 2) return;
+      heart(s === 3 ? HEART : HEART_S, hx + sway - (s === 3 ? 10 : 5), y, s === 3 ? 3 : 2, col, "#3A2E22");
+    });
+  };
+  window.READY = true;
+};
+x.send();
+</script>

@@ -1,4 +1,4 @@
-# Motion DNA · 80 presets · tokens v0.2-draft · energy s=soft m=medium d=dynamic
+# Motion DNA · 83 presets · tokens v0.2-draft · energy s=soft m=medium d=dynamic
 # calls: motion SSP.apply(L,N,in|out|both) · fx SSP.applyFx(L,N) · text SSP.applyText(L,N,in|out|both) · recipe SSP.applyRecipe(L,ID,both) · include tools/ss_presets.jsx
 # dur(f@30): Tick4 Blink6 Glide9 Arrive14 Sweep21 Stage33
 # ease(bezier): Flat 0,0,1,1; Land 0.12,0.9,0.28,1; Launch 0.55,0,0.9,0.6; Settle 0.3,0,0.1,1; Cruise 0.5,0,0.15,1; Pop 0.34,1.45,0.64,1; Recoil 0.6,0,0.75,-0.4; Ramp 0.87,0,0.13,1; Surge 0.7,0,0.3,1; Whip 0.75,0,0.05,1; Coast 0.18,0.28,0.0,0.9; Nudge 0.22,0.38,0.05,1.08; Wind-up 0.53,-0.25,0.28,0.89; Snap 0.0,1.17,0.0,0.91
@@ -11,7 +11,7 @@
 # kit (library/kit.json · MCP list_kit): shapes tools/ss_shapes.jsx SSS.add (40) · moves tools/ss_moves.jsx SSMV.apply (flip hinge orbit fly tumble grow_edge squash) · text tools/ss_text.jsx SSTX.animate/typewriter/captions · looks tools/ss_looks.jsx SSL.background (incl. network, blobs, mesh, glass)/look/glassCard/longShadow/glitch · all on token curves
 # outside resources (OSS scripts, VFX, SFX, music; license checked): library/resources.json · MCP list_resources · vendored code in vendor/ (json2, eKeys, aefunctions; include tools/ss_vendor.jsx) · AC map docs/animation-composer-map.md · paid-tool map docs/ae-tools-map.md
 # hud: SSHUD.bracket/callout/meter/chip/contour/faceScan on TRK nulls · include tools/ss_hud.jsx · scenes: tools/build_scene.jsx + JSON (matte, behind text) · breakdown: tools/build_breakdown.jsx · edits: tools/build_edit.jsx + JSON · read docs/LEARNINGS.md
-# tags (library/tags.json): roles enter/exit/emphasis/loop/transition · energy range 1 calm..5 explosive · tones bold, calm, cinematic, corporate, editorial, elegant, friendly, handmade, luxury, modern, organic, playful, retro, technical, warm · MCP list_tags / suggest_mix / match_reference
+# tags (library/tags.json): roles enter/exit/emphasis/loop/transition · energy range 1 calm..5 explosive · tones bold, calm, cinematic, colorful, corporate, editorial, elegant, friendly, handmade, luxury, modern, organic, playful, retro, technical, warm · MCP list_tags / suggest_mix / match_reference
 # references: a brand or video analysed into energy + tones → library/references/<slug>.json → match_reference → build what fits, CREATE the gaps (CONTRIBUTING §8)
 # kind|name|channels|e|use|roles|energy|tones
 motion|Fade|Fade|s|Corporate, UI, supporting text|enter/exit|1-2|modern/corporate/elegant
@@ -37,6 +37,9 @@ motion|Whip Pan|Position + motion blur (Whip curve)|d|Swipe transitions, camera-
 motion|Surge Rise|Fade&Position (Surge curve)|m|Headlines, cards, elegant entrances|enter|2-3|elegant/cinematic/modern
 motion|Speed Ramp|Time Remap (footage / precomps)|d|Footage, product shots, action beats, transitions|transition/emphasis|3-5|cinematic/bold
 motion|Punch Zoom|Scale (camera)|m|Footage, precomps, freeze frames, cut emphasis|emphasis|3-4|cinematic/bold
+motion|Card Expand|Scale&rounded Mask (Ramp curve)|m|Full-frame shots and plates that open from a card or a grid tile; cut from a grid to the next scene|transition/enter|3-4|playful/modern/colorful
+motion|Card Shrink|Scale&rounded Mask (Land curve)|m|Frame to card: a full-frame plate or shot shrinks into a rounded card that holds, the first tile of a grid|transition/exit|3-4|playful/modern/colorful
+motion|Turntable|Rotate Y (3D, Cruise curve)|s|Packaging, boxes and product cut-outs turning slowly to show their side|emphasis|1-3|modern/friendly/corporate
 motion|Coast Rise|Fade&Position (Coast curve)|s|Product UI, editorial headlines, icons: fast start, clean stop|enter/exit|2-3|modern/corporate/technical
 motion|Glide In|Fade, Position&Scale (Coast curve)|s|Products, cars, premium heroes: a long glide in that settles, no bounce|enter/exit|1-2|luxury/calm/elegant/modern
 motion|Wind-up Slide|Fade&Position (Wind-up curve)|s|Logo slides, premium reveals: a small pull-back, then a long glide|enter/exit|1-3|elegant/cinematic/luxury
@@ -296,6 +299,12 @@ kit|Shader transitions|RadialWipe|2-4|modern/cinematic|gl_transition(name="Radia
 kit|Shader transitions|PerlinDissolve|2-3|organic/cinematic|gl_transition(name="PerlinDissolve", outgoing="…", incoming="…")|The incoming image appears through blobs of Perlin noise (gl-transitions shader by Rich Harris, MIT; a luma matte between two layers).
 kit|Shader transitions|DoomMelt|4-5|retro/bold|gl_transition(name="DoomMelt", outgoing="…", incoming="…")|The outgoing image melts down in uneven columns, like the Doom screen wipe (gl-transitions shader by Zeh Fernando, MIT; a luma matte between two layers).
 kit|Shader transitions|UndulatingBurnOut|3-4|cinematic/organic|gl_transition(name="UndulatingBurnOut", outgoing="…", incoming="…")|A circle with a wavy edge burns out from the center to reveal the incoming image (gl-transitions shader by pthrasher, MIT; a luma matte between two layers).
+kit|Elements|oversize|3-4|bold/playful/colorful|add_element(kind="oversize", text="motion", palette=[base, …])|A word or wordmark far too big to fit pans across the frame while plate and type strobe through the palette, then pulls out to the whole word on the base colour: brand opens and closes.
+kit|Elements|word_cuts|3-4|bold/playful/colorful|add_element(kind="word_cuts", items=["one", "word", "per", "beat"], palette=[…])|A line told one word per beat, each word centred on a new flat palette plate: manifestos, taglines, hooks.
+kit|Elements|bento|3-4|playful/modern/colorful|add_element(kind="bento", items=[layers…], palette=[…], out=4)|Frame to card grid: the plate shrinks into the hero card, tiles pop in around it and swap on the beat; at out the hero grows back to full frame. Range overviews, brand worlds.
+kit|Elements|masonry|2-3|playful/modern/colorful|add_element(kind="masonry", palette=[…], count=7)|A wall of rounded cards scrolling in columns, neighbours in opposite directions: content walls, social feeds, 'so much to choose from'.
+kit|Elements|count_drop|3-4|playful/bold/colorful|add_element(kind="count_drop", layer="Product", value=3, palette=[…])|A product drops in, becomes two, then three on the beat, and the plate behind cuts through the palette: product ranges, packs, bundles.
+kit|Backgrounds|repeat|2-3|playful/colorful/bold|add_look(kind="repeat", layer="Product" | text="word", colors=[plate, word])|A product or a word tiled in a brick repeat on a diagonal, drifting on a flat colour: pattern wallpaper as on packaging and merch.
 # styles: name|energy range|tones|curve|transition|title,subtitle,body,shape,media,logo
 style|Dynamic|4-5|bold/playful/cinematic|-|Whip Pan|Words Slam,Scramble,Chars Pop,Spin Pop,Whip Pan,Ramp Zoom
 style|Elegant|1-2|elegant/luxury/cinematic|Surge|Ramp Slide|Blur Words,Tracking Settle,Words Fade Up,Blur In,Surge Rise,Fade Up
@@ -306,6 +315,7 @@ style|Calm Modern|1-2|modern/corporate/friendly|Settle|Ramp Slide|Chars Rise,Wor
 style|Editorial|2-3|technical/modern/editorial|Coast|Color Wipe|Typewriter,Words Fade Up,Coast Rise,Snap Scale,Iris Reveal,Wordmark Reveal
 style|Storybook|1-3|friendly/warm/playful/organic|Nudge|Iris Reveal|Chars Rise,Blur Words,Words Fade Up,Nudge Grow,Iris Reveal,Wordmark Reveal
 style|Collage|3-5|retro/handmade/bold/organic|Cruise|Whip Pan|Scramble,Typewriter,Words Fade Up,Scale Pop,Whip Pan,Push Through
+style|Pop Grid|3-4|playful/bold/friendly/colorful|Land|Color Wipe|Chars Pop,Words Fade Up,Words Fade Up,Scale Pop,Card Expand,Snap Scale
 # techniques: name|energy range|tones|needs (library/techniques.json has what/how/ask)
 technique|Tracked labels|2-4|technical/modern/cinematic|footage/tracks
 technique|Text behind people|2-4|cinematic/bold/modern|footage/matte
@@ -319,5 +329,11 @@ technique|Styles|1-5||
 technique|Cut on the voice|1-5||voiceover
 technique|Stroke build|2-3|modern/elegant/technical|a filled logo or shape (SVG)
 technique|Sound pass|1-5||
+technique|Palette strobe|3-4|bold/playful/colorful|palette
+technique|Frame to card grid|3-4|playful/modern/colorful|media
+technique|Masonry scroll wall|2-3|playful/modern/colorful|
+technique|Word per cut|3-4|bold/playful/colorful|palette
+technique|Count-up product drop|3-4|playful/bold/colorful|product cut-out
+technique|Pattern repeat drift|2-3|playful/colorful/bold|
 # brands: slug|name|style|curve|energy|tones|rules  (read one with get_brand before animating for it; save notes with add_brand_note)
 brand|motion-dna|Motion DNA|Playful|Snap|3-4|playful/retro/bold|22

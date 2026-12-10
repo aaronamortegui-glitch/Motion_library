@@ -125,3 +125,26 @@ research/hyperframes/projects/
 
 # shareable builds (tools/pack_library_guide.py)
 dist/
+
+# Conair case study deck: client media, never pushed
+media/conair_case_study/
+media/portfolio_aaron/
+
+# Explainer build: transcoded third-party review clips (never commit)
+media/local_ugc_explainer/footage/
+
+# Heavy local project media (kept on this machine, never in git)
+media/local_ugc_explainer/
+media/ugc_local_recipe/
+media/motion_dna_update_promo/
+media/motion_dna_teaser/
+# loose scratch at the repo root and bridge logs
+/r.json
+/loc.json
+/*.zip
+bridge/*.log
+# Superside deck mode assets: company brand, kept local only
+.claude/skills/motion-deck/assets/superside-wordmark.svg
+.claude/skills/motion-deck/assets/superside.css
+research/library_guide/_deck_reference.html
+ae/sound/_MCP_TEST_*

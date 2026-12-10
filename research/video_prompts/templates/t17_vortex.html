@@ -1,0 +1,114 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>T17 · Vortex that swallows everything (spaghettification)</title>
+<script src="../runtime/mdna.js"></script>
+<div id="stage"><canvas id="c" width="1080" height="1920"></canvas></div>
+<script>
+// T17 · A giant ice-blue vortex pulls ice shards, dust and two small figures in a white coverall along a spiral toward a blinding core;
+// the figures stretch into long thin threads of light (stylised spaghettification) and vanish into the core. Route A (render as an asset).
+// 6 s, vertical 1080x1920. Pure function of t: every random value comes from MDNA.rng(seed).
+const { EASE, seg, rng, glow, finish } = MDNA;
+const cv = document.getElementById("c"), g = cv.getContext("2d");
+const W = 1080, H = 1920, CX = 540, CY = 930, R0 = 1050, TAU = Math.PI * 2;
+const VARS = { duration: 6, arms: 6, shards: 520, dust: 900, figures: [{ a: 0.35, t0: 0.9 }, { a: 3.5, t0: 1.15 }] };
+
+const r = rng(17);
+const P = [];
+for (let i = 0; i < VARS.shards; i++) P.push({ k: "shard", a: r() * TAU, s: r(), v: 0.10 + r() * 0.10, sz: 6 + r() * 20, rot: r() * TAU, sp: (r() - .5) * 3, tw: .85 + r() * .3 });
+for (let i = 0; i < VARS.dust; i++) P.push({ k: "dust", a: r() * TAU, s: r(), v: 0.14 + r() * 0.16, sz: 1 + r() * 2.2, rot: 0, sp: 0, tw: .6 + r() * .6 });
+
+// spiral: the arms rotate rigidly (no winding), radius shrinks with perspective
+function spiral(a, s, t) {
+  const rad = R0 * Math.pow(s, 1.9);
+  const ang = a + 5.2 / (s + 0.18) + t * 1.5;
+  return [CX + Math.cos(ang) * rad * .98, CY + Math.sin(ang) * rad * 1.04 * .82, rad, ang];
+}
+function frac(x) { return x - Math.floor(x); }
+
+// body profile (u = 0 head .. 1 feet): [u_end, width]
+const PROF = [[.10, 36], [.14, 14], [.19, 54], [.50, 44], [1.0, 26]];
+function widthAt(u) { let p = 0; for (const [e, w] of PROF) { if (u <= e) return w; p = e; } return PROF[PROF.length - 1][1]; }
+
+function bodyPoints(f, t) {
+  const age = t - f.t0; if (age < 0) return null;
+  const sHead = Math.max(0.03, 0.80 - 0.74 * Math.pow(Math.min(1, age / 4.4), 1.6));
+  const len = 190 + 2300 * Math.pow(Math.min(1, age / 3.4), 2.2);                    // body length in px: from a person to a thread
+  // dense path from the head outward (feet trail behind the head), measured by arc length
+  const path = []; let acc = 0, prev = null;
+  for (let i = 0; i <= 260; i++) { const s = Math.min(1.2, sHead + i / 260 * .75); const p = spiral(f.a, s, t); if (prev) acc += Math.hypot(p[0] - prev[0], p[1] - prev[1]); path.push({ x: p[0], y: p[1], ang: p[3], d: acc }); prev = p; }
+  const pts = []; const N = 60;
+  for (let j = 0; j < N; j++) { const target = Math.min(acc, j / (N - 1) * len); let k = 0; while (k < path.length - 1 && path[k + 1].d < target) k++; pts.push({ x: path[k].x, y: path[k].y, ang: path[k].ang, u: j / (N - 1) }); }
+  return { pts, age, len };
+}
+function drawFigure(f, t) {
+  const F = bodyPoints(f, t); if (!F) return; const { pts, age, len } = F; const N = pts.length;
+  const thin = 190 / len; const done = seg(t, f.t0 + 4.0, f.t0 + 4.8, "Land");
+  g.lineCap = "round"; g.lineJoin = "round";
+  for (let j = N - 1; j >= 1; j--) {
+    const a = pts[j - 1], b = pts[j]; const u = b.u; const w = widthAt(u) * (.14 + .86 * thin) * (1 - done * .85) * (u > .5 ? 1 : 1);
+    const lum = Math.min(1, .72 + (1 - thin) * .6 + done);
+    g.lineWidth = Math.max(1.4, w); g.strokeStyle = `rgba(${Math.round(226 + 29 * lum)},${Math.round(236 + 19 * lum)},255,${.96 - done * .4})`;
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+  }
+  // arms (two short strokes from the shoulder that trail and stretch too)
+  for (const side of [-1, 1]) {
+    g.lineCap = "round";
+    for (let j = 0; j < 14; j++) {
+      const q0 = pts[Math.min(N - 1, 11 + j)], q1 = pts[Math.min(N - 1, 12 + j)];
+      const off = (20 + j * 3.2 * (1 - thin * .5)) * side * (1 - done);
+      g.lineWidth = Math.max(1.1, 17 * (1 - j / 14) * (.2 + .8 * thin)); g.strokeStyle = "rgba(220,234,255,.92)";
+      g.beginPath(); g.moveTo(q0.x - Math.sin(q0.ang) * off, q0.y + Math.cos(q0.ang) * off); g.lineTo(q1.x - Math.sin(q1.ang) * off * 1.05, q1.y + Math.cos(q1.ang) * off * 1.05); g.stroke();
+    }
+  }
+  // head: grey beanie + skin, stays readable while the body is still short
+  const h = pts[0], hs = 20 * (.35 + .65 * thin) * (1 - done);
+  if (hs > 2.5) { g.fillStyle = "rgba(112,118,128,.98)"; g.beginPath(); g.ellipse(h.x, h.y, hs * 1.1, hs * (1 + (1 - thin) * 1.4), h.ang, 0, TAU); g.fill();
+    g.fillStyle = "rgba(236,214,198,.92)"; g.beginPath(); g.arc(h.x - Math.cos(h.ang) * hs * .55, h.y - Math.sin(h.ang) * hs * .55, hs * .6, 0, TAU); g.fill(); }
+  g.globalCompositeOperation = "lighter";
+  for (let j = 0; j < N; j += 5) glow(g, pts[j].x, pts[j].y, 30 + (1 - thin) * 110 * (1 - j / N), "#a9d4ff", .08 + .26 * (1 - thin));
+  g.globalCompositeOperation = "source-over";
+}
+
+MDNA.scene({ w: W, h: H, duration: VARS.duration, fps: 24, background: "#02060d", render(t) {
+  // camera shake that eases down, plus a slow push into the core
+  const sh = 14 * (1 - seg(t, 0, 4.6, "Land")) + 3;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#02060d"; g.fillRect(0, 0, W, H);
+  const zoom = 1 + .16 * seg(t, 0, 6, "Land");
+  g.setTransform(zoom, 0, 0, zoom, (1 - zoom) * CX + Math.sin(t * 41) * sh * .5, (1 - zoom) * CY + Math.cos(t * 37) * sh * .5);
+  // funnel gradient
+  const pulse = 1 + .05 * Math.sin(t * 9);
+  const grd = g.createRadialGradient(CX, CY, 0, CX, CY, R0 * 1.05);
+  grd.addColorStop(0, "rgba(255,255,255,.95)"); grd.addColorStop(.035, "rgba(190,232,255,.85)"); grd.addColorStop(.2, "rgba(46,120,200,.45)");
+  grd.addColorStop(.55, "rgba(8,34,78,.35)"); grd.addColorStop(1, "rgba(2,6,13,0)");
+  g.fillStyle = grd; g.fillRect(0, 0, W, H);
+  // spiral light arms (soft bands)
+  g.globalCompositeOperation = "lighter";
+  for (let k = 0; k < VARS.arms; k++) {
+    const a0 = k * TAU / VARS.arms; g.beginPath();
+    for (let i = 0; i <= 200; i++) { const s = .03 + i / 200 * .97; const p = spiral(a0, s, t); if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }
+    g.lineWidth = 34; g.strokeStyle = "rgba(60,140,235,.10)"; g.stroke(); g.lineWidth = 9; g.strokeStyle = "rgba(170,225,255,.16)"; g.stroke();
+  }
+  // particles pulled inward
+  for (const p of P) {
+    const s = frac(p.s - t * p.v * 1.15 - .0), pos = spiral(p.a, 0.03 + s * .97, t); const near = 1 - s;
+    const sz = p.sz * (.25 + near * 1.9); const alpha = Math.min(1, near * 2.2) * Math.min(1, (1 - near) * 5);
+    if (p.k === "dust") { g.fillStyle = `rgba(200,230,255,${.55 * alpha * p.tw})`; g.fillRect(pos[0], pos[1], sz, sz); continue; }
+    g.save(); g.translate(pos[0], pos[1]); g.rotate(p.rot + t * p.sp + pos[3]);
+    g.fillStyle = `rgba(${150 + 90 * near},${205 + 40 * near},255,${.75 * alpha * p.tw})`;
+    g.beginPath(); g.moveTo(-sz, -sz * .22); g.lineTo(sz * .9, -sz * .4); g.lineTo(sz * 1.3, sz * .1); g.lineTo(-sz * .2, sz * .45); g.closePath(); g.fill(); g.restore();
+  }
+  g.globalCompositeOperation = "source-over";
+  // the two figures
+  for (const f of VARS.figures) drawFigure(f, t);
+  // core flare grows, then the flash
+  const grow = seg(t, 0, 5.2, "Land");
+  g.globalCompositeOperation = "lighter";
+  glow(g, CX, CY, (90 + 300 * grow) * pulse, "#7fc4ff", .40 + .35 * grow); glow(g, CX, CY, (24 + 120 * grow) * pulse, "#ffffff", .9);
+  g.globalCompositeOperation = "source-over";
+  const flash = seg(t, 5.0, 5.6, "Land") * (1 - seg(t, 5.6, 6.0, "Land") * .0);
+  g.fillStyle = `rgba(255,255,255,${flash})`; g.fillRect(-100, -100, W + 200, H + 200);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const out = seg(t, 5.55, 6.0, "Land"); if (out > 0) { g.fillStyle = `rgba(2,6,13,${out})`; g.fillRect(0, 0, W, H); }
+  finish(g, t, { grain: .06, vignette: .5 });
+} });
+</script>

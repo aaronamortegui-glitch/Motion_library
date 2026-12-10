@@ -902,9 +902,220 @@ var SSE = (function () {
         return out;
     }
 
+    // ---------------------------------------------------------------- palette pieces (library/references/pop-palette-grid.json)
+    // Rhythm by hard cuts on a frame grid, flat plates, rounded cards. o.palette = [base, colour 2, …] (hex); the first colour
+    // is the base the piece opens and lands on. Defaults to the library's neutral palette; a brand passes its own.
+    var PAL = ["#0A211F", "#174A46", "#D8FF85", "#F7F9F2"];
+    function palette(o) { return o.palette && o.palette.length ? o.palette : (o.colors ? [o.colors.box || PAL[0], o.colors.accent || PAL[2], o.colors.text || PAL[3]] : PAL); }
+    function palJS(list) { var a = []; for (var i = 0; i < list.length; i++) { var c = rgb(list[i]); a.push("[" + c[0].toFixed(4) + "," + c[1].toFixed(4) + "," + c[2].toFixed(4) + ",1]"); } return "[" + a.join(",") + "]"; }
+    function fps(comp) { return 1 / comp.frameDuration; }
+    function plate(comp, name, colorExpr) {   // full-frame flat plate whose fill colour is an expression
+        var S = shapeLayer(comp, name);
+        rect(S, '[thisComp.width, thisComp.height];', '[thisComp.width / 2, thisComp.height / 2];', null, colorExpr, true);
+        return S;
+    }
+    function lowest(list) { var L = list[0]; for (var i = 1; i < list.length; i++) if (list[i].index > L.index) L = list[i]; return L; }   // a plate goes right under the piece, never under the scene
+    function centred(L, at) {   // anchor at the text's centre, placed at `at`
+        var r = L.sourceRectAtTime(0, false), TT = L.property("ADBE Transform Group");
+        TT.property("ADBE Anchor Point").setValue([r.left + r.width / 2, r.top + r.height / 2]); TT.property("ADBE Position").setValue(at);
+        return r;
+    }
+
+    // Oversize: a word (or wordmark) far too big to fit pans across the frame while plate and type colours strobe through
+    // the palette every `hold` frames, then the camera pulls out to the whole word on the base colour. o.strobe = false
+    // keeps the base colours (the oversize pan alone). Measured: 5-frame strobe, pull-out on Ramp.
+    function oversize(comp, str, o) {
+        o = o || {};
+        var P = palette(o), ink = o.ink || "#FFFFFF", hold = o.hold || 5, F = fps(comp), t0 = o.t || 0;
+        var ctrl = controller(comp, "oversize", { t: t0, out: o.out, colors: o.colors, dur: "Tick", ease: "Flat" }), n = ctrl.name, W = comp.width, H = comp.height;
+        control(ctrl, "ADBE Slider Control", "Hold frames", hold);
+        control(ctrl, "ADBE Checkbox Control", "Strobe", o.strobe === false ? 0 : 1);
+        var steps = o.strobe === false ? 0 : P.length - 1, tLand = t0 + (o.pan !== undefined ? o.pan : Math.max(steps * hold / F, 0.6)) + (o.lead === undefined ? 0.3 : o.lead);
+        // colour index: base during the lead, then one palette step every Hold frames, base again from the landing on
+        var idx = 'var C = thisComp.layer(' + q(n) + '), hf = C.effect("Hold frames")("Slider"), on = C.effect("Strobe")("Checkbox") > 0;\n' +
+                  'var P = ' + palJS(P) + ', k = Math.floor((time - ' + (t0 + (o.lead === undefined ? 0.3 : o.lead)) + ') * ' + F + ' / hf) + 1;\n' +
+                  'var i = (on && time < ' + tLand + ' && k >= 1) ? (k % (P.length - 1)) + 1 : 0;\n';
+        var B = plate(comp, n + " plate", idx + 'P[i];');
+        var T = text(comp, str, n, { size: o.size || 300, fonts: o.fonts }, "title", ParagraphJustification.CENTER_JUSTIFY); T.name = n + " word";
+        T.property("ADBE Effect Parade").property("ADBE Fill").property("ADBE Fill-0002").expression =
+            idx + 'var ink = ' + palJS([ink]) + '[0];\ni == 0 ? ink : P[((i + 1) % (P.length - 1)) + 1];';   // a different palette colour than the plate
+        var r = centred(T, [W / 2, H / 2]), big = Math.round(H * 1.5 / r.height * 100), TT = T.property("ADBE Transform Group");
+        var span = r.width * big / 100 * 0.42;
+        var pp = TT.property("ADBE Position");   // a linear pan that ends where the landing starts
+        pp.setValueAtTime(t0, [W / 2 + span, H / 2]); pp.setValueAtTime(tLand - comp.frameDuration, [W / 2 - span * 0.6, H / 2]);
+        for (var kk = 1; kk <= pp.numKeys; kk++) pp.setInterpolationTypeAtKey(kk, KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.LINEAR);
+        TT.property("ADBE Scale").setValue([big, big, 100]);
+        // landing measured on the reference: one frame cuts to 1.5x the final size, then it settles (Coast, ~0.5 s, 90 % in 0.3 s)
+        var land = 150, sc = TT.property("ADBE Scale"), ps = TT.property("ADBE Position");
+        sc.setValueAtTime(tLand - comp.frameDuration, [big, big, 100]); sc.setInterpolationTypeAtKey(sc.nearestKeyIndex(tLand - comp.frameDuration), KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.HOLD);
+        SSM.animate(sc, tLand, [land, land, 100], [100, 100, 100], o.landDur || "Arrive", "Coast");
+        ps.setValueAtTime(tLand - comp.frameDuration, [W / 2 - span * 0.6, H / 2]); ps.setInterpolationTypeAtKey(ps.nearestKeyIndex(tLand - comp.frameDuration), KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.HOLD);
+        ps.setValueAtTime(tLand, [W / 2, H / 2]);
+        B.moveAfter(T);
+        return finish(comp, ctrl, [T, B], o);
+    }
+
+    // Word cuts: a sentence told one word per beat, each word centred on a new flat palette plate (measured: 15 frames a word).
+    // items = the words (or short phrases). o.ink colours the words; o.hold sets frames per word.
+    function wordCuts(comp, items, o) {
+        o = o || {};
+        var P = palette(o), hold = o.hold || 15, F = fps(comp), t0 = o.t || 0, W = comp.width, H = comp.height;
+        var words = items && items.length ? items : ["one", "word", "per", "beat"];
+        var ctrl = controller(comp, "word cuts", { t: t0, out: o.out, colors: o.colors, dur: "Tick", ease: "Flat" }), n = ctrl.name;
+        control(ctrl, "ADBE Slider Control", "Hold frames", hold);
+        var idx = 'var hf = thisComp.layer(' + q(n) + ').effect("Hold frames")("Slider"), N = ' + words.length + ';\n' +
+                  'var i = Math.min(Math.max(Math.floor((time - ' + t0 + ') * ' + F + ' / hf), 0), N - 1);\n';
+        // plate colours skip the base so every word is a colour change; the last word lands on the base
+        var B = plate(comp, n + " plate", idx + 'var P = ' + palJS(P) + ';\ni == N - 1 ? P[0] : P[(i % (P.length - 1)) + 1];');
+        var longest = ""; for (var w = 0; w < words.length; w++) if (String(words[w]).length > longest.length) longest = String(words[w]);
+        var T = text(comp, longest, n, { size: o.size || 260, subSize: o.size || 260, fonts: o.fonts }, o.display ? "display" : "text", ParagraphJustification.CENTER_JUSTIFY); T.name = n + " word";
+        T.property("ADBE Effect Parade").property("ADBE Fill").property("ADBE Fill-0002").expression = palJS([o.ink || "#FFFFFF"]) + '[0];';
+        centred(T, [W / 2, H / 2]);
+        var wj = []; for (var j = 0; j < words.length; j++) wj.push(q(words[j]));
+        var src = T.property("ADBE Text Properties").property("ADBE Text Document");
+        src.expression = idx + '[' + wj.join(",") + '][i];';
+        // anchor follows each word's own box so every word stays centred
+        T.property("ADBE Transform Group").property("ADBE Anchor Point").expression = 'var r = sourceRectAtTime(time, false); [r.left + r.width / 2, r.top + r.height / 2];';
+        B.moveAfter(T);
+        if (!o.out) o.out = t0 + words.length * hold / F;
+        return finish(comp, ctrl, [T, B], o);
+    }
+
+    // Bento: frame to card grid. The base plate shrinks from full frame into the hero card, the other tiles pop in around it
+    // one by one, tiles swap colour on the beat (o.swap s, 0 = never) and, at o.out, the grid folds away and the hero card
+    // grows back to full frame. items = layer names to show inside the tiles (each fitted with the tile as its matte).
+    // layouts: [col, row, w, h] on a cols×rows grid, the hero first. "grid" = a 2×2 hero on 4×3; "mosaic" = a 1×1 hero in the
+    // middle of 5×3, as on the reference (the card is ~23 % of the frame width and many tiles surround it)
+    var BENTO_LAYOUTS = {
+        grid: { cols: 4, rows: 3, cells: [[0, 0, 2, 2], [2, 0, 1, 1], [3, 0, 1, 2], [2, 1, 1, 1], [0, 2, 1, 1], [1, 2, 1, 1], [2, 2, 1, 1], [3, 2, 1, 1]] },
+        mosaic: { cols: 5, rows: 3, cells: [[2, 1, 1, 1], [1, 0, 1, 2], [2, 0, 1, 1], [3, 0, 1, 1], [0, 0, 1, 2], [4, 0, 1, 2], [3, 1, 1, 2], [2, 2, 1, 1], [1, 2, 1, 1], [0, 2, 1, 1], [4, 2, 1, 1]] }
+    };
+    function bento(comp, o) {
+        o = o || {};
+        var LAY = BENTO_LAYOUTS[o.layout] || BENTO_LAYOUTS.grid, BENTO = LAY.cells, NC = LAY.cols, NR = LAY.rows;
+        var P = palette(o), t0 = o.t || 0, W = comp.width, H = comp.height, F = fps(comp);
+        var ctrl = controller(comp, "bento", { t: t0, out: o.out, colors: o.colors, radius: o.radius === undefined ? Math.round(H * 0.022) : o.radius, gap: o.gap === undefined ? Math.round(H * 0.018) : o.gap, dur: "Tick", ease: "Flat" }), n = ctrl.name;
+        control(ctrl, "ADBE Slider Control", "Swap every (s)", o.swap === undefined ? 0.4 : o.swap);
+        var gap = o.gap === undefined ? Math.round(H * 0.018) : o.gap, m = Math.round(H * 0.08), cw = (W - 2 * m - (NC - 1) * gap) / NC, ch = (H - 2 * m - (NR - 1) * gap) / NR;
+        var layers = [], items = o.items || [], built = t0 + SSM.seconds("Glide") + BENTO.length * 2 / F + SSM.seconds("Glide");
+        for (var i = 0; i < BENTO.length; i++) {
+            var b = BENTO[i], x = m + b[0] * (cw + gap), y = m + b[1] * (ch + gap), w = b[2] * cw + (b[2] - 1) * gap, h = b[3] * ch + (b[3] - 1) * gap;
+            var cx = x + w / 2, cy = y + h / 2, S = shapeLayer(comp, n + " tile " + (i + 1)), R = 'thisComp.layer(' + q(n) + ').effect("Radius")("Slider")';
+            // colour: its own palette slot, stepping on the beat once the grid is built (the hero keeps the base)
+            var col = 'var P = ' + palJS(P) + ', sw = thisComp.layer(' + q(n) + ').effect("Swap every (s)")("Slider");\n' +
+                      'var k = (sw > 0 && time > ' + built + ') ? Math.floor((time - ' + built + ') / sw) : 0;\n' +
+                      (i === 0 ? 'P[0];' : 'P[((' + i + ' + k * ' + (i % 2 ? 1 : 2) + ') % (P.length - 1)) + 1];');
+            var g = rect(S, '[' + w + ', ' + h + '];', '[0, 0];', R, col, true);
+            var TT = S.property("ADBE Transform Group"); TT.property("ADBE Position").setValue([cx, cy]);
+            var size = g.property("ADBE Vectors Group").property(1).property("ADBE Vector Rect Size");
+            if (i === 0) {   // hero: from full frame (square corners) into its card
+                // frame to card, measured: 85-92 % of the shrink in one frame, then a 0.3 s settle (Snap)
+                size.expression = ''; SSM.animate(size, t0, [W, H], [w, h], o.inDur || "Glide", "Snap");
+                SSM.animate(TT.property("ADBE Position"), t0, [W / 2, H / 2], [cx, cy], o.inDur || "Glide", "Snap");
+                var rr = g.property("ADBE Vectors Group").property(1).property("ADBE Vector Rect Roundness"); rr.expression = '';
+                SSM.animate(rr, t0, 0, o.radius === undefined ? Math.round(H * 0.022) : o.radius, o.inDur || "Glide", "Snap");
+                if (o.out) {
+                    SSM.animate(size, o.out + 0.15, [w, h], [W, H], o.outDur || "Sweep", "Ramp");
+                    SSM.animate(TT.property("ADBE Position"), o.out + 0.15, [cx, cy], [W / 2, H / 2], o.outDur || "Sweep", "Ramp");
+                    SSM.animate(rr, o.out + 0.15, o.radius === undefined ? Math.round(H * 0.022) : o.radius, 0, o.outDur || "Sweep", "Ramp");
+                }
+            } else {
+                var ti = t0 + SSM.seconds("Glide") + (i - 1) * 2 / F;   // tiles snap in after the card lands, 2 frames apart
+                SSM.animate(TT.property("ADBE Scale"), ti, [0, 0, 100], [100, 100, 100], "Glide", "Snap");
+                if (o.out) SSM.animate(TT.property("ADBE Scale"), o.out + (BENTO.length - 1 - i) / F, [100, 100, 100], [0, 0, 100], "Blink", "Launch");
+                if (items[i - 1]) {   // fit a layer into the tile, the tile as its matte (the tile itself stays as the colour behind)
+                    var M = comp.layer(items[i - 1]), mr = M.sourceRectAtTime(t0, false), k = Math.max(w / mr.width, h / mr.height) * 100;
+                    var MT = M.property("ADBE Transform Group");
+                    MT.property("ADBE Anchor Point").setValue([mr.left + mr.width / 2, mr.top + mr.height / 2]);
+                    MT.property("ADBE Position").setValue([cx, cy]); MT.property("ADBE Scale").setValue([k, k]);
+                    var Mt = S.duplicate(); Mt.name = S.name + " matte"; M.moveBefore(S); Mt.moveBefore(M);
+                    try { M.setTrackMatte(Mt, TrackMatteType.ALPHA); } catch (e1) { try { M.trackMatteType = TrackMatteType.ALPHA; } catch (e2) {} }
+                    layers.push(Mt); M.inPoint = ti;
+                }
+            }
+            layers.push(S);
+        }
+        var B = plate(comp, n + " backdrop", palJS([o.backdrop || "#FFFFFF"]) + '[0];'); B.moveAfter(lowest(layers)); layers.push(B);
+        var res = finish(comp, ctrl, layers, o);
+        if (o.out) { layers[0].outPoint = comp.duration; B.outPoint = comp.duration; }   // the hero card becomes the next full-frame shot: it (and the backdrop under it) stays after the grid leaves
+        return res;
+    }
+
+    // Masonry: a wall of rounded cards scrolling in columns, neighbours in opposite directions, at constant speed (loops).
+    // o.count = columns, o.speed = px/s. Every third card is light so the wall reads as content, not stripes.
+    function masonry(comp, o) {
+        o = o || {};
+        var P = palette(o), t0 = o.t || 0, W = comp.width, H = comp.height, cols = o.count || 7, speed = o.speed === undefined ? 140 : o.speed;
+        var ctrl = controller(comp, "masonry", { t: t0, out: o.out, colors: o.colors, radius: o.radius === undefined ? Math.round(H * 0.018) : o.radius, gap: o.gap === undefined ? Math.round(H * 0.016) : o.gap, dur: "Tick", ease: "Flat" }), n = ctrl.name;
+        control(ctrl, "ADBE Slider Control", "Speed", speed);
+        var gap = o.gap === undefined ? Math.round(H * 0.016) : o.gap, cw = (W - (cols + 1) * gap) / cols, layers = [];
+        var light = o.light || "#F7F7F2", R = 'thisComp.layer(' + q(n) + ').effect("Radius")("Slider")';
+        for (var c = 0; c < cols; c++) {
+            var S = shapeLayer(comp, n + " column " + (c + 1)), y = 0, cards = [];
+            while (y < H * 1.2) { var hh = Math.round(cw * (1.1 + ((c * 7 + cards.length * 5) % 9) / 10)); cards.push(hh); y += hh + gap; }
+            var loop = y;
+            for (var rep = 0; rep < 2; rep++) {   // drawn twice: the column wraps without a seam
+                var yy = rep * loop;
+                for (var j = 0; j < cards.length; j++) {
+                    var colr = (j + c) % 3 === 2 ? palJS([light]) + '[0];' : palJS([P[((j + c * 2) % (P.length - 1)) + 1]]) + '[0];';
+                    rect(S, '[' + cw + ', ' + cards[j] + '];', '[' + (gap + cw / 2 + c * (cw + gap)) + ', ' + (yy + cards[j] / 2) + '];', R, colr, true);
+                    yy += cards[j] + gap;
+                }
+            }
+            var dir = c % 2 ? 1 : -1;
+            S.property("ADBE Transform Group").property("ADBE Position").expression =
+                'var v = thisComp.layer(' + q(n) + ').effect("Speed")("Slider"), L = ' + loop + ', d = ' + dir + ' * v * (time - ' + t0 + ') + ' + Math.round(-loop * ((c * 37) % 10) / 10) + ';\n' +
+                '[0, ((d % L) + L) % L - L];';
+            layers.push(S);
+        }
+        var B = plate(comp, n + " backdrop", palJS([o.backdrop || "#FFFFFF"]) + '[0];'); B.moveAfter(lowest(layers)); layers.push(B);
+        return finish(comp, ctrl, layers, o);
+    }
+
+    // Count drop: a product drops in with a small overshoot, becomes two, then three (o.value copies) on the beat, and the
+    // (o.items = layer names: a different product at each step instead of copies, e.g. a range of four)
+    // plate behind cuts through the palette (o.hold frames a colour) while the products hold. layer = the product (a
+    // placeholder card if none); o.beat = s between steps.
+    function countDrop(comp, layerName, o) {
+        o = o || {};
+        var P = palette(o), t0 = o.t || 0, W = comp.width, H = comp.height, F = fps(comp), N = (o.items && o.items.length) || o.value || 3, beat = o.beat || 0.4, hold = o.hold || 10;
+        if (o.items && o.items.length) layerName = o.items[0];
+        var ctrl = controller(comp, "count drop", { t: t0, out: o.out, colors: o.colors, dur: "Tick", ease: "Flat" }), n = ctrl.name;
+        control(ctrl, "ADBE Slider Control", "Hold frames", hold);
+        var src;
+        if (layerName) src = comp.layer(layerName);
+        else { src = shapeLayer(comp, n + " product"); rect(src, '[' + Math.round(H * 0.22) + ', ' + Math.round(H * 0.5) + '];', '[0, 0];', 'thisComp.layer(' + q(n) + ').effect("Radius")("Slider")', palJS([o.ink || "#FFFFFF"]) + '[0];', true); }
+        var r = src.sourceRectAtTime(t0, false), sw = r.width * src.property("ADBE Transform Group").property("ADBE Scale").value[0] / 100;
+        src.property("ADBE Transform Group").property("ADBE Anchor Point").setValue([r.left + r.width / 2, r.top + r.height / 2]);
+        var step = sw * 1.12, copies = [src], tEnd = t0 + (N - 1) * beat + SSM.seconds("Arrive");
+        for (var i = 1; i < N; i++) {
+            if (o.items && o.items[i]) {   // its own product, centred on its anchor like the first
+                var Li = comp.layer(o.items[i]), ri = Li.sourceRectAtTime(t0, false);
+                Li.property("ADBE Transform Group").property("ADBE Anchor Point").setValue([ri.left + ri.width / 2, ri.top + ri.height / 2]); copies.push(Li);
+            } else { var D = src.duplicate(); D.name = (layerName || n + " product") + " " + (i + 1); copies.push(D); }
+        }
+        for (var s = 0; s < N; s++) {   // step s: copies 0..s in a centred row; copy s drops in from above
+            var ts = t0 + s * beat;
+            for (var c = 0; c <= s; c++) {
+                var PP = copies[c].property("ADBE Transform Group").property("ADBE Position"), x = W / 2 + (c - s / 2) * step, yC = H / 2;
+                if (c === s) { SSM.animate(PP, ts, [x, -H * 0.4], [x, yC], o.dropDur || "Arrive", "Pop"); copies[c].inPoint = ts; }
+                else { SSM.animate(PP, ts, [W / 2 + (c - (s - 1) / 2) * step, yC], [x, yC], "Blink", "Land"); }
+            }
+        }
+        var B = plate(comp, n + " plate",
+            'var hf = thisComp.layer(' + q(n) + ').effect("Hold frames")("Slider"), P = ' + palJS(P) + ';\n' +
+            'var k = time < ' + tEnd + ' ? 0 : Math.floor((time - ' + tEnd + ') * ' + F + ' / hf) + 1;\nP[(k % (P.length - 1)) + 1];');
+        B.moveAfter(lowest(copies));
+        var res = finish(comp, ctrl, [B], o);
+        for (var j = 0; j < N; j++) { copies[j].inPoint = t0 + j * beat; copies[j].outPoint = B.outPoint; }   // finish() would start them all at once
+        return res;
+    }
+
     return {
         kinds: ["label", "lower_third", "title", "underline", "highlight", "callout", "counter", "timer", "price_tag", "handle", "bubble",
-                "sticker", "quote", "list", "progress", "button", "kinetic", "tiles", "text_box", "media", "scale_title", "cinematic", "chat", "rating", "ring", "end_card", "cursor", "selection"],
+                "sticker", "quote", "list", "progress", "button", "kinetic", "tiles", "text_box", "media", "scale_title", "cinematic", "chat", "rating", "ring", "end_card", "cursor", "selection",
+                "oversize", "word_cuts", "bento", "masonry", "count_drop"],
+        oversize: oversize, wordCuts: wordCuts, bento: bento, masonry: masonry, countDrop: countDrop,
         cursor: cursor, selection: selection,
         label: label, lowerThird: lowerThird, title: title, callout: callout, counter: counter, timer: timer, priceTag: priceTag,
         handle: handle, bubble: bubble, sticker: sticker, quote: quote, list: list, progress: progress, button: button,

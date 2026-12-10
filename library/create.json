@@ -331,10 +331,15 @@
   }
  ],
  "technique_clips": [
+  "count-up-product-drop",
   "cut-on-the-voice",
+  "frame-to-card-grid",
   "freeze-frame-kinetic-type",
   "hud-overlays",
   "marker-timing",
+  "masonry-scroll-wall",
+  "palette-strobe",
+  "pattern-repeat-drift",
   "roto-breakdown",
   "shape-wipe-transitions",
   "sound-pass",
@@ -342,6 +347,7 @@
   "stroke-build",
   "styles",
   "text-behind-people",
-  "tracked-labels"
+  "tracked-labels",
+  "word-per-cut"
  ]
 }

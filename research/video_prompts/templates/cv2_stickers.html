@@ -1,0 +1,72 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CV2 · Stickers</title>
+<script src="../runtime/mdna.js"></script>
+<script src="cv_common.js"></script>
+<div id="stage"><canvas id="c" width="1080" height="1920"></canvas></div>
+<script>
+// CV2 · influencer-style alpha stickers for "Victor's beauty tips" (satire). One file, the sticker set is picked with
+// ?s=titulo|falso|stop (html_to_mp4 --query). Facts on the chips: FDA label of onabotulinumtoxinA (31 sites, given by a
+// trained professional, approved to prevent chronic migraine).
+const D = MDNA.draw(document.getElementById("c"));
+const S = (location.search.match(/[?&]s=(\w+)/) || [, "titulo"])[1];
+const N = (location.search.match(/[?&]n=(\d+)/) || [, "17"])[1];
+const DUR = { titulo: 4.0, falso: 3.0, stop: 3.0, falsofaja: 3.2, chip: 3.0, chat: 3.4, tipos: 3.0 }[S];
+const PINK = "#FF4FA3", VIOLET = "#7A3CF0";
+function chip(t, t0, s, y, bgc, fg, size = 40) {
+  const p = seg(t, t0, t0 + 0.35, "Pop"); if (t < t0) return;
+  const lines = wrap(D, s, size, 800, W - 2 * SIDE - 60);
+  const h = lines.length * size * 1.2 + 44, w = Math.max(...lines.map(l => D.width(l, size, 800))) + 60;
+  D.alpha(clamp(p * 2), () => D.at(W / 2, y, lerp(0.7, 1, p), -0.02, () => {
+    D.rr(-w / 2, -h / 2, w, h, 26); D.fill(bgc);
+    lines.forEach((l, i) => D.txt(l, 0, -h / 2 + 22 + size * 0.6 + i * size * 1.2, size, fg, 800, T.font.ui, "center")); }));
+}
+MDNA.scene({ w: W, h: H, duration: DUR, alpha: true, render(t) {
+  D.g.clearRect(0, 0, W, H);
+  if (S === "titulo") {
+    const p = seg(t, 0.1, 0.55, "Pop"), out = seg(t, DUR - 0.35, DUR, "Launch");
+    D.alpha(clamp(p * 3) * (1 - out), () => D.at(W / 2, 330, lerp(0.6, 1, p), -0.05, () => {
+      D.rr(-430, -110, 860, 220, 28); D.fill(C.spark);
+      D.txt("TRUCOS DE BELLEZA", 0, -36, 74, C.ink, 900, T.font.ui, "center", 2);
+      D.txt("prematrimoniales", 0, 46, 82, C.ink, 400, T.font.display, "center"); }));
+    D.alpha(seg(t, 0.6, 0.9) * (1 - out), () => D.at(W / 2 + 250, 480, 1, 0.08, () => { D.rr(-150, -32, 300, 64, 32); D.fill("#FF5FA2"); D.txt("consejo " + N + " ✦", 0, 2, 32, "#fff", 800, T.font.ui, "center"); }));
+  }
+  if (S === "falsofaja") {   // sources: American Board of Cosmetic Surgery via GoodRx; Corewell Health; ABC13 (doctors on waist trainers)
+    stamp(D, t, 0.1, "FALSO", W / 2, 520, 150, RED, -0.12);
+    chip(t, 0.7, "La faja no quema grasa: lo que bajas es agua. Muy apretada cuesta respirar y da reflujo.", 790, VIOLET, "#fff", 40);
+  }
+  if (S === "chip") {   // "consejo N" chip in the channel colours, under the animated logo
+    const p = seg(t, 0.9, 1.25, "Pop"), out = seg(t, DUR - 0.3, DUR, "Launch");
+    D.alpha(clamp(p * 2) * (1 - out), () => D.at(W / 2, 880, lerp(0.6, 1, p), 0.05, () => { D.rr(-190, -40, 380, 80, 40); D.fill(PINK);
+      D.txt("consejo " + N + " ✦", 0, 3, 42, "#fff", 900, T.font.ui, "center"); }));
+  }
+  if (S === "falso") {
+    stamp(D, t, 0.1, "FALSO", W / 2, 520, 150, RED, -0.12);
+    chip(t, 0.7, "Sí sirve para la migraña crónica… pero lo pone un médico.", 760, C.cloud, C.ink, 42);
+  }
+  if (S === "stop") {
+    const p = seg(t, 0.05, 0.35, "Pop");
+    D.alpha(clamp(p * 2), () => D.at(W / 2, 560, lerp(1.8, 1, p), -0.1, () => {
+      D.g.beginPath(); D.g.arc(0, 0, 170, 0, 7); D.g.fillStyle = RED; D.g.fill();
+      D.txt("STOP", 0, 6, 96, "#fff", 900, T.font.ui, "center", 4); }));
+    chip(t, 0.6, "Son 31 puntos medidos en cabeza y cuello, no «unos pinchacitos». Solo con médico.", 860, C.cloud, C.ink, 40);
+  }
+  if (S === "chat") {   // a phone group chat from his (fictional) "amigis" recommending masks, slides up from the bottom
+    const up = seg(t, 0, 0.45, "Land"), out = seg(t, DUR - 0.35, DUR, "Launch"), x0 = 150, y0 = 900 + (1 - up) * 700 + out * 900, w = 780;
+    D.alpha(1 - out, () => {
+      D.rr(x0, y0, w, 760, 46); D.fill("#fff");
+      D.rr(x0, y0, w, 120, 46); D.fill(VIOLET); D.g.fillRect(x0, y0 + 70, w, 50);
+      D.txt("Las amigis 💅", x0 + 40, y0 + 62, 40, "#fff", 800, T.font.ui, "left");
+      const B = [["Vale", "La de arcilla si eres grasoso 💚"], ["Moni", "Gel para hidratar, amigui 💧"], ["Caro", "Y la de tela antes de la boda ✨"]];
+      B.forEach(([n, m], i) => { const p = seg(t, 0.5 + i * 0.55, 0.85 + i * 0.55, "Pop"), y = y0 + 170 + i * 190;
+        D.alpha(clamp(p * 2), () => D.at(x0 + 40, y + (1 - p) * 30, 1, 0, () => {
+          D.txt(n, 10, 0, 28, PINK, 800, T.font.ui, "left", 0, "top");
+          const tw = Math.min(w - 120, D.width(m, 38, 600) + 50); D.rr(0, 40, tw, 90, 36); D.fill("#F1E8FF");
+          D.txt(m, 25, 85, 38, "#2A1050", 600, T.font.ui, "left"); })); });
+    });
+  }
+  if (S === "tipos") {   // sources: Skin Type Solutions (dermatologist-run) and US Dermatology Partners on mask types by skin type
+    chip(t, 0.1, "Arcilla: piel grasa · Gel o crema hidratante: piel seca · Tela: hidratación rápida", 1180, VIOLET, "#fff", 40);
+  }
+}});
+</script>

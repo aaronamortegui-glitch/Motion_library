@@ -28,7 +28,7 @@ var SSL = (function () {
     // ---------------------------------------------------------------- backgrounds (full frame, at the bottom of the comp)
     function background(comp, kind, o) {
         o = o || {};
-        var organic = { network: network, blobs: blobs, mesh: mesh, glass: glassBG };
+        var organic = { network: network, blobs: blobs, mesh: mesh, glass: glassBG, repeat: repeat };
         if (organic[kind]) { var Lo = organic[kind](comp, o); Lo.moveToEnd(); Lo.comment = "SS background: " + kind; if (o.t !== undefined) Lo.inPoint = o.t; return Lo; }
         var cols = o.colors && o.colors.length ? o.colors : DEF, W = comp.width, H = comp.height, speed = o.speed === undefined ? 1 : o.speed;
         var name = uniqueName(comp, "BG · " + kind), L;
@@ -361,6 +361,42 @@ var SSL = (function () {
         L.comment = "SS look: " + kind;
         return L.name;
     }
-    return { backgrounds: ["stripes", "dots", "grid", "gradient", "liquid", "topo", "network", "blobs", "mesh", "glass"], glassCard: glassCard, glassPane: glassPane, BLOB_FN: BLOB_FN, looks: ["tritone", "duotone", "vignette", "grain", "scanlines", "letterbox", "dust", "embers", "snow"],
+    // Repeat: one product (o.layer) or a word (o.text) tiled in a brick repeat, turned to a diagonal (o.angle) and drifting
+    // sideways on a flat colour (pattern wallpaper, as on packaging and merch). Colours: [plate, word]. The tile is its own
+    // comp ("BG · repeat tile"): edit it and the whole wall follows.
+    function repeat(comp, o) {
+        var cols = o.colors && o.colors.length ? o.colors : DEF, W = comp.width, H = comp.height, F = 1 / comp.frameDuration;
+        var name = uniqueName(comp, "BG · repeat"), src = o.layer ? comp.layer(o.layer) : null, cw, ch;
+        if (src) { var r = src.sourceRectAtTime(o.t || 0, false), s = src.property("ADBE Transform Group").property("ADBE Scale").value[0] / 100; cw = Math.round(r.width * s * 1.35); ch = Math.round(r.height * s * 1.25); }
+        else { cw = Math.round(H * 0.42); ch = Math.round(H * 0.16); }
+        var TC = app.project.items.addComp(name + " tile", Math.max(cw, 8), Math.max(ch, 8), 1, comp.duration, F);
+        if (src) {
+            src.copyToComp(TC); var C = TC.layer(1), cr = C.sourceRectAtTime(0, false), CT = C.property("ADBE Transform Group");
+            CT.property("ADBE Anchor Point").setValue([cr.left + cr.width / 2, cr.top + cr.height / 2]); CT.property("ADBE Position").setValue([cw / 2, ch / 2]);
+            CT.property("ADBE Rotate Z").setValue(0);
+        } else {   // a word: the tile is sized to the word, with a gap of one cap height around it
+            var Tx = TC.layers.addText(o.text || "repeat"), td = Tx.property("ADBE Text Properties").property("ADBE Text Document"), d = td.value;
+            d.resetCharStyle(); d.fontSize = Math.round(H * (o.size || 0.12)); d.applyFill = true; d.fillColor = colorAt(cols, 1); d.justification = ParagraphJustification.CENTER_JUSTIFY;
+            var fl = [].concat(o.font || [], ["InterTight-Bold", "Arial-BoldMT"]);
+            for (var fi = 0; fi < fl.length; fi++) { try { if (app.fonts.getFontsByPostScriptName(fl[fi]).length) { d.font = fl[fi]; break; } } catch (ef) { d.font = fl[fi]; break; } }
+            td.setValue(d);
+            var tr = Tx.sourceRectAtTime(0, false);
+            cw = Math.round(tr.width + tr.height * 1.2); ch = Math.round(tr.height * 1.9); TC.width = cw; TC.height = ch;
+            var TT = Tx.property("ADBE Transform Group");
+            TT.property("ADBE Anchor Point").setValue([tr.left + tr.width / 2, tr.top + tr.height / 2]); TT.property("ADBE Position").setValue([cw / 2, ch / 2]);
+        }
+        var L = comp.layers.add(TC); L.name = name;
+        var k = Math.ceil(Math.sqrt(W * W + H * H) * 1.15 / Math.min(cw, ch) * 100);   // covers the frame at any angle
+        var mt = fx(L, "ADBE Tile", "SS Repeat");
+        mt.property(4).setValue(Math.min(k, 3000)); mt.property(5).setValue(Math.min(k, 3000));
+        mt.property(7).setValue(180); mt.property(8).setValue(1);   // phase 180 + horizontal phase shift: brick rows
+        mt.property(1).expression = 'value + [' + (o.speed === undefined ? 60 : o.speed) + ' * time, 0];';
+        L.property("ADBE Transform Group").property("ADBE Position").setValue([W / 2, H / 2]);
+        L.property("ADBE Transform Group").property("ADBE Rotate Z").setValue(o.angle === undefined ? -30 : o.angle);
+        var B = TC.layers.addSolid(colorAt(cols, 0), "plate", TC.width, TC.height, 1); B.moveToEnd();   // the plate repeats with the tile: one layer in the main comp
+        if (src && o.hide !== false) src.enabled = false;   // the original stays as the source, hidden
+        return L;
+    }
+    return { backgrounds: ["stripes", "dots", "grid", "gradient", "liquid", "topo", "network", "blobs", "mesh", "glass", "repeat"], glassCard: glassCard, glassPane: glassPane, BLOB_FN: BLOB_FN, looks: ["tritone", "duotone", "vignette", "grain", "scanlines", "letterbox", "dust", "embers", "snow"],
              background: background, longShadow: longShadow, glitch: glitch, look: look };
 })();

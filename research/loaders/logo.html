@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Motion DNA · logo motion</title>
+<style>
+  /* The Motion DNA mark, exact shape (assets/brand/motion_dna_mark_parts.svg), animated through its pieces' centre
+     lines (assets/brand/motion_dna_mark_centerlines.json): a stroke along each centre line is the matte that reveals or
+     hides the exact piece, as the logo manual's Stroke build does. Rules from the manual: one colour (Spark on Pine),
+     no glow, no stretch, no recolour; strands climb (Surge, staggered), lines snap across (Land), the arrow lands last
+     (Surge) and kicks forward (Launch → Land); on hold the mark breathes (±0.8°). Open through a local server. */
+  @font-face { font-family: 'Inter Tight'; src: url('../../assets/fonts/InterTight[wght].ttf') format('truetype'); font-weight: 100 900; }
+  @font-face { font-family: 'Instrument Serif'; font-style: italic; src: url('../../assets/fonts/InstrumentSerif-Italic.ttf') format('truetype'); }
+  html, body { margin: 0; background: #0A211F; color: #F7F9F2; font-family: 'Inter Tight', system-ui, sans-serif; }
+  header { padding: 40px 48px 8px; display: flex; justify-content: space-between; align-items: end; gap: 20px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 44px; letter-spacing: -0.02em; } h1 em { font-family: 'Instrument Serif', serif; font-weight: 400; color: #D8FF85; }
+  header p { margin: 6px 0 0; color: #9FD8C2; max-width: 860px; }
+  label { font-weight: 600; font-size: 14px; display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; padding: 24px 48px 48px; }
+  .card { background: #0E2B27; border: 1px solid #174A46; border-radius: 22px; padding: 18px 20px 20px; }
+  .big { width: 200px; height: 217px; display: block; margin: 8px auto 14px; overflow: visible; }
+  .bar { display: flex; align-items: center; gap: 7px; background: #1E2120; border-radius: 10px; padding: 9px 12px; font: 700 14px 'Inter Tight', sans-serif; color: #EDEFEA; }
+  .bar svg { width: 20px; height: 22px; flex: none; overflow: visible; }
+  .bar .pill { margin-left: 6px; font-size: 11px; color: #D8FF85; border: 1px solid rgba(216,255,133,.5); border-radius: 11px; padding: 2px 9px; }
+  h2 { margin: 14px 0 4px; font-size: 20px; } .num { font-size: 13px; color: #9FD8C2; }
+  .meta { font-size: 13px; color: #9FD8C2; margin: 0 0 6px; } .use { font-size: 14px; margin: 0; line-height: 1.4; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Motion DNA <em>logo motion</em></h1><p>The exact mark from the logo manual, never redrawn. Each strand is revealed or hidden along its own centre line, so the logo can draw itself on, run a loader through the helix, or rewrite itself, while its shape stays the same.</p></div>
+  <label><input type="checkbox" id="busy" checked> Agent working</label>
+</header>
+<main id="grid"></main>
+<script>
+const CURVES = { Land: [0.12, 0.9, 0.28, 1], Launch: [0.55, 0, 0.9, 0.6], Surge: [0.7, 0, 0.3, 1], Cruise: [0.5, 0, 0.15, 1], Ramp: [0.87, 0, 0.13, 1] };
+function bezier(x1, y1, x2, y2) { const A = (a, b) => 1 - 3 * b + 3 * a, B = (a, b) => 3 * b - 6 * a, Cc = a => 3 * a;
+  const f = (t, a, b) => ((A(a, b) * t + B(a, b)) * t + Cc(a)) * t, d = (t, a, b) => 3 * A(a, b) * t * t + 2 * B(a, b) * t + Cc(a);
+  return x => { if (x <= 0) return 0; if (x >= 1) return 1; let t = x; for (let i = 0; i < 8; i++) { const s = d(t, x1, x2); if (Math.abs(s) < 1e-6) break; t -= (f(t, x1, x2) - x) / s; } return f(t, y1, y2); }; }
+const E = {}; for (const k in CURVES) E[k] = bezier(...CURVES[k]);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a, b, p) => a + (b - a) * p, fr = x => x - Math.floor(x);
+const seg = (t, a, b, e = "Cruise") => E[e](clamp((t - a) / (b - a)));
+const NS = "http://www.w3.org/2000/svg", DIR = [0.33, -0.94];
+
+// ---------- one animated mark: the exact pieces + a matte per strand along its centre line ----------
+function makeMark(host, partsSvg, CL, cls) {
+  host.innerHTML = partsSvg; const svg = host.querySelector("svg"); svg.removeAttribute("width"); svg.removeAttribute("height"); if (cls) svg.classList.add(cls);
+  svg.querySelectorAll("path").forEach(p => p.setAttribute("fill", "#D8FF85"));
+  const root = document.createElementNS(NS, "g"), defs = document.createElementNS(NS, "defs");
+  [...svg.childNodes].forEach(n => root.appendChild(n)); svg.appendChild(defs); svg.appendChild(root);
+  const uid = Math.random().toString(36).slice(2), byId = id => svg.querySelector(`[id="${id}"]`);
+  const strands = ["strand 1", "strand 2", "strand 3"].filter(id => CL.pieces[id]).sort((a, b) => CL.pieces[b].points[0][1] - CL.pieces[a].points[0][1]);
+  // each strand: a mask = (white stroke along the centre line, revealed from the start) minus (a black gap stroke)
+  const mattes = strands.map((id, i) => {
+    const P = CL.pieces[id], d = "M" + P.points.map(p => p.join(" ")).join(" L"), w = P.halfWidth * 2 + 14;
+    const m = document.createElementNS(NS, "mask"); m.id = `m${uid}${i}`; m.setAttribute("maskUnits", "userSpaceOnUse");
+    const vb = CL.viewBox; m.setAttribute("x", vb[0] - 100); m.setAttribute("y", vb[1] - 100); m.setAttribute("width", vb[2] + 200); m.setAttribute("height", vb[3] + 200);
+    const show = document.createElementNS(NS, "path"), gap = document.createElementNS(NS, "path");
+    for (const [el, col, extra] of [[show, "#fff", 0], [gap, "#000", 6]]) { el.setAttribute("d", d); el.setAttribute("fill", "none"); el.setAttribute("stroke", col);
+      el.setAttribute("stroke-width", w + extra); el.setAttribute("stroke-linecap", "butt"); el.setAttribute("stroke-linejoin", "round"); el.setAttribute("pathLength", "1"); m.appendChild(el); }
+    defs.appendChild(m); const g = byId(id); g.setAttribute("mask", `url(#${m.id})`);
+    return { g, show, gap, len: P.length };
+  });
+  const rungs = [...svg.querySelectorAll('g[id^="line"]')].sort((a, b) => b.getBBox().y - a.getBBox().y), arrow = byId("arrow 11");
+  const cache = new Map(), box = el => { if (!cache.has(el)) { const b = el.getBBox(); cache.set(el, { cx: b.x + b.width / 2, cy: b.y + b.height / 2, w: b.width, h: b.height }); } return cache.get(el); };
+  const vb = svg.viewBox.baseVal, center = [vb.x + vb.width / 2, vb.y + vb.height / 2];
+  return {
+    // reveal [from, to] of a strand along its centre line (0..1); gap: a hidden window [g0, g1]
+    strand(i, from = 0, to = 1, g0 = 0, g1 = 0) { const s = mattes[i]; if (!s) return;
+      const a = clamp(from), b = clamp(to); s.show.setAttribute("stroke-dasharray", `0 ${a} ${Math.max(0, b - a)} 2`);
+      const ga = clamp(g0), gb = clamp(g1); s.gap.setAttribute("stroke-dasharray", gb > ga ? `0 ${ga} ${gb - ga} 2` : "0 2"); },
+    rung(i, p) { const el = rungs[i]; if (!el) return; const b = box(el), a = Math.atan2(b.h, b.w), L = Math.hypot(b.w, b.h) / 2, ax = b.cx - Math.cos(a) * L, ay = b.cy - Math.sin(a) * L, d = a * 180 / Math.PI;
+      el.style.opacity = p > 0.001 ? 1 : 0; el.setAttribute("transform", p >= 1 ? "" : `translate(${ax} ${ay}) rotate(${d}) scale(${Math.max(0.001, p)} 1) rotate(${-d}) translate(${-ax} ${-ay})`); },
+    arrow(back, kick) { const d = -back + kick; arrow.style.opacity = back > 69 ? 0 : 1; arrow.setAttribute("transform", `translate(${DIR[0] * d} ${DIR[1] * d})`); },
+    breathe(t, deg = 0.8, P = 5) { root.setAttribute("transform", `rotate(${Math.sin(t / P * Math.PI * 2) * deg} ${center[0]} ${center[1]})`); },
+    n: mattes.length, nr: rungs.length, lens: mattes.map(s => s.len),
+    whole() { for (let i = 0; i < this.n; i++) this.strand(i, 0, 1); for (let i = 0; i < this.nr; i++) this.rung(i, 1); this.arrow(0, 0); root.removeAttribute("transform"); },
+  };
+}
+// the manual's build at time u (s): strands climb, lines snap, the arrow lands and kicks
+function build(M, u) {
+  for (let i = 0; i < M.n; i++) M.strand(i, 0, seg(u, i * 0.2, i * 0.2 + 0.7, "Surge"));
+  for (let i = 0; i < M.nr; i++) M.rung(i, seg(u, 0.55 + i * 0.05, 0.88 + i * 0.05, "Land"));
+  M.arrow(70 * (1 - seg(u, 1.05, 1.5, "Surge")), 16 * seg(u, 1.5, 1.62, "Launch") * (1 - seg(u, 1.62, 1.95, "Land")));
+}
+
+// ---------- the proposals ----------
+const PROPOSALS = [
+  { name: "Build on open", meta: "The manual's Stroke build · strands draw along their centre lines (Surge) · lines snap (Land) · arrow lands and kicks · 1.95 s, then breathes",
+    use: "Exactly the logo manual's sequence, now with each strand really drawn along its own path instead of faded. Replays every 5 s here.",
+    pose(M, t) { M.whole(); const u = fr(t / 5) * 5; build(M, u); if (u > 1.95) M.breathe(u - 1.95); } },
+  { name: "Working: the helix is written", meta: "A gap runs up the three strands in turn (Ramp) · the arrow kicks when it arrives · 1.8 s loop · at rest: breathe",
+    use: "The whole mark stays, and a short opening travels through the strands from the bottom-left tip to the arrow, like a cursor writing the helix; the arrow kicks forward at the end.",
+    pose(M, t, busy) { M.whole(); M.breathe(t); if (!busy) return; const u = fr(t / 1.8), tot = M.lens.reduce((a, b) => a + b, 0), pos = E.Ramp(clamp(u / 0.82)) * (tot + 110);
+      let acc = 0; for (let i = 0; i < M.n; i++) { const L = M.lens[i], a = (pos - acc) / L; M.strand(i, 0, 1, a - 110 / L, a); acc += L; }
+      M.arrow(0, 16 * seg(u, 0.8, 0.88, "Launch") * (1 - seg(u, 0.88, 1, "Land"))); } },
+  { name: "Working: rewrite", meta: "The strands undraw from the tip (Launch) and draw back on (Surge), staggered · lines snap again · 2.4 s loop",
+    use: "The mark erases itself up the helix and writes itself again, piece by piece, as if the Agent were re-drawing it: the manual's build running as a loop.",
+    pose(M, t, busy) { M.whole(); if (!busy) { M.breathe(t); return; } const u = fr(t / 2.4) * 2.4;
+      if (u < 0.5) { for (let i = 0; i < M.n; i++) M.strand(i, seg(u, i * 0.08, i * 0.08 + 0.35, "Launch"), 1); for (let i = 0; i < M.nr; i++) M.rung(i, 1 - seg(u, 0.05 + i * 0.03, 0.2 + i * 0.03, "Launch")); M.arrow(70 * seg(u, 0.3, 0.5, "Launch"), 0); }
+      else build(M, u - 0.5); } },
+  { name: "Working: lines snap", meta: "The lines snap across again bottom → top (Launch out, Land in) · arrow kicks on arrival · 1.6 s loop",
+    use: "The quietest working state: strands still, the seven lines re-snap one after another up the helix, and the arrow kicks when they reach it.",
+    pose(M, t, busy) { M.whole(); M.breathe(t); if (!busy) return; const u = fr(t / 1.6);
+      for (let i = 0; i < M.nr; i++) { const a = 0.04 + i * 0.07; M.rung(i, u < a ? 1 : u < a + 0.08 ? 1 - seg(u, a, a + 0.08, "Launch") : seg(u, a + 0.08, a + 0.3, "Land")); }
+      const k = 0.04 + M.nr * 0.07 + 0.1; M.arrow(0, 16 * seg(u, k, k + 0.12, "Launch") * (1 - seg(u, k + 0.12, k + 0.42, "Land"))); } },
+];
+
+// ---------- the page ----------
+const grid = document.getElementById("grid"), MARKS = [];
+const get = url => new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open("GET", url); x.onload = () => ok(x.responseText); x.onerror = no; x.send(); });
+Promise.all([get("../../assets/brand/motion_dna_mark_parts.svg"), get("../../assets/brand/motion_dna_mark_centerlines.json")]).then(([svg, cl]) => {
+  const CL = JSON.parse(cl);
+  PROPOSALS.forEach((P, i) => {
+    const card = document.createElement("div"); card.className = "card";
+    card.innerHTML = `<div class="holder"></div><div class="bar"><span class="hdr"></span>Motion DNA <span class="pill">● MCP</span></div>
+      <h2><span class="num">0${i + 1}</span> ${P.name}</h2><p class="meta">${P.meta}</p><p class="use">${P.use}</p>`;
+    grid.appendChild(card);
+    MARKS.push([P, makeMark(card.querySelector(".holder"), svg, CL, "big")], [P, makeMark(card.querySelector(".hdr"), svg, CL, "")]);
+  });
+  requestAnimationFrame(loop);
+});
+const busyBox = document.getElementById("busy");
+function loop(now) { const t = now / 1000; for (const [P, M] of MARKS) P.pose(M, t, busyBox.checked); requestAnimationFrame(loop); }
+window.poseAt = (t, busy) => { for (const [P, M] of MARKS) P.pose(M, t, busy); };
+</script>
+</body>
+</html>

@@ -2,7 +2,8 @@
 // of layer — 1 title · 2 text (subtitle + body) · 3 shapes (the sample arrow as logo + chips) · 4 media (a card) —
 // every quadrant animated by SSP.applyPack with the style's own curve. Queues them into library/packs/<slug>.mp4 and
 // saves the project: render with aerender (bash tools/render_queue_aerender.sh), then bash tools/make_previews_stills.sh.
-// Run: bash tools/bridge.sh tools/pack_demos.jsx 300   (used by tools/rebuild_previews.sh)
+// Run: bash tools/bridge.sh tools/pack_demos.jsx 300   (used by tools/rebuild_previews.sh); one new style only: set
+// $.global.SS_PACKS = "slug" first (a job that sets it and includes this file)
 #include "ss_presets.jsx"
 (function () {
     var proj = app.project, W = 1280, H = 720, QW = 632, QH = 352, GAP = 16, D = 3.2, made = [];
@@ -46,6 +47,7 @@
     Folder(SS_ROOT + "/library/packs").create();
     for (var p = 0; p < packs.length; p++) {
         var pk = packs[p];
+        if ($.global.SS_PACKS && ("," + $.global.SS_PACKS + ",").indexOf("," + pk.slug + ",") < 0) continue;   // SS_PACKS = "slug,slug": only these styles
         var q1 = quad(pk, "Title", function (q) { text(q, pk.name, "display", 96, "cloud", [40, 200]); });
         var q2 = quad(pk, "Text", function (q) {
             text(q, pk.name.toUpperCase() + " STYLE", "ui", 22, "spark", [40, 120]);

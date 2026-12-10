@@ -1,0 +1,35 @@
+{
+ "reference": "pop-palette-grid",
+ "moves": [],
+ "curves": [],
+ "techniques": [],
+ "tones": [],
+ "style": {
+  "name": "Pop palette grid: personal-care brand sizzle (lilac base, five brights, oversized lowercase wordmark)",
+  "slug": "pop-palette-grid",
+  "energy": "dynamic",
+  "desc": "From reference: Pop palette grid: personal-care brand sizzle (lilac base, five brights, oversized lowercase wordmark)",
+  "stagger": 3,
+  "curve": "Nudge",
+  "roles": {
+   "title": {
+    "text": "Chars Pop"
+   },
+   "subtitle": {
+    "text": "Chars Pop"
+   },
+   "body": {
+    "text": "Chars Pop"
+   },
+   "shape": {
+    "motion": "Card Expand"
+   },
+   "media": {
+    "motion": "Card Expand"
+   },
+   "logo": {
+    "motion": "Scale Pop"
+   }
+  }
+ }
+}
