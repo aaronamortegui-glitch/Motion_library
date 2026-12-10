@@ -96,6 +96,7 @@ words only); the build, mix and render tools warn when one was skipped.
 | A new MCP tool | `tools/mcp/ss_motion_mcp.py` (`TOOLS_DEF`), documented in README |
 | A new curve or duration | `tokens/superside_motion_tokens.json` (bezier + AE influence/speed) |
 | A test video / case study | `media/<case>/` (specs + final assets), `docs/case-studies/<case>.md` (from `_TEMPLATE.md`), GIFs in `docs/examples/`, a section at the end of `README.md` |
+| A film driven by data (copy, legal, timing on words and bars, every format and region) | a film JSON (`library/films/film.schema.json`; example `library/films/example_launch.json`; a project's own in `media/<case>/film.json`), checked with `python tools/film.py check` and built with MCP `build_film`; a review note is a data edit there and a rebuild |
 | A handoff of a video project (so someone else, or Claude, can resume) | `tools/collect_project.jsx` into a git-ignored `media/<case>/handoff_<v>/` with `HANDOFF.md` (context, build chain, QA, pitfalls; `python tools/production.py report <case>` is its gates, rounds and QA record) and a `CLAUDE.md` pointing to it |
 | A reference analysis | `library/references/<slug>.json`, then CONTRIBUTING §8 (match, create the gaps, add a style) |
 | Outside material in a project (a sound, a stock clip, a generation, a VO made elsewhere) | the project's `credits.json` (written by `add_asset`, `import_media` with `credit`, `add_sound`, `mix_audio`…; by hand with MCP `credits` action `add`); run `credits` check before delivery |

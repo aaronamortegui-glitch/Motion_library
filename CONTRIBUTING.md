@@ -297,6 +297,12 @@ and why (`docs/animation-composer-map.md` or the behaviour's `avoid`).
 Add it to the MCP tool that builds it (`tools/mcp/ss_motion_mcp.py`: the enum and the description in `TOOLS_DEF`) and a call
 in `tools/test_mcp.py`. A new tool goes in `TOOLS_DEF` and the README tools table.
 
+**Films pick it up by themselves.** A film JSON (`build_film`) reads the kit's names from `library/kit.json` and
+`library/transitions.json`, so a new element, shape, transition or look is usable in films as soon as it is registered.
+Only a new *kind of thing* a film places (beyond bg, text, element, shape, transition, look, media, captions, audio)
+becomes a new film element type: a builder in `B` of `tools/ss_film.jsx`, its case in `resolve_element` of
+`tools/film.py`, the type in `library/films/film.schema.json`, and a known-answer case in `tools/test_film.py`.
+
 ### Step 6 · Preview it
 `NAMES="<name>" python tools/kit_gifs.py all` builds its preview comp through the same MCP call, renders it and writes
 `library/gifs/kit-<kind>/<slug>.gif` and `_md.png`. Look at the GIF: it is what people pick from.
