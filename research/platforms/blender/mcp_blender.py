@@ -128,6 +128,16 @@ def t_run_python(code, timeout_s=180):
 
 
 S, N, A = {"type": "string"}, {"type": "number"}, {"type": "array", "items": {"type": "string"}}
+def t_render_3d(spec_path, frames=None, still=None):
+    """Phase 8: the same background renderer as the After Effects server's render_3d (no open Blender needed)."""
+    sys.path.insert(0, str(HERE.parents[2] / "tools")); import blender3d
+    r = blender3d.render(spec_path, frames, still)
+    sp = json.loads(pathlib.Path(spec_path).read_text(encoding="utf-8"))
+    if sp.get("markers") and still is None:
+        r["pin_error_px"] = blender3d.pin_error(r["out"])["anchors"]
+    return json.dumps(r)
+
+
 TOOLS_DEF = [
     ("blender_status", t_status, "Is Blender listening? Version, file, scene, frame range, fps, resolution, camera, selection, Motion DNA presets and kit.", {}),
     ("list_objects", t_list_objects, "Objects of the open scene with type, Figma role (mdna_role), whether animated and selected.", {}),
@@ -140,6 +150,8 @@ TOOLS_DEF = [
     ("figma_animate", t_figma_animate, "Animate the imported Figma layers by role (title Chars Rise, subtitle Words Fade Up, media Blur In, shapes Wipe Reveal, body Fade Up, logo Scale Pop), staggered in reading order.", {"start": N, "stagger": N}),
     ("remove_animation", t_remove_animation, "Remove the animation from objects (names, or the selection).", {"objects": A}),
     ("render_frame", t_render_frame, "Render one frame (default: playhead) to a PNG at scale % (default 50) and return its path: look at it to check the work.", {"frame": N, "scale": N}),
+    ("render_3d", t_render_3d, "Phase 8: render a 3D scene spec (research/platforms/blender/mdna_3d.py: GLB or primitives, look-dev rig, materials, a camera rig on a token curve) in a background Blender, without touching the open one: RGBA frames, depth, one matte per anchored object and anchors.json (points fixed on objects: screen position per frame, depth, size, occlusion, and the camera in After Effects space). Bring it into AE with the motion-dna server's import_3d.",
+     {"spec_path": S, "frames": S, "still": N}, ["spec_path"]),
     ("run_python", t_run_python, "Advanced: run Python in the open Blender (bpy; M = mdna_blender; F = mdna_figma). Set `result` to return a value.", {"code": S, "timeout_s": N}, ["code"]),
 ]
 

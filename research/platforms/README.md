@@ -190,7 +190,7 @@ renders; its Blur In uses depth of field, so objects off the focus plane blur to
 | `kit_portable.json` | the 15 kit pieces both tools offer |
 | `figma/` | the Figma bridge: `read_frame.figma.js`, `figma_bridge.py`, its README |
 | `cavalry/` | `mdna_cavalry.js` (library), `mdna_figma.js` (importer), `Motion DNA.js` (panel), `install.py`, `demo_kit.js`, `tests/` (15 capability tests) |
-| `blender/` | `mdna_blender.py` (library), `mdna_figma.py` (importer), `motion_dna_addon.py` (panel + bridge), `mcp_blender.py` (MCP server), `install.py`, `fix_fonts.py`, `test_blender.py`, `test_kit.py`, `tests/` |
+| `blender/` | `mdna_3d.py` (phase 8: a scene JSON rendered in the background with anchors, depth and mattes; MCP `render_3d` here and in `motion-dna`), `mdna_blender.py` (library), `mdna_figma.py` (importer), `motion_dna_addon.py` (panel + bridge), `mcp_blender.py` (MCP server), `install.py`, `fix_fonts.py`, `test_blender.py`, `test_kit.py`, `tests/` |
 | `assets/curves/` | the token curve icons (both panels) |
 
 Git-ignored, made on each machine: `blender/out/`, `blender/fonts/`, `blender/bridge/`, `cavalry/out/`, `out/`.

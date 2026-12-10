@@ -325,5 +325,6 @@ technique|Styles|1-5||
 technique|Cut on the voice|1-5||voiceover
 technique|Stroke build|2-3|modern/elegant/technical|a filled logo or shape (SVG)
 technique|Sound pass|1-5||
+technique|3D with live labels|2-4|technical/modern/cinematic|a 3D model (GLB) or Blender
 # brands: slug|name|style|curve|energy|tones|rules  (read one with get_brand before animating for it; save notes with add_brand_note)
 brand|motion-dna|Motion DNA|Playful|Snap|3-4|playful/retro/bold|22

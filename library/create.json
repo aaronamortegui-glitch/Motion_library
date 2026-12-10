@@ -331,6 +331,7 @@
   }
  ],
  "technique_clips": [
+  "3d-with-live-labels",
   "cut-on-the-voice",
   "freeze-frame-kinetic-type",
   "hud-overlays",

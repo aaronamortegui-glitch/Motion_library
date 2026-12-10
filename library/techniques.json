@@ -90,6 +90,14 @@
    "how": "MCP add_sound (auto: reads the comp through tools/sound_events.jsx; or cues [{t, sfx}]); tools/sound_kit.py renders the WAV in headless Chrome. Hear the kit: tools/sound/kit.html. Run it when the animation is final and again after retiming; real music goes in with add_asset.",
    "ask": "Give this comp its sound effects.",
    "image": "techniques/sound-pass.png"
+  },
+  {
+   "name": "3D with live labels",
+   "what": "A 3D object or model in the shot (Blender render or a GLB in After Effects' Advanced 3D) with labels, dots and text that stay pinned to points on it as it turns and the camera moves. Labels stay live AE text; a matte hides them when they go behind the object.",
+   "how": "python tools/blender3d.py render scene.json (Blender in the background: look-dev rig, materials, token camera move, beauty + depth + per-object mattes + anchors.json), then tools/ss_3d.jsx SS3D.importRender + SS3D.pin (2D nulls and the matched 3D camera). For a GLB without Blender: SS3D.model (Advanced 3D, same camera moves).",
+   "ask": "Render this robot head turning in Blender and pin an ANTENNA · 1.45 m label to the antenna tip, hidden when it goes behind the head.",
+   "image": "techniques/3d-with-live-labels.png",
+   "tool": "render_3d"
   }
  ]
 }

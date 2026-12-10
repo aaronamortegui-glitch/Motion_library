@@ -22,7 +22,8 @@ import ss_ae_ops  # noqa: E402  project-level AE operations (KumoAE / MotionMaxx
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 TOOLS = ROOT / "tools"
-INBOX, OUTBOX = ROOT / "bridge" / "inbox", ROOT / "bridge" / "outbox"
+BRIDGE = pathlib.Path(os.environ["MDNA_BRIDGE"]) if os.environ.get("MDNA_BRIDGE") else ROOT / "bridge"   # a worktree: point at the clone AE polls
+INBOX, OUTBOX = BRIDGE / "inbox", BRIDGE / "outbox"
 IS_MAC = sys.platform == "darwin"
 AE_YEAR = re.compile(r"Adobe After Effects (20\d\d)")
 
@@ -106,6 +107,8 @@ def ensure_bridge():
         marker.unlink(missing_ok=True)
         raise RuntimeError("After Effects is not running. Open it (with the Motion DNA panel docked the bridge starts by itself).")
     if not marker.exists():
+        if os.environ.get("MDNA_BRIDGE"):   # this clone's bridge would watch its own folder, not MDNA_BRIDGE
+            raise RuntimeError(f"No bridge answers in {BRIDGE}: dock the Motion DNA panel in After Effects (it serves that clone's bridge)")
         start_bridge_script((TOOLS / "ss_bridge.jsx").as_posix())
         for _ in range(60):
             if marker.exists():
@@ -1309,6 +1312,74 @@ try {{ var it = app.project.importFile(new ImportOptions(new File({js(pathlib.Pa
 return L.name + " at " + {t}.toFixed(2) + " s for {dur} s ({fx['lib']}), layer " + L.index;""", includes=()) + f"\nRendered {mov}. Look at it with render_frame; add_sound gives it its sound."
 
 
+def _blender3d():
+    sys.path.insert(0, str(ROOT / "tools")); import blender3d
+    return blender3d
+
+
+def t_render_3d(spec=None, spec_path=None, name=None, frames=None, still=None):
+    """Phase 8: a 3D scene rendered by Blender in the background (research/platforms/blender/mdna_3d.py)."""
+    lib = json.loads((ROOT / "library" / "3d.json").read_text(encoding="utf-8"))
+    if not spec and not spec_path:
+        return ("Look-dev presets (library/3d.json):\nrigs: " + "; ".join(f"{k} ({v['use']})" for k, v in lib["rigs"].items()) +
+                "\nmaterials: " + "; ".join(f"{k} ({v['use']})" for k, v in lib["materials"].items()) +
+                "\ncamera moves: " + "; ".join(f"{k} ({v['use']}, ease {v.get('ease')})" for k, v in lib["camera_moves"].items()) +
+                "\nanchor points: " + ", ".join(lib["anchor_points"]) + " or [x, y, z] in the object's own units (before size/scale; a GLB: the model's units). A point on the object's far side is hidden when the object turns in front of it (self_occlude, off for origin/center)." +
+                "\nSpec format: the docstring of research/platforms/blender/mdna_3d.py.")
+    b3 = _blender3d()
+    if spec:
+        slug = re.sub(r"[^a-z0-9]+", "-", (name or spec.get("name") or "shot").lower()).strip("-") or "shot"
+        d = ROOT / "renders" / "3d" / slug
+        d.mkdir(parents=True, exist_ok=True)
+        spec = dict(spec); spec.setdefault("out", ".")
+        spec_path = d / "scene.json"
+        spec_path.write_text(json.dumps(spec, indent=1), encoding="utf-8")
+    r = b3.render(spec_path, frames, still)
+    msg = (f"Rendered {r['frames']} frame(s) in {r['seconds']} s into {r['out']}\nanchors: {', '.join(r['anchors']) or 'none'}\n"
+           f"passes: {json.dumps(r['passes'])}\nNext: import_3d dir={json.dumps(r['out'])} (footage, anchor nulls, the matched camera, mattes) "
+           "and pins for the live layers.")
+    sp = json.loads(pathlib.Path(spec_path).read_text(encoding="utf-8"))
+    if sp.get("markers") and still is None:
+        pe = b3.pin_error(r["out"])["anchors"]
+        msg += "\npin error against the markers (px): " + "; ".join(f"{k} max {v['max_px']} mean {v['mean_px']}" for k, v in pe.items())
+    return msg
+
+
+def t_import_3d(dir, comp=None, name=None, start=0, camera=True, pins=None):
+    """Phase 8: a Blender 3D render into the comp with its anchors (2D and 3D nulls), matched camera and mattes; pins live layers."""
+    d = pathlib.Path(dir)
+    if not (d / "anchors.json").exists():
+        raise RuntimeError(f"No anchors.json in {d}: render it first with render_3d")
+    shot = name or d.name
+    body = COMP_JS + f"""var c = findComp({js(comp)});
+var R = SS3D.importRender(c, {js(d.resolve().as_posix())}, {{name: {js(shot)}, start: {float(start or 0)}, camera: {js(bool(camera))}}});
+var out = [R.layers.length + " layers for " + {js(shot)} + " (" + R.frames + " frames at " + R.fps + " fps" + (R.camera ? ", matched camera" : "") + ")"];
+var P = {js(pins or [])};
+for (var i = 0; i < P.length; i++) out.push(SS3D.pin(c, P[i].layer, {js(shot)}, P[i].anchor, P[i]));
+return out.join("\\n");"""
+    return run_jsx(body, includes=("ss_3d.jsx",)) + ("\nPin more layers with import_3d pins (or SS3D.pin in run_jsx); each pin is an expression with an "
+                                                     "\"Pin offset\" effect to drag. Look at it with render_frame.")
+
+
+def t_add_model(path, comp=None, name=None, move="static", ease=None, frames=None, start=0, angle=None, amount=None, distance=6,
+                height=1, azimuth=0, lens=50, target=None, scale_pct=None, env=True, camera=True):
+    """Phase 8: a GLB in After Effects' Advanced 3D renderer with a camera rig on a token curve."""
+    p = pathlib.Path(path)
+    if not p.exists():
+        raise RuntimeError(f"No file {p}")
+    o = {"name": name or p.stem, "move": move, "start": float(start or 0), "distance": distance, "height": height, "azimuth": azimuth,
+         "lens": lens, "env": bool(env), "camera": bool(camera)}
+    for k, v in (("ease", ease), ("frames", frames), ("angle", angle), ("amount", amount), ("target", target), ("scale_pct", scale_pct)):
+        if v is not None:
+            o[k] = v
+    if p.suffix.lower() == ".glb":
+        o["center"] = _blender3d().glb_center_blender(p)   # AE centres a model on its bounding box: put its origin back
+    body = COMP_JS + f"""var c = findComp({js(comp)});
+var R = SS3D.model(c, {js(p.resolve().as_posix())}, {js(o)});
+return R.layers.join(", ") + " · renderer " + R.renderer + " · model scale " + R.scale_pct.toFixed(3) + " %";"""
+    return run_jsx(body, includes=("ss_3d.jsx",)) + "\nThe comp now uses the Advanced 3D renderer (layer motion blur is off there). Look at it with render_frame."
+
+
 def t_record_screen(action="status", scene=None, comp=None, time_s=None):
     """OBS Studio through obs-websocket (tools/obs_record.py): start or stop a screen recording; stop imports it."""
     sys.path.insert(0, str(ROOT / "tools")); import obs_record
@@ -1490,6 +1561,16 @@ TOOLS_DEF = [
     ("add_fx", t_add_fx, "Effects made with open-source web libraries, rendered on this machine frame by frame (with alpha) and placed in the comp: confetti cannons and particle fireworks (tsParticles; add_shape confetti / fireworks are the native, editable versions), sparks (PixiJS), scribble (paper.js hand-drawn circle/underline/cross/arrow/box around a target layer), flow field (p5.js generative lines, background), living gradient (OGL, background), helix 3d (three.js: the DNA helix in 3D, or a glTF product turntable with opts.model), drop 3d (three.js + Rapier: 3D shapes rain and pile up). target = a layer the effect aims at (scribble draws around it, sparks and confetti burst from it). opts = the page's options (see the list), colors or brand for colours. Call with no kind to list them. Renders are cached, so the same call is instant the second time.",
      {"kind": {"type": "string"}, "comp": {"type": "string"}, "at_s": {"type": "number"}, "duration": {"type": "number"}, "target": {"type": "string"},
       "opts": {"type": "object"}, "colors": {"type": "array", "items": {"type": "string"}}, "brand": {"type": "string"}}),
+    ("render_3d", t_render_3d, "3D (phase 8): build and render a scene in Blender in the background (no Blender window): GLB models or primitives, a look-dev rig (studio, softbox, dramatic, flat), materials (matte, soft, gloss, metal, chrome, glass, frosted, emissive, keep), a camera rig moved on a token curve (static, push, dolly_in, dolly_out, orbit, truck, crane, reveal), objects keyed on token curves. Writes RGBA frames, depth and one matte per anchored object, and anchors: points fixed on objects (origin, center, top, bottom, front, left, right or [x,y,z]) with their screen position per frame (sub-pixel), depth, size, in-frame and occluded flags, plus the camera in After Effects space. spec = the scene (format: research/platforms/blender/mdna_3d.py; written to renders/3d/<name>/scene.json) or spec_path; frames = '1-12' to render part; still = one frame. With markers in the spec it also measures the pin error in px. Call with nothing to list the presets.",
+     {"spec": {"type": "object"}, "spec_path": {"type": "string"}, "name": {"type": "string"}, "frames": {"type": "string"}, "still": {"type": "integer"}}),
+    ("import_3d", t_import_3d, "3D (phase 8): bring a render_3d folder into a comp (default active, same aspect as the render): the frames, one 2D null per anchor ('<name> @<anchor>', with Depth, Radius and Visible), one 3D null per anchor and the matched camera ('<name> CAMERA', so 3D layers sit in the scene with its perspective), and the object mattes ('<name> MATTE <object>'). pins = [{layer, anchor, dx, dy, scale (grow with the object), hide (default true: hidden when off frame or occluded), mode: '2d' | '3d' (a 3D layer that faces the camera), behind: object (passes behind it through its matte)}]: the layers stay live text/shapes, their position follows by expression with a 'Pin offset' effect to drag.",
+     {"dir": {"type": "string"}, "comp": {"type": "string"}, "name": {"type": "string"}, "start": {"type": "number"}, "camera": {"type": "boolean"},
+      "pins": {"type": "array", "items": {"type": "object"}}}, ["dir"]),
+    ("add_model", t_add_model, "3D (phase 8): place a GLB/glTF/OBJ model in the comp with After Effects' Advanced 3D renderer (AE 2024+; the comp is switched to it), an environment light, and the library's camera rig on a token curve: move static | push | dolly_in | dolly_out | orbit (angle) | truck (amount m) | crane (amount m) | reveal, ease = a two-key token, frames, start (s), distance / height / azimuth / lens / target as in render_3d (metres; 1 m = 100 px). A GLB is placed with its own origin on the world origin (AE centres models on their bounds; this puts them back), at 1 m = 100 px, so the same rig in render_3d and here frames the model the same way. The rig is a null (orbit, truck) and its child camera (dolly, crane): two keys each, editable.",
+     {"path": {"type": "string"}, "comp": {"type": "string"}, "name": {"type": "string"}, "move": {"type": "string"}, "ease": {"type": "string"},
+      "frames": {"type": "integer"}, "start": {"type": "number"}, "angle": {"type": "number"}, "amount": {"type": "number"}, "distance": {"type": "number"},
+      "height": {"type": "number"}, "azimuth": {"type": "number"}, "lens": {"type": "number"}, "target": {"type": "array", "items": {"type": "number"}},
+      "scale_pct": {"type": "number"}, "env": {"type": "boolean"}, "camera": {"type": "boolean"}}, ["path"]),
     ("record_screen", t_record_screen, "Record the screen with OBS Studio, only when the user asks for a recording (OBS must be open with Tools > WebSocket Server Settings enabled): action status | start | stop | scenes; scene switches the OBS scene first. stop saves the recording and imports it into the comp (default: active) at time_s, for UI demos and tutorials.",
      {"action": {"type": "string", "enum": ["status", "start", "stop", "scenes"]}, "scene": {"type": "string"}, "comp": {"type": "string"}, "time_s": {"type": "number"}}),
     ("add_character", t_add_character, "A pixel character, ready to animate, built in After Effects from its file (library/characters/<slug>/character.json; default the-agent, The Agent robot): one crisp layer per emotion (neutral, happy, excited, curious, surprised, love, sad, focused, thinking, proposing, confused, proud, blink; the one asked for is on) and one per mouth shape. Give audio (a voice line, any format) and it is lipsynced: the mouth layers are keyed from the line's word timings (Rhubarb shapes A-H, X at rest) and the voice is added. The same character is drawn as editable pixel art in Figma (motion-adn, 11 · Characters; python tools/character_kit.py figma <slug>). Builds comp CHAR__<slug>; put it in a scene with a precomp layer.",
@@ -1563,7 +1644,7 @@ def tool_list():
 # A brand set to "Codex only" (brand.json "assistant_only": "codex") keeps Claude off its projects. While one is active
 # in After Effects the panel writes bridge/policy.json (it follows the open project) and every tool refuses a client
 # that is not Codex, library tools included: nothing of that client's work reaches Claude.
-POLICY = ROOT / "bridge" / "policy.json"
+POLICY = BRIDGE / "policy.json"   # the clone AE polls (MDNA_BRIDGE), where the panel writes it
 CLIENT = {"name": ""}   # from the initialize request: Codex says "codex-mcp-client", Claude Code "claude-code"
 
 

@@ -965,7 +965,7 @@ with our tokens; the numbers are theirs.
 - **Contact sheets that lied about the shape** → `snap.py` squeezed every frame into 640x360, so square and vertical
   templates looked distorted in the check → it now reads the scene size and tiles each frame at its own aspect.
 
-## 10. Other tools: Blender, Cavalry, Affinity (research/platforms)
+## 11. Other tools: Blender, Cavalry, Affinity (research/platforms)
 - **Porting presets one by one would not scale** → the AE engine's animation calls (SSM.animate, animateBezier,
   animateStops, animateRaw) are wrapped while each preset runs on a test solid, so every preset becomes data
   (`portable_presets.json`); each tool only needs an interpreter. 37 of 49 motion presets are fully portable.
@@ -980,3 +980,26 @@ with our tokens; the numbers are theirs.
   extension, `localhost:6768/sse`) runs on the free Starter licence and asks for approval in Cavalry the first time;
   Windows' `Get-NetTCPConnection` did not always list its port while it answered.
 - **Affinity** has an MCP server of its own (Settings › Model Context Protocol, `localhost:6767`), off by default.
+
+## 12. 3D: Blender in the background, anchors, GLB in Advanced 3D (phase 8)
+- **Labels pinned to a bounding-box centre drift** → an asymmetric object that turns moves its bbox centre even when
+  the point you meant does not (5.3 px at 960 wide on our robot head, about 10 px at 1080p) → anchors are fixed points
+  in the object's own space (`origin`, `center`, `top`, `front`… from the rest-pose bounds, or `[x, y, z]`), projected
+  with `world_to_camera_view` every frame. Measured against a rendered marker: 0.02 px mean, 0.06 px max.
+- **A lit marker biased the centroid by 0.4 px** (the key light whitened its top) and a red marker merged with the
+  robot's red antenna tip → markers are unlit magenta spheres (black base, magenta emission), excluded from mattes,
+  the GLB export and the bbox QA. A marker inside a solid object is invisible: test anchors sit in free space.
+- **Blender 5 compositor:** the tree is `scene.compositing_node_group` (a node group with a Group Output socket);
+  File Output wants `format.media_type = "IMAGE"` before `file_format`, items via `file_output_items.new(type, name)`,
+  and a `/` in an item name becomes `_`, so each pass folder gets its own File Output node.
+- **EEVEE has no Object Index pass** → per-object mattes come from Cryptomatte (`CompositorNodeCryptomatteV2`,
+  `matte_id` = comma-separated object names, output "Matte").
+- **GLB in AE (Advanced 3D, `ADBE Calder`)** reads 512 px per glTF metre and re-centres the model on its bounding-box
+  centre → `tools/blender3d.py glb_bounds` reads the GLB's own JSON chunk and `SS3D.model` offsets the layer by that
+  centre, so the model sits origin-true (probe silhouettes within 0.08 px of Blender's).
+- **Position is 3D-spatial even on a 2D layer** → `setSpatialTangentsAtKey` needs three values; `Scale` keys need
+  three values too (`[0,0,100]`, not `[0,0]`).
+- **A label on an object's own far side stayed visible** (the ray test skipped the anchor's own object) → the own
+  object hides its point when the ray crosses it well before the point (1 % of the distance, at least 2 cm); off for
+  `origin`/`center`, which sit inside the mesh. Known answer: a box turning 180° hides its front on 16 of 31 frames.
+- **Right-justified text already hangs left of its origin** → do not move its anchor to the right edge, or it jumps.

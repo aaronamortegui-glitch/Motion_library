@@ -29,7 +29,7 @@ and the Blender port (`platforms-beta`). They touch the same `TOOLS_DEF` block a
 | 5 | Film as data | One JSON per film (timing keys from words, beats and bars; positions as fractions of the content zone; copy and legal by region; brand tokens) built by a runtime into any format, so a review note is a data edit and a rebuild. Element types map onto our kit pieces; a new need becomes a new element type | later |
 | 6 | Kit pieces | Through CONTRIBUTING §11 (builder, kit.json, tags, MCP, GIF): shape portal transition, logo construction grid, torn-paper wipe, sentence cards (one word per shot), hold-and-swap fields, boxed social cut (film in a screen, karaoke captions, chapters, progress bar). Check ticker, sticker, strobe and iris against their quality first | in progress (own session) |
 | 7 | Craft | Infinite zoom chain native in AE; screen replacement inside generated footage (track + matte); a vector mascot rig (walk without foot slide, gestures, moods) with a lipsync score | later |
-| 8 | 3D | Blender in the background with look-dev presets, writing per-object anchors so AE text pins to 3D objects; GLB models in AE's Advanced 3D renderer | later (platforms branch) |
+| 8 | 3D | Blender in the background with look-dev presets, writing per-object anchors so AE text pins to 3D objects; GLB models in AE's Advanced 3D renderer | done (branch claude/phase8-3d-b0eac5): `render_3d`, `import_3d`, `add_model`; pin error 0.02 px mean / 0.13 px max in AE renders, GLB placement within 0.08 px |
 | 9 | Assets | Freesound CC0 search and download into the project, `credits.json` per project (source, author or model, prompt, license), keys kept in the OS keychain, never in chat | later |
 
 ## How each change is accepted

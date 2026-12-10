@@ -133,6 +133,7 @@ TECH = {
     "Cut on the voice": ([1, 5], [], ["voiceover"]),
     "Stroke build": ([2, 3], ["modern", "elegant", "technical"], ["a filled logo or shape (SVG)"]),
     "Sound pass": ([1, 5], [], []),
+    "3D with live labels": ([2, 4], ["technical", "modern", "cinematic"], ["a 3D model (GLB) or Blender"]),
 }
 
 CHANNELS = [("opacity", r"fade|opacity"), ("position", r"position"), ("scale", r"scale|zoom|squash"), ("rotation", r"rotat|spin"),
