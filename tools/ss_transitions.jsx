@@ -149,8 +149,164 @@ var SST = (function () {
         return m;
     }
 
+    // ---------------------------------------------------------------- portal and torn paper (edit devices)
+    // Reached as options of existing types: add(comp, "iris", t, {shape}) and add(comp, "wipe", t, {torn: true}).
+    function clearTransform(L) {   // a duplicate keeps keys and expressions: start its transform from rest
+        var ps = ["ADBE Anchor Point", "ADBE Position", "ADBE Scale", "ADBE Rotate Z", "ADBE Opacity"], T = L.property("ADBE Transform Group");
+        for (var i = 0; i < ps.length; i++) { var p = T.property(ps[i]); if (!p) continue; p.expression = ""; while (p.numKeys) p.removeKey(1); }
+        if (L.parent) L.parent = null;
+    }
+    function eachOp(group, match, fn) {   // every shape operator whose matchName starts with match, nested groups included
+        for (var i = group.numProperties; i >= 1; i--) {
+            var p = group.property(i);
+            if (p.matchName.indexOf(match) === 0) fn(p);
+            else if (p.numProperties !== undefined && p.propertyType !== PropertyType.PROPERTY) eachOp(p, match, fn);
+        }
+    }
+    function setMatte(L, M) {   // AE 2023+: a matte anywhere in the stack (hidden); older: the layer right above, legacy mode
+        if (typeof L.setTrackMatte === "function") { L.setTrackMatte(M, TrackMatteType.ALPHA); M.enabled = false; }
+        else { M.moveBefore(L); L.trackMatteType = TrackMatteType.ALPHA; }
+    }
+    function trNull(comp, label, t0, t1, o, bare) {   // bare: Progress only (the piece eases its own keys)
+        var ctrl = comp.layers.addNull(); ctrl.name = uniqueName(comp, "TR \u00B7 " + label);
+        var CT = ctrl.property("ADBE Transform Group");
+        CT.property("ADBE Anchor Point").setValue([0, 0]); CT.property("ADBE Position").setValue([comp.width / 2, comp.height / 2]);
+        var pr = control(ctrl, "ADBE Slider Control", "Progress").property(1);
+        pr.setValueAtTime(t0, 0); pr.setValueAtTime(t1, 100);
+        if (!bare) {
+            control(ctrl, "ADBE Slider Control", "Stagger", 0);
+            easeControl(ctrl, "Ease In", o.ease_in || "Surge");
+            easeControl(ctrl, "Ease Out", o.ease_out || o.ease_in || "Surge");
+        }
+        ctrl.enabled = false; ctrl.inPoint = t0;
+        return ctrl;
+    }
+    // a solid in Color 2 when no incoming layer is given: the piece then works as a solid transition
+    function incomingOr(comp, o, ctrlName, t0) {
+        if (o.incoming) { var L = comp.layer(o.incoming); if (!L) throw new Error("Layer not found: " + o.incoming); if (L.inPoint > t0) L.inPoint = t0; return L; }
+        var S = comp.layers.addSolid([1, 1, 1], ctrlName + " field", comp.width, comp.height, 1, comp.duration);
+        S.property("ADBE Effect Parade").addProperty("ADBE Fill").property("ADBE Fill-0002").expression = 'thisComp.layer("' + ctrlName + '").effect("Color 2")("Color")';
+        S.inPoint = t0;
+        return S;
+    }
+
+    // Shape portal (iris with a shape): the next scene grows inside a shape (any shape layer: a logo outline, a product mark; default an arch)
+    // over the outgoing shot, a thin edge line riding its outline, and owns the whole frame at t. Options: incoming
+    // (layer), shape (shape layer name, its fills make the opening; true = the default arch), position ([x, y], default centre), dur / duration,
+    // ease_in (token), edge (line width, 4), colors [edge, field when no incoming], rot (degrees turned while growing).
+    function portal(comp, t, o) {
+        var W = comp.width, H = comp.height, fps = 1 / comp.frameDuration, D = Math.sqrt(W * W + H * H);
+        var d = o.duration || durSeconds(o.dur || "Sweep", fps), t0 = t - d;
+        var cols = o.colors && o.colors.length ? o.colors : ["#D8FF85", "#174A46"];
+        var ctrl = trNull(comp, o.name || "portal", t0, t, o), n = ctrl.name;
+        control(ctrl, "ADBE Color Control", "Color 1", rgb(cols[0]));
+        control(ctrl, "ADBE Color Control", "Color 2", rgb(cols[1 % cols.length]));
+        control(ctrl, "ADBE Slider Control", "Edge", o.edge === undefined ? 4 : o.edge);
+        var IN = incomingOr(comp, o, n, t0), M;
+        if (o.shape && o.shape !== true) {
+            var S0 = comp.layer(o.shape); if (!S0) throw new Error("Shape layer not found: " + o.shape);
+            M = S0.duplicate(); clearTransform(M); M.inPoint = t0;
+            if (S0.outPoint > t0 && S0.inPoint < t0) S0.outPoint = t0;   // the shape becomes the opening: the original stops where the portal starts
+        } else {   // the default opening: an arch
+            M = comp.layers.addShape();
+            var a = H * 0.11, hh = H * 0.3, ya = -hh / 2 + a, k = a * 0.5523, sh = new Shape();
+            sh.vertices = [[-a, hh / 2], [-a, ya], [0, ya - a], [a, ya], [a, hh / 2]];
+            sh.inTangents = [[0, 0], [0, 0], [-k, 0], [0, -k], [0, 0]]; sh.outTangents = [[0, 0], [0, -k], [k, 0], [0, 0], [0, 0]]; sh.closed = true;
+            var ga = M.property("ADBE Root Vectors Group").addProperty("ADBE Vector Group"); ga.name = "arch";
+            ga.property("ADBE Vectors Group").addProperty("ADBE Vector Shape - Group").property("ADBE Vector Shape").setValue(sh);
+            ga.property("ADBE Vectors Group").addProperty("ADBE Vector Graphic - Fill");
+        }
+        M.name = n + " matte";
+        var r = M.sourceRectAtTime(t0, false), MT = M.property("ADBE Transform Group"), m0 = Math.max(Math.min(r.width, r.height), 1);
+        MT.property("ADBE Anchor Point").setValue([r.left + r.width / 2, r.top + r.height / 2]);
+        MT.property("ADBE Position").setValue(o.position || [W / 2, H / 2]);
+        // owns the frame at t: the shape ends ~1.6 frame diagonals across its narrow side, and a full-frame cover switches on at P = 1
+        var end = 100 * 1.6 * D / m0;
+        control(ctrl, "ADBE Slider Control", "End scale", end);
+        var pre = prelude(n, 0, 0);
+        // grows evenly in log space: a small mark, its own size around the middle, then past the frame
+        MT.property("ADBE Scale").expression = pre + 'var e = bz(P, EI), en = C.effect("End scale")("Slider"), s = e <= 0 ? 0 : 8 * Math.pow(en / 8, e); [s, s];';
+        if (o.rot) MT.property("ADBE Rotate Z").expression = pre + (o.rot) + ' * (bz(P, EI) - 1);';
+        M.property("ADBE Root Vectors Group").addProperty("ADBE Vector Graphic - Fill");   // an outline-only shape still opens (above the cover: it fills the shape only)
+        var cover = M.property("ADBE Root Vectors Group").addProperty("ADBE Vector Group"); cover.name = "cover at t";
+        var cr = cover.property("ADBE Vectors Group").addProperty("ADBE Vector Shape - Rect"); cr.property("ADBE Vector Rect Size").setValue([100000, 100000]);
+        cover.property("ADBE Vectors Group").addProperty("ADBE Vector Graphic - Fill");
+        cover = M.property("ADBE Root Vectors Group").property("cover at t");
+        cover.property("ADBE Vector Transform Group").property("ADBE Vector Group Opacity").expression = 'thisComp.layer("' + n + '").effect("Progress")("Slider") >= 99.9 ? 100 : 0;';
+        // the edge line: the same outline, stroked, no fill, riding the growing shape
+        var E = M.duplicate(); E.name = n + " edge";
+        E.property("ADBE Root Vectors Group").property("cover at t").remove();
+        eachOp(E.property("ADBE Root Vectors Group"), "ADBE Vector Graphic - Fill", function (p) { p.enabled = false; });
+        eachOp(E.property("ADBE Root Vectors Group"), "ADBE Vector Graphic - Stroke", function (p) { p.enabled = false; });
+        var st = E.property("ADBE Root Vectors Group").addProperty("ADBE Vector Graphic - Stroke");
+        st.property("ADBE Vector Stroke Color").expression = 'thisComp.layer("' + n + '").effect("Color 1")("Color")';
+        st.property("ADBE Vector Stroke Width").expression = 'var s = Math.max(transform.scale[0], 0.01); thisComp.layer("' + n + '").effect("Edge")("Slider") * 100 / s;';
+        E.property("ADBE Transform Group").property("ADBE Opacity").expression = 'var P = thisComp.layer("' + n + '").effect("Progress")("Slider") / 100; P >= 0.999 ? 0 : 100 * Math.min(1, (1 - P) / 0.25);';
+        setMatte(IN, M);
+        M.outPoint = IN.outPoint; E.inPoint = t0; E.outPoint = t + comp.frameDuration;
+        E.moveBefore(typeof IN.setTrackMatte === "function" ? IN : M);   // legacy mattes: the edge goes above the matte, never between it and IN
+        M.comment = E.comment = "SS transition: portal (" + n + ")";
+        ctrl.outPoint = t + comp.frameDuration; ctrl.moveToBeginning();
+        return ctrl;
+    }
+
+    // Torn paper (wipe with torn: true): a sheet with a ragged, white-fibred edge slides in over 4/12 s (on twos at 12 fps by default) and owns
+    // the frame at t; the next scene is printed on it (incoming) or it is a colour sheet (Color 1). Options: incoming,
+    // angle (0 = from the left), duration (s; or dur = a duration token; default 4/12), steps (12; 0 = smooth), colors [sheet, fibre], seed, out.
+    function torn(comp, t, o) {
+        var W = comp.width, H = comp.height, fps = 1 / comp.frameDuration, D = Math.ceil(Math.sqrt(W * W + H * H)) + 40;
+        var d = o.duration || (o.dur ? durSeconds(o.dur, fps) : 4 / 12), t0 = t - d, cols = o.colors && o.colors.length ? o.colors : ["#D8FF85", "#F4EFE6"];
+        var ctrl = trNull(comp, o.name || "torn paper", t0, t, o, true), n = ctrl.name;   // its Progress keys carry the ease (ease_in token)
+        var pr = ctrl.property("ADBE Effect Parade").property("Progress").property(1);
+        try { SSM.easeSegment(pr, 1, o.ease_in || "Surge"); } catch (e0) {}
+        control(ctrl, "ADBE Color Control", "Color 1", rgb(cols[0]));
+        control(ctrl, "ADBE Color Control", "Color 2", rgb(cols.length > 1 ? cols[1] : "#F4EFE6"));   // the fibre stays paper-white unless a second colour is given
+        control(ctrl, "ADBE Slider Control", "Steps fps", o.steps === undefined ? 12 : o.steps);
+        ctrl.property("ADBE Transform Group").property("ADBE Rotate Z").setValue(o.angle || 0);
+        // the ragged edge: a low wobble, a mid tear and fine fibres, seeded so a re-run matches
+        var seed = o.seed || 7, rs = seed;
+        function rnd() { rs = (rs * 9301 + 49297) % 233280; return rs / 233280 - 0.5; }
+        var pts = [], fib = [], half = D / 2 + 40;
+        for (var y = -half; y <= half; y += 11) {
+            var x = 26 * Math.sin(y / 140 + seed) + 12 * Math.sin(y / 37 + seed * 2) + 10 * rnd();
+            pts.push([x, y]); fib.push([x + 9 + 7 * Math.abs(rnd()) + 5 * Math.sin(y / 23), y]);
+        }
+        var back = -D - 120;
+        function sheet(name, edge, colorIdx) {
+            var S = comp.layers.addShape(); S.name = n + " " + name;
+            var v = [[back, -half]].concat(edge).concat([[back, half]]), sh = new Shape(); sh.vertices = v; sh.closed = true;
+            var g = S.property("ADBE Root Vectors Group").addProperty("ADBE Vector Group"); g.name = name;
+            g.property("ADBE Vectors Group").addProperty("ADBE Vector Shape - Group").property("ADBE Vector Shape").setValue(sh);
+            g.property("ADBE Vectors Group").addProperty("ADBE Vector Graphic - Fill").property("ADBE Vector Fill Color").expression = 'thisComp.layer("' + n + '").effect("Color ' + colorIdx + '")("Color")';
+            S.parent = ctrl;
+            var T = S.property("ADBE Transform Group"); T.property("ADBE Anchor Point").setValue([0, 0]); T.property("ADBE Rotate Z").setValue(0);
+            T.property("ADBE Position").expression = 'var C = thisComp.layer("' + n + '"), P = C.effect("Progress")("Slider"), st = C.effect("Steps fps")("Slider");\n' +
+                'if (st > 0 && P.numKeys > 0) { var t0 = P.key(1).time; P = P.valueAtTime(t0 + Math.round((time - t0) * st) / st); }\n' +
+                '// travel = the frame extent along the slide (the controller rotation), so every step lands on screen\n' +
+                'var an = degreesToRadians(C.transform.rotation), L = Math.abs(Math.cos(an)) * thisComp.width + Math.abs(Math.sin(an)) * thisComp.height;\n' +
+                '[-L / 2 - 80 + (L + 160) * Math.min(Math.max(P / 100, 0), 1), 0];'   // starts fully off frame (the torn edge reaches ~70 px);
+            S.inPoint = t0;
+            return S;
+        }
+        var F = sheet("fibre", fib, 2), SH = sheet("sheet", pts, 1);
+        var ds = F.property("ADBE Effect Parade").addProperty("ADBE Drop Shadow");
+        ds.property("ADBE Drop Shadow-0002").setValue(45); ds.property("ADBE Drop Shadow-0004").setValue(8); ds.property("ADBE Drop Shadow-0005").setValue(22);
+        ds.property("ADBE Drop Shadow-0003").expression = 'thisComp.layer("' + n + '").transform.rotation + 180;';
+        var out = o.out || comp.duration;
+        if (o.incoming) {
+            var IN = incomingOr(comp, o, n, t0);
+            setMatte(IN, SH); SH.outPoint = IN.outPoint; F.outPoint = IN.outPoint;
+            F.moveAfter(IN);
+        } else { SH.outPoint = out; F.outPoint = out; SH.moveBefore(F); }
+        F.comment = SH.comment = "SS transition: torn paper (" + n + ")";
+        ctrl.outPoint = Math.max(SH.outPoint, t + comp.frameDuration); ctrl.moveToBeginning();
+        return ctrl;
+    }
+
     function add(comp, type, t, o) {
         o = o || {};
+        if (type === "iris" && o.shape) return portal(comp, t, o);   // iris through any shape: the shape portal
+        if (type === "wipe" && o.torn) return torn(comp, t, o);       // wipe with a torn-paper edge
         for (var ct = 0; ct < CLIP_TYPES.length; ct++) if (CLIP_TYPES[ct] === type) return clip(comp, type, t, o);
         if (type === "wipe") { type = "bars"; o.count = 1; }
         if (type === "blinds") { type = "bars"; o.style = o.style || "grow"; o.count = o.count || 8; }
@@ -469,5 +625,5 @@ var SST = (function () {
         }
         throw new Error("Unknown transition recipe: " + name);
     }
-    return { types: TYPES, clipTypes: CLIP_TYPES, add: add, clip: clip, recipe: recipe, recipes: recipes };
+    return { types: TYPES, clipTypes: CLIP_TYPES, add: add, clip: clip, recipe: recipe, recipes: recipes, portal: portal, torn: torn };
 })();

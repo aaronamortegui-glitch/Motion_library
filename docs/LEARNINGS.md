@@ -121,6 +121,14 @@ From the MotionMaxxing X kit's gotchas (MIT, 2026-11-03), only what we had not m
   the bridge or the MCP call stops waiting (20+ text precomps, hundreds of shape groups, ~150 layers with expressions)
   → never re-run blindly: query the project (does the comp exist, how many layers), then continue from there; split
   big builds into stages of 30-55 s, and patch a small fix in place instead of rebuilding a scene.
+- **A shape that grows to "cover the frame" never quite does** (shape portal, 2026-12-09): a logo or an arch scaled up
+  leaves the corners or its concave parts open at the cut, however big the end scale → the matte also holds a
+  full-frame rectangle whose group opacity switches on at Progress 100, so the incoming scene owns the frame exactly at
+  t; keep the end scale modest (~1.6 frame diagonals across the shape's narrow side) or the growth is spent early.
+- **Track mattes from a script:** AE 2023+ `layer.setTrackMatte(matte, TrackMatteType.ALPHA)` takes a matte anywhere in
+  the stack (then hide the matte with `enabled = false`); older versions need the matte right above and
+  `trackMatteType` → `setMatte()` in tools/ss_transitions.jsx does both.
+- **Linear Wipe's angle** reveals from the side opposite the angle: 90° wipes in from the right, 270° from the left.
 
 ### Rendering
 - `aerender` **hangs** when the project contains layers with Animation Composer presets (the plugin waits for UI). Use the open AE's render queue: `tools/render_comps.jsx` / `tools/render_queue.jsx`.

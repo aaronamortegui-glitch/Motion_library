@@ -171,6 +171,10 @@ var SSTX = (function () {
     // Captions from word timings [{w, s, e}] (tools/vo_words.py) or cues: lines grouped by length and pauses, one text
     // layer per line. style: highlight (the spoken word in the accent colour) | karaoke (spoken words stay coloured)
     // | build (words appear as spoken) | pop (the spoken word grows and takes the accent) | word (one word at a time).
+    // Layout options (off by default): width (px; a wider line breaks in two when lines >= 2, then shrinks to fit),
+    // lines, anchor "bottom" (the caption grows upward from position), punct (also break after . , ! ? ; :),
+    // lead (s shown before the first word), enter true (a small scale pop on token curves; needs ss_presets.jsx),
+    // colorExpr {text, accent} (expressions that drive the colours, e.g. from a controller null).
     function captions(comp, words, o) {
         o = o || {};
         var W = comp.width, H = comp.height, size = o.size || Math.round(H * 0.055), maxChars = o.maxChars || 30, style = o.style || "highlight";
@@ -181,7 +185,8 @@ var SSTX = (function () {
         var maxWords = o.maxWords || 99, lines = [], cur = [], len = 0;
         for (var i = 0; i < words.length; i++) {
             var w = words[i], gap = cur.length ? w.s - cur[cur.length - 1].e : 0;
-            if (cur.length && (len + w.w.length + 1 > maxChars || cur.length >= maxWords || gap > (o.pause || 0.6))) {
+            var stop = o.punct && cur.length && /[.,!?;:]$/.test(cur[cur.length - 1].w);
+            if (cur.length && (stop || len + w.w.length + 1 > maxChars || cur.length >= maxWords || gap > (o.pause || 0.6))) {
                 var carry = [];
                 while (cur.length > 1 && SMALL.test(cur[cur.length - 1].w.replace(/[^\w\u00C0-\u017F]/g, "")) && gap <= (o.pause || 0.6)) carry.unshift(cur.pop());
                 lines.push(cur); cur = carry; len = 0; for (var q = 0; q < cur.length; q++) len += cur[q].w.length + 1;
@@ -200,8 +205,25 @@ var SSTX = (function () {
             d.justification = ParagraphJustification.CENTER_JUSTIFY; pp.setValue(d);
             T.name = "CAP · " + (l + 1) + " " + txt.join(" ").substr(0, 24);
             var r = T.sourceRectAtTime(0, false);
-            T.property("ADBE Transform Group").property("ADBE Position").setValue([pos[0], pos[1] - r.top - r.height / 2]);
-            T.inPoint = ln[0].s; T.outPoint = l + 1 < lines.length ? Math.min(lines[l + 1][0].s, ln[ln.length - 1].e + 0.6) : ln[ln.length - 1].e + 0.6;
+            if (o.width && style !== "word" && r.width > o.width) {   // too wide (word style shows one word at a time: no line fit): two lines first (when allowed), then a smaller size
+                if ((o.lines || 1) > 1 && txt.length > 1) {
+                    var cut = Math.ceil(txt.length / 2), d2 = pp.value; d2.text = txt.slice(0, cut).join(" ") + "\r" + txt.slice(cut).join(" ");
+                    try { d2.autoLeading = false; } catch (eL) {} d2.leading = Math.round(size * 1.18); pp.setValue(d2); r = T.sourceRectAtTime(0, false);
+                }
+                if (r.width > o.width) { var d3 = pp.value; d3.fontSize = Math.floor(size * o.width / r.width); try { d3.autoLeading = false; } catch (eL2) {} d3.leading = Math.round(d3.fontSize * 1.18); pp.setValue(d3); r = T.sourceRectAtTime(0, false); }
+            }
+            if (o.anchor === "bottom") {   // bottom-centre anchor: the caption grows upward from position
+                T.property("ADBE Transform Group").property("ADBE Anchor Point").expression = 'var r = sourceRectAtTime(time, false); [r.left + r.width / 2, r.top + r.height];';
+                T.property("ADBE Transform Group").property("ADBE Position").setValue(pos);
+            } else T.property("ADBE Transform Group").property("ADBE Position").setValue([pos[0], pos[1] - r.top - r.height / 2]);
+            if (o.colorExpr && o.colorExpr.text) {   // base colour from an expression (a range animator over the whole line)
+                var AB = T.property("ADBE Text Properties").property("ADBE Text Animators").addProperty("ADBE Text Animator"); AB.name = "SS Caption base";
+                AB.property("ADBE Text Animator Properties").addProperty("ADBE Text Fill Color");
+                AB = T.property("ADBE Text Properties").property("ADBE Text Animators").property("SS Caption base");
+                AB.property("ADBE Text Animator Properties").property("ADBE Text Fill Color").expression = o.colorExpr.text;
+                AB.property("ADBE Text Selectors").addProperty("ADBE Text Selector");
+            }
+            T.inPoint = Math.max(0, ln[0].s - (o.lead || 0)); T.outPoint = l + 1 < lines.length ? Math.min(lines[l + 1][0].s - (o.lead || 0), ln[ln.length - 1].e + 0.6) : ln[ln.length - 1].e + 0.6;
             var S = '[' + starts.join(",") + ']', E = '[' + ends.join(",") + ']';
             var idx = 'var S = ' + S + ', E = ' + E + ', cur = -1; for (var q = 0; q < S.length; q++) if (time >= S[q]) cur = q;\n';
             if (style === "word") {
@@ -213,6 +235,7 @@ var SSTX = (function () {
                 if (style === "build") An().property("ADBE Text Animator Properties").addProperty("ADBE Text Opacity").setValue(0);
                 else {
                     An().property("ADBE Text Animator Properties").addProperty("ADBE Text Fill Color").setValue(rgb(c.accent || "#D8FF85"));
+                    if (o.colorExpr && o.colorExpr.accent) An().property("ADBE Text Animator Properties").property("ADBE Text Fill Color").expression = o.colorExpr.accent;
                     if (style === "pop") An().property("ADBE Text Animator Properties").addProperty("ADBE Text Scale 3D").setValue([118, 118, 100]);
                 }
                 An().property("ADBE Text Selectors").addProperty("ADBE Text Expressible Selector");
@@ -234,8 +257,10 @@ var SSTX = (function () {
                 B.property("ADBE Transform Group").property("ADBE Opacity").setValue(o.boxOpacity || 70);
                 B.inPoint = T.inPoint; B.outPoint = T.outPoint; B.moveAfter(T); made.push(B);
             }
+            if (o.enter && typeof SSM !== "undefined") SSM.animate(T.property("ADBE Transform Group").property("ADBE Scale"), T.inPoint, [92, 92, 100], [100, 100, 100], "Blink", "Land", 1 / comp.frameDuration);
             made.push(T);
         }
+        if (o.layers) return made;
         return lines.length + " caption lines (" + style + ")";
     }
     function JSON_ARR(a) { var o = []; for (var i = 0; i < a.length; i++) o.push('"' + String(a[i]).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"'); return "[" + o.join(",") + "]"; }

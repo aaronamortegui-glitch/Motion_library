@@ -74,18 +74,18 @@ One click gives a whole comp an identity: each layer gets the preset of its role
 | <img src="../library/packs/tech.gif" width="260"><br>**Tech** · `medium`<br><sub>Data, AI, fintech, HUDs: decoding text, line draws and holographic flicker.</sub> | <img src="../library/packs/calm-modern.gif" width="260"><br>**Calm Modern** · `soft`<br><sub>Product and brand pieces: small travel, word-by-word text, quiet exits, no bounce.</sub> | <img src="../library/packs/editorial.gif" width="260"><br>**Editorial** · `medium`<br><sub>Brand systems, tech launches, type-led films: typing, snaps on the action, construction lines, clean ease-outs (Motion Style Map: Editorial).</sub> | <img src="../library/packs/storybook.gif" width="260"><br>**Storybook** · `soft`<br><sub>Warm product launches and character explainers: line-by-line rises, soft 3% overshoots, circular reveals (Motion Style Map: Warm editorial, Character).</sub> |
 | <img src="../library/packs/collage.gif" width="260"><br>**Collage** · `dynamic`<br><sub>Mixed media, cut-outs, archive and texture: whips through layers, hand-made boil on 3s, decoding type (Motion Style Map: Mixed media).</sub> |   |   |   |
 
-## The kit (201 pieces in 52 families)
+## The kit (207 pieces in 54 families)
 
 Built by Claude on the open comp through the MCP server, on the same token curves. One row per family: a still of its first piece and every variant by name (ask for any of them in the chat; `list_kit` shows energy and tones). Moving previews: hover a card in `library/index.html` or open *Agent › Library › Kit* in the panel.
 
-### Solid transitions (34)
+### Solid transitions (36)
 
 | | Family | Variants (ask for them by name) |
 |---|---|---|
-| <img src="../library/gifs/kit-transition/clean-wipe_md.png" width="160"> | **Wipes**<br><sub>Colour layers sweep across the cut.</sub><br><sub>`solid_transition(look="Clean Wipe")`</sub> | `Clean Wipe` · `Diagonal Wipe` · `Vertical Drop` · `Soft Wipe` · `Gradient Wipe` |
+| <img src="../library/gifs/kit-transition/clean-wipe_md.png" width="160"> | **Wipes**<br><sub>Colour layers sweep across the cut.</sub><br><sub>`solid_transition(look="Clean Wipe")`</sub> | `Clean Wipe` · `Diagonal Wipe` · `Vertical Drop` · `Soft Wipe` · `Gradient Wipe` · `Torn Paper` |
 | <img src="../library/gifs/kit-transition/slanted-bars_md.png" width="160"> | **Bands**<br><sub>Bars, blinds, stacks and interleaved strips.</sub><br><sub>`solid_transition(look="Slanted Bars")`</sub> | `Slanted Bars` · `Bar Cascade` · `Venetian Blinds` · `Shutter` · `Color Stack` · `Stack Rise` · `Zipper` · `Comb` |
 | <img src="../library/gifs/kit-transition/center-split_md.png" width="160"> | **Splits**<br><sub>The frame opens from the middle.</sub><br><sub>`solid_transition(look="Center Split")`</sub> | `Center Split` · `Horizon Split` |
-| <img src="../library/gifs/kit-transition/iris-pop_md.png" width="160"> | **Iris and shapes**<br><sub>Circles, rings and diamonds grow from a point.</sub><br><sub>`solid_transition(look="Iris Pop")`</sub> | `Iris Pop` · `Ring Burst` · `Corner Burst` · `Rainbow Rise` · `Diamond Reveal` |
+| <img src="../library/gifs/kit-transition/iris-pop_md.png" width="160"> | **Iris and shapes**<br><sub>Circles, rings and diamonds grow from a point.</sub><br><sub>`solid_transition(look="Iris Pop")`</sub> | `Iris Pop` · `Ring Burst` · `Corner Burst` · `Rainbow Rise` · `Diamond Reveal` · `Shape Portal` |
 | <img src="../library/gifs/kit-transition/pixel-grid_md.png" width="160"> | **Grids and dots**<br><sub>Cells and dots fill the frame in an order.</sub><br><sub>`solid_transition(look="Pixel Grid")`</sub> | `Pixel Grid` · `Grid Scatter` · `Grid Bloom` · `Dot Matrix` |
 | <img src="../library/gifs/kit-transition/fan-sweep_md.png" width="160"> | **Fans**<br><sub>Pie slices sweep round a corner or the centre.</sub><br><sub>`solid_transition(look="Fan Sweep")`</sub> | `Fan Sweep` · `Corner Fan` |
 | <img src="../library/gifs/kit-transition/liquid-wipe_md.png" width="160"> | **Liquid and ink**<br><sub>Living wavy edges and ink blooms.</sub><br><sub>`solid_transition(look="Liquid Wipe")`</sub> | `Liquid Wipe` · `Liquid Rise` · `Ink Drop` · `Ink Corner` |
@@ -102,7 +102,7 @@ Built by Claude on the open comp through the MCP server, on the same token curve
 | <img src="../library/gifs/kit-transition/camera-shake_md.png" width="160"> | **Shake, slices and glitch**<br><sub>Camera shake, sliced frames and an RGB glitch.</sub><br><sub>`solid_transition(look="Camera Shake")`</sub> | `Camera Shake` · `Slice Cut` · `Glitch Cut` |
 | <img src="../library/gifs/kit-gltransition/heartwipe_md.png" width="160"> | **Shader wipes**<br><sub>Shapes, patterns and noise reveal the next shot (gl-transitions shaders as luma mattes; 73 in all with gl_transition).</sub><br><sub>`gl_transition(name="HeartWipe", outgoing="…", incoming="…")`</sub> | `HeartWipe` · `StarWipe` · `FlowerWipe` · `Pinwheel` · `ClockWipe` · `PolkaDotsCurtain` · `Crosshatch` · `WindowBlinds` · `RadialWipe` · `PerlinDissolve` · `DoomMelt` · `UndulatingBurnOut` |
 
-### Elements (30)
+### Elements (34)
 
 | | Family | Variants (ask for them by name) |
 |---|---|---|
@@ -116,6 +116,8 @@ Built by Claude on the open comp through the MCP server, on the same token curve
 | <img src="../library/gifs/kit-element/media_md.png" width="160"> | **Media slot**<br><sub>A rounded slot that fits an image or a clip.</sub><br><sub>`add_element(kind="media", …)`</sub> | `media` |
 | <img src="../library/gifs/kit-element/glass-card_md.png" width="160"> | **Glass card**<br><sub>A smoky frosted card over a moving background.</sub><br><sub>`add_element(kind="glass_card", text=…, sub=…)`</sub> | `glass_card` |
 | <img src="../library/gifs/kit-element/end-card_md.png" width="160"> | **Logo close**<br><sub>Our logo built stroke by stroke (Motion DNA videos only).</sub><br><sub>`add_element(kind="end_card", text="Motion DNA", sub=tagline, style="horizontal"?)`</sub> | `end_card` |
+| <img src="../library/gifs/kit-element/swap-fields_md.png" width="160"> | **Edit devices**<br><sub>Cut-driven devices from studio reels: hold-and-swap fields, one-word sentence cards, a logo construction grid.</sub><br><sub>`add_element(kind="swap_fields", text="DNA", times=<cuts of audio_markers>, fields=[…], flash=true)`</sub> | `swap_fields` · `sentence_cards` · `logo_grid` |
+| <img src="../library/gifs/kit-element/social-box_md.png" width="160"> | **Social cut**<br><sub>A finished film boxed into 9:16, 4:5 and 1:1 with captions, chapters and a progress bar.</sub><br><sub>`resize_comp(mode="boxed", sizes=["9:16", "4:5", "1:1"], words=[[s, e, "word"], …], marks=[[t, "LABEL"], …])`</sub> | `social_box` |
 
 ### Shapes (42)
 
