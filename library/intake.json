@@ -50,6 +50,8 @@
 
     { "id": "tech_tracked_labels", "kind": "technique", "title": "Tracked labels", "ref": "Tracked labels", "domain": ["product_ad", "social"], "on_screen": ["footage"], "needs": ["footage"], "energy": [3, 4],
       "triggers": { "en": ["label", "labels", "callout", "tracking", "track", "follow", "point out", "features on"], "es": ["etiqueta", "etiquetas", "callout", "tracking", "seguir", "senalar", "destacar en el video"] }, "how": "techniques.json: Tracked labels" },
+    { "id": "tech_3d_live_labels", "kind": "technique", "title": "3D with live labels", "ref": "3D with live labels", "domain": ["product_ad", "tech", "brand"], "on_screen": ["3d", "kinetic_type"], "needs": [], "energy": [2, 4],
+      "triggers": { "en": ["3d", "3d model", "glb", "blender", "product turntable", "label the product", "callouts on a model", "orbit"], "es": ["3d", "modelo 3d", "glb", "blender", "producto girando", "etiquetas en el producto", "callouts en el modelo", "orbita"] }, "how": "render_3d + import_3d (Blender), or add_model (GLB in AE Advanced 3D)" },
     { "id": "tech_text_behind", "kind": "technique", "title": "Text behind people", "ref": "Text behind people", "domain": ["social", "brand"], "on_screen": ["footage", "kinetic_type"], "needs": ["footage"], "energy": [3, 5],
       "triggers": { "en": ["text behind", "behind the person", "behind people", "depth", "cut out"], "es": ["texto detras", "detras de la persona", "detras de las personas", "profundidad", "recorte"] }, "how": "text_behind tool" },
     { "id": "tech_speed_ramps", "kind": "technique", "title": "Speed ramps", "ref": "Speed ramps", "domain": ["social", "sport", "product_ad"], "on_screen": ["footage"], "needs": ["footage"], "energy": [4, 5],

@@ -2223,6 +2223,21 @@
     "footage",
     "tracks"
    ]
+  },
+  {
+   "name": "3D with live labels",
+   "energy": [
+    2,
+    4
+   ],
+   "tones": [
+    "technical",
+    "modern",
+    "cinematic"
+   ],
+   "needs": [
+    "a 3D model (GLB) or Blender"
+   ]
   }
  ]
 }

@@ -1,0 +1,14 @@
+{
+  "out": "../out/t18_self_occlusion",
+  "res": [480, 270], "fps": 30, "frames": [1, 31], "engine": "eevee", "samples": 1,
+  "rig": "flat", "background": null,
+  "objects": [
+    {"name": "Box", "type": "cube", "size": 1.0, "material": "matte",
+     "keys": [[1, {"rot": [0, 0, 0]}], [31, {"rot": [0, 0, 180]}]], "ease": "linear"}
+  ],
+  "camera": {"target": [0, 0, 0], "distance": 6, "height": 0.5, "azimuth": 0, "lens": 50, "move": "static"},
+  "anchors": [{"name": "front", "object": "Box", "point": "front"},
+              {"name": "back", "object": "Box", "point": [0, 0.5, 0]},
+              {"name": "center", "object": "Box", "point": "center"},
+              {"name": "front_no_self", "object": "Box", "point": "front", "self_occlude": false}]
+}

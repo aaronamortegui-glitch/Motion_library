@@ -27,6 +27,10 @@ animate keeps a profile that **learns from each review**, and everything it make
 
 ## What's new
 
+- **3D with live labels (phase 8):** `render_3d` renders a scene in Blender in the background (look-dev rigs and materials from `library/3d.json`, a camera move on our token curves; beauty, depth and per-object mattes with alpha) and writes each anchor's screen position per frame; `import_3d` brings it into AE with a null per anchor and the matched 3D camera, and pins live text to the object (0.02 px mean error in rendered frames, hidden when it goes behind); `add_model` puts a GLB in AE's Advanced 3D with the same camera moves. Technique *3D with live labels*, `docs/examples/3d-live-labels.gif`.
+
+![3D with live labels](docs/examples/3d-live-labels.gif)
+
 - **Two external motion skill sets reviewed item by item (both MIT), rebuilt in our words and tokens:** Stageshow's UI-demo rules (story, framing, spacing, bento, leader lines) in `docs/LEARNINGS.md` §10, its cursor timing in `library/cursor_model.json`, and a motion checker for renders, `tools/motion_qa.py` (one-frame pops, frozen holds, loop seam, poster frame); from claude-animation-skills, four 9:16 templates (**t23** hop steps, **t24** map route, **t25** exploded view, **t26** a number riding a line's tip) and the reel rules; captions get `max_words` and never end on a small word; `snap.py --safe` draws the reel safe area. Every item and its fate: `library/external_skills.json`. Plus **t22**, a square pixel GIF where The Agent eats a repo.
 - **From the MotionMaxxing review (MIT), rebuilt on our tokens:** a named collaborator cursor that clicks on arcs and a selection marquee (`add_element` `cursor`, `selection`), a per-letter font swap on one layer (`animate_text` `font_swap`), `audio_markers` (beat grid, hits, voice phrases with a timing table, music ducking; ffmpeg + numpy only), two glossary groups (*Principles*, *Interface & sound*) and five prompts, all playing in the library guide.
 - **The panel shows the new work:** *Agent › Library* has a **Web Motion** tab (the 11 social carousels, The Agent talking, the videos made in code, the 3D turntable), each playing its clip with its order; techniques play their moving example on hover. Data in `library/create.json`, built with the library guide.
@@ -308,6 +312,7 @@ Open the repo (or a brand or project folder) in Claude Code and approve the `mot
 | Film as data | `build_film` (one JSON per film: timing on spoken words, beats and bars; positions as fractions of each format's content zone; copy and legal by region; brand colours and fonts by role. It lints offline, then builds one editable comp per format × region from the kit; a review note is a data edit, and the next build rebuilds only the elements whose data changed, keeping layers added by hand. Schema and example: `library/films/`) |
 | Deliver | `resize_comp` (social resizes 9:16 · 1:1 · 4:5 or any WxH: every keyframe kept, content reframed inside the title-safe area, then the layout QA on each) · `render_comp` |
 | Open-source engines ([list](docs/OPEN_SOURCE.md)) | `add_sound` (sound effects made in code from what moves on screen, by default) · `apply_spring` (react-spring and anime.js springs and eases) · `physics` (matter.js: fall, drop_in, burst, baked to keys) · `gl_transition` (74 shader transitions as luma mattes) · `add_fx` (confetti, fireworks, sparks, scribble, flowfield, gradient, helix3d, drop3d) · `record_screen` (OBS) |
+| 3D | `render_3d` (Blender in the background: look-dev rig, materials, a token camera move; beauty, depth and per-object mattes with alpha, and `anchors.json`: each anchor's screen position per frame, depth, occlusion) · `import_3d` (the render into AE: 2D nulls per anchor, the matched 3D camera, mattes; `pins` puts layers on anchors, editable, hidden behind the object) · `add_model` (a GLB in AE's Advanced 3D, placed origin-true, with the same camera moves) |
 | Edit keyframes | `keyframes` (reverse, mirror_out, stagger, shift, to_playhead, sequence, distribute, loop, bake, stretch, copy_to) · `anchor_point` |
 | Run techniques | `screen_replace` (a live comp pinned onto a screen inside footage: corners tracked in perspective, hands kept in front, the glass on top) · `zoom_chain` (scenes that zoom into each other natively and loop) · `matte` (a cut-out on the local GPU) · `text_behind` · `audio_markers` (beats, bars, drops, hits, the hit-locked cut list 2 frames early, or the phrases of a voice-over as markers, the timing table, the music ducked under the voice) · `mix_audio` (the soundtrack from one mix.json: VO phrases, ducking, bar repeats, music stops, SFX, mastered to a LUFS target under -1 dBTP, stems in the comp) |
 | AI video marked in Figma | `flora_mark` (Figma layers named `AI · …` become placeholders marked for AI video; the mark lives in the layer, with the Flora label colour) · `flora_queue` (the marked layers of the comp). Nothing is sent to Flora from the marks yet |
@@ -619,6 +624,28 @@ Renders go to `research/video_prompts/renders/` (git-ignored). `snap.py` checks 
 `fetch_sources.py` downloads the third-party prompts and remakes locally, and `compare.py` puts our render next to the
 remake of the same prompt, recoloured to our palette, to judge form and detail. What works, what does not yet (audio
 and beat maps, slow motion blur) and the next steps: [REPORT.md](research/video_prompts/REPORT.md).
+
+## Cavalry and Blender (beta)
+
+Motion DNA also works in **Cavalry** (2D motion graphics, free Starter licence) and **Blender** (3D, and 2D through a
+camera): the same presets with the exact token curves, 15 kit pieces (blur, wipes, iris, skew, line draw, text by
+letter or word, typewriter, loops, counter, bars transition), styles by role and Figma frames, each with a panel inside
+the app (Behaviors, Curves, Figma, like the After Effects panel) and a live link for Claude. It is a beta on the branch
+`platforms-beta`, kept apart from the After Effects plugin until it is approved.
+
+| | Cavalry | Blender |
+|---|---|---|
+| Install | `python research/platforms/cavalry/install.py` | `python research/platforms/blender/install.py` |
+| Open the panel | Window › Scripts › Motion DNA | 3D Viewport › **N** › Motion DNA |
+| Claude's live link | Canva's Cavalry MCP | `motion-dna-blender` MCP (the add-on listens while Blender is open) |
+| Figma | Claude prepares the frame in a folder; **Figma › Import frame › Animate by role** | the same |
+
+**The proof:** the same Figma frame and choreography rendered in After Effects, Cavalry and Blender match frame by frame (letters, blur, wipes, the "MOTION DNA" wordmark).
+
+Neither tool has a Figma link of its own, so Claude reads the frame, exports what needs pixels and writes a manifest
+with each layer's role; the panel rebuilds it in place with live text. Step by step for each tool, what each can and
+cannot do (techniques included) and troubleshooting:
+**[research/platforms/README.md](research/platforms/README.md)**.
 
 ## For contributors
 

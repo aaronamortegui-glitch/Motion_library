@@ -1,0 +1,23 @@
+{
+  "out": "../out/t16_anchors_3d",
+  "res": [960, 540], "fps": 30, "frames": [1, 30], "engine": "eevee", "samples": 8,
+  "rig": "studio", "background": null,
+  "objects": [
+    {"name": "Head", "type": "glb", "path": "assets/models/the-agent_head.glb", "size": 2.0, "material": "keep", "spin": 60,
+     "keys": [[1, {"loc": [0, 0, -0.4]}], [20, {"loc": [0, 0, 0.2]}]], "ease": "Land"},
+    {"name": "Ball", "type": "sphere", "size": 0.5, "material": {"preset": "gloss", "color": "#FF9595"},
+     "keys": [[1, {"loc": [-2.2, 0.8, 0.6]}], [30, {"loc": [2.2, 0.8, 0.6]}]], "ease": "Surge"},
+    {"name": "Chip", "type": "rounded_box", "size": 0.4, "material": {"preset": "soft", "color": "#8DFDBA"},
+     "loc": [0, 2.2, 0.1], "rot": [20, 0, 35], "spin": -90}
+  ],
+  "camera": {"target": [0, 0, 0.1], "distance": 6.5, "height": 1.4, "azimuth": -20, "lens": 40,
+             "move": "orbit", "angle": 50, "ease": "Surge", "start": 1, "frames": 29},
+  "anchors": [{"name": "head_label", "object": "Head", "point": [0.75, -0.35, 1.25]},
+              {"name": "antenna_tag", "object": "Head", "point": [0.55, 0.0, 1.6]},
+              {"name": "head_front", "object": "Head", "point": [0, -1.05, 0]},
+              {"name": "ball_tag", "object": "Ball", "point": [0, 0, 0.42]},
+              {"name": "chip", "object": "Chip", "point": [0, 0, 0.36]}],
+  "passes": ["depth", "masks"],
+  "export_glb": "scene.glb",
+  "markers": 0.03
+}

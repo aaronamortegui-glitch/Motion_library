@@ -97,6 +97,14 @@
    "how": "MCP screen_replace (clip or layer; corners on frame 0 when the screen is not a flat green or blue). tools/screen_track.py tracks the corners (KLT + RANSAC homography, each edge re-fitted on the key; 0.42 px mean error on a known-answer clip); SSCR.screenPin in tools/ss_craft.jsx builds four editable corner nulls, a Corner Pin read from them with Bleed (edges pushed out at right angles), the plate keyed with Keylight inside the screen quad and laid over the content so blurred fingers blend with it (or a person matte file), and the reflection layer. Generate screens green or blue when you can.",
    "ask": "Put this UI comp on the phone screen in the clip, hands in front.",
    "image": "techniques/screen-replacement.png"
+  },
+  {
+   "name": "3D with live labels",
+   "what": "A 3D object or model in the shot (Blender render or a GLB in After Effects' Advanced 3D) with labels, dots and text that stay pinned to points on it as it turns and the camera moves. Labels stay live AE text; a matte hides them when they go behind the object, and the floor shadow and the glow are their own editable layers.",
+   "how": "python tools/blender3d.py render scene.json (Blender in the background: look-dev rig, materials, token camera move, AgX look, beauty + floor shadow + emit + per-object mattes + anchors.json), then tools/ss_3d.jsx SS3D.importRender + SS3D.pin (2D nulls and the matched 3D camera). For a GLB without Blender: SS3D.model (Advanced 3D, same camera moves).",
+   "ask": "Render The Agent turning in Blender and pin labels to its dome light, antenna, CRT screen, vents, claw hand and pedestal, hidden when a part turns away.",
+   "image": "techniques/3d-with-live-labels.png",
+   "tool": "render_3d"
   }
  ]
 }

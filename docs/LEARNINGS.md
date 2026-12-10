@@ -1034,3 +1034,71 @@ with our tokens; the numbers are theirs.
   `python research/video_prompts/snap.py <template> out.jpg <times> --safe` draws it on 9:16 frames.
 - **Contact sheets that lied about the shape** → `snap.py` squeezed every frame into 640x360, so square and vertical
   templates looked distorted in the check → it now reads the scene size and tiles each frame at its own aspect.
+
+## 11. Other tools: Blender, Cavalry, Affinity (research/platforms)
+- **Porting presets one by one would not scale** → the AE engine's animation calls (SSM.animate, animateBezier,
+  animateStops, animateRaw) are wrapped while each preset runs on a test solid, so every preset becomes data
+  (`portable_presets.json`); each tool only needs an interpreter. 37 of 49 motion presets are fully portable.
+- **AE cannot hold a curve that leaves 0-1 (Pop, Recoil) in two keys**, so the engine splits them into three; Blender
+  and Cavalry take the cubic-bezier directly, so the recipes keep the token name, not AE's keys. Measured against the
+  CSS cubic-bezier, both tools match at 0.000 %.
+- **Blender 5:** actions are layered (`action.fcurves` is gone: `action.layers[0].strips[0].channelbag(slot).fcurves`)
+  and video left `image_settings.file_format` → render PNGs and join them with ffmpeg.
+- **Cavalry:** `setFrame` rounds to whole frames (sampling at fractions looked like a 31 % curve error); y is up and
+  rotation counter-clockwise; opacity is 0-100; a text box is 300 px tall by default and hangs below its pivot, so text
+  sat ~155 px low on its card → `autoWidth` + `autoHeight`, then centre on `getBoundingBox`. Its MCP server (Canva's
+  extension, `localhost:6768/sse`) runs on the free Starter licence and asks for approval in Cavalry the first time;
+  Windows' `Get-NetTCPConnection` did not always list its port while it answered.
+- **Affinity** has an MCP server of its own (Settings › Model Context Protocol, `localhost:6767`), off by default.
+
+## 12. 3D: Blender in the background, anchors, GLB in Advanced 3D (phase 8)
+- **Labels pinned to a bounding-box centre drift** → an asymmetric object that turns moves its bbox centre even when
+  the point you meant does not (5.3 px at 960 wide on our robot head, about 10 px at 1080p) → anchors are fixed points
+  in the object's own space (`origin`, `center`, `top`, `front`… from the rest-pose bounds, or `[x, y, z]`), projected
+  with `world_to_camera_view` every frame. Measured against a rendered marker: 0.02 px mean, 0.06 px max.
+- **A lit marker biased the centroid by 0.4 px** (the key light whitened its top) and a red marker merged with the
+  robot's red antenna tip → markers are unlit magenta spheres (black base, magenta emission), excluded from mattes,
+  the GLB export and the bbox QA. A marker inside a solid object is invisible: test anchors sit in free space.
+- **Blender 5 compositor:** the tree is `scene.compositing_node_group` (a node group with a Group Output socket);
+  File Output wants `format.media_type = "IMAGE"` before `file_format`, items via `file_output_items.new(type, name)`,
+  and a `/` in an item name becomes `_`, so each pass folder gets its own File Output node.
+- **EEVEE has no Object Index pass** → per-object mattes come from Cryptomatte (`CompositorNodeCryptomatteV2`,
+  `matte_id` = comma-separated object names, output "Matte").
+- **GLB in AE (Advanced 3D, `ADBE Calder`)** reads 512 px per glTF metre and re-centres the model on its bounding-box
+  centre → `tools/blender3d.py glb_bounds` reads the GLB's own JSON chunk and `SS3D.model` offsets the layer by that
+  centre, so the model sits origin-true (probe silhouettes within 0.08 px of Blender's).
+- **Position is 3D-spatial even on a 2D layer** → `setSpatialTangentsAtKey` needs three values; `Scale` keys need
+  three values too (`[0,0,100]`, not `[0,0]`).
+- **A label on an object's own far side stayed visible** (the ray test skipped the anchor's own object) → the own
+  object hides its point when the ray crosses it well before the point (1 % of the distance, at least 2 cm); off for
+  `origin`/`center`, which sit inside the mesh. Known answer: a box turning 180° hides its front on 16 of 31 frames.
+- **Right-justified text already hangs left of its origin** → do not move its anchor to the right edge, or it jumps.
+- **The 3D looked flat and CG** (Standard view clipped highlights to white, knife-sharp edges, a holdout floor with no
+  contact shadow) → AgX with "Medium High Contrast", a Bevel modifier on every primitive (2.5 % of the size, 4
+  segments, limit by angle 30°, harden normals; the Bevel shader node does nothing in EEVEE), lights placed relative to
+  the camera's azimuth, and a studio HDRI (Poly Haven CC0 in `research/platforms/assets/hdri`, Blender's bundled `studio.exr` if missing)
+  lighting and reflecting only, the camera seeing the plate colour through a Light Path "Is Camera Ray" mix.
+- **AgX changes data passes too** → every File Output PNG goes through the scene's view transform; mattes and the
+  shadow pass set `format.color_management = "OVERRIDE"` with view "Standard", or a 50 % matte comes out 197.
+  QA renders with magenta markers keep "Standard" (AgX turns the marker white and the centroid test fails).
+- **An EEVEE holdout floor kills the Shadow pass** (all 255 on the floor) → the floor renders as a normal object (a
+  darkened plate tint), is cut out of the beauty by its own Cryptomatte matte (Set Alpha, "Apply Mask"), and its
+  Shadow × AO goes to `shadow/` (white = none); only the key casts shadows (a rim's shadow filled the
+  whole floor). AE makes it a shadow-coloured alpha layer (next bullet). Cycles keeps `is_shadow_catcher`.
+- **A glow baked into the render cannot be tuned** → the Emit pass goes to `emit/` and AE adds it with a Gaussian
+  Blur on an Add layer: the bloom stays editable (or off).
+- **GLB in Advanced 3D keeps only base colour, metal/rough, normal and emissive** (no clearcoat, transmission or
+  subsurface), adding any AE light turns off its default HDRI, and Advanced 3D does not run on Intel Macs with
+  integrated GPUs → for hero shots render in Blender and pin live AE layers; use `add_model` for simple, opaque models.
+- **An environment light in Advanced 3D takes an HDRI by script** → import the `.hdr`, add it to the comp hidden, and set
+  `envLight.lightSource = hdrLayer` (matchName `ADBE Light Env Atom`, "Source"); `SS3D.model` does it with the same
+  studio HDRI Blender reflects (`library/3d.json` `hdri_default`).
+- **A shadow pass on a Multiply layer turned the frame grey with no plate under it** (blend modes need a layer below)
+  → the shadow layer is Invert + Shift Channels (alpha from luminance) + Fill in the Agent's shadow colour: a normal
+  layer that darkens whatever is under it. Mattes are written Raw (coverage); the shadow stays sRGB-encoded, because AE
+  darkens a display-space plate.
+- **The robot in the 3D example was off-model** (a boxy GLB head with a smile, ears and a single antenna) → The Agent is
+  built from its character file (`agent_3d.py`): sprite parts give the proportions, the palette the colours, the
+  emotions the face, so it can never drift from the sheet. Check it side by side with `robot_turnaround` (Figma 05).
+  For cream characters set `"contrast": "punchy"` (the t17 demo does): the default Medium High Contrast washes the
+  cream toward white. The default stays provisional until the owner signs off the look.
