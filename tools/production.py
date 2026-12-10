@@ -13,7 +13,7 @@ a review round mixes kinds of change. The phases are the skill's (.claude/skills
   python tools/production.py note <project> "S03, 12.3 s: the cursor is too slow" --kind motion [--brand slug --why …]
   python tools/production.py check <project> --video renders/x.mp4 [--vo mix.json | a.wav b.wav] [--loop] [--ae --comp NAME]
   python tools/production.py explain <project> <check id> "why it stays"
-  python tools/production.py lead <project> on|off [--words vo_words.json --keys "fast,free"]   (rule 16 key-word lead, off by default)
+  python tools/production.py lead <project> on|off [--words vo_words.json --keys "fast,free"]   (rule 16 key-word lead, on by default; off for a piece without voice)
   python tools/production.py report <project> [--write]                (markdown for the case study / HANDOFF.md)
 
 <project> is a folder (holding production.json) or a case slug (media/<slug>). MCP: production_status, production_set,
@@ -171,7 +171,7 @@ def init(project, title="", brand=None, profile=None, by=""):
     s = {"schema": 1, "project": d.name, "title": title or d.name, "brand": brand, "created": now(), "by": by,
          "phase": "preflight", "phases": {}, "approvals": [], "skipped": [],
          "brief": {"numbers": {"profile": profile} if profile else {}, "sync_lock": None, "timing_table": None},
-         "rounds": [], "checks": {}, "options": {"keyword_lead": {"on": False, "lo": 0.1, "hi": 0.3, "words": None, "keys": []}},
+         "rounds": [], "checks": {}, "options": {"keyword_lead": {"on": True, "lo": 0.1, "hi": 0.3, "words": None, "keys": []}},
          "log": []}
     s["phases"]["preflight"] = {"entered": now()}
     log(s, "init", f"by {by}" if by else "")
@@ -445,10 +445,15 @@ def explain(project, item, why):
     raise KeyError(f"no check {item}: {', '.join(i['id'] for i in c['items'])}")
 
 
+def lead_option(s):
+    """Rule 16 key-word lead (adopted 2026-12-10): on unless turned off; older files without the option count as on."""
+    return s.get("options", {}).get("keyword_lead") or {"on": True, "lo": 0.1, "hi": 0.3, "words": None, "keys": []}
+
+
 @locked
 def set_lead(project, on, words=None, keys=None, lo=None, hi=None):
     s = load(project)
-    o = s["options"].setdefault("keyword_lead", {"on": False, "lo": 0.1, "hi": 0.3, "words": None, "keys": []})
+    o = s["options"].setdefault("keyword_lead", lead_option(s))
     o["on"] = bool(on)
     if words:
         o["words"] = absolute(words)
@@ -553,7 +558,7 @@ def check_pace(video, s, profile=None):
     import pace_check as pc
     n = s["brief"]["numbers"]
     prof = profile or n.get("profile")
-    o = s["options"].get("keyword_lead") or {}
+    o = lead_option(s)
     res = pc.check(str(video), "all", prof)
     bad = [f"{r['metric']} {r['value']} ({r['vs_target']}, target {r['target'][0]}-{r['target'][1]})"
            for r in res["scorecard"]["rows"] if r.get("vs_target") in ("low", "high")]
@@ -571,9 +576,9 @@ def check_pace(video, s, profile=None):
                                                            "rows": res["scorecard"]["rows"]},
            "summary": ("; ".join(bad) if bad else f"pace in range{' of ' + prof if prof else ''}") + f" · timeline {res['timeline']}"}
     lead = None
-    if o.get("on"):
+    if o.get("on") and s["brief"].get("sync_lock") != "none":   # a silent piece has no key words to lead
         if not (o.get("words") and o.get("keys")):
-            lead = {"status": "skipped", "summary": "key-word lead is on but has no words file or keys: production_set(keyword_lead={words, keys})"}
+            lead = {"status": "skipped", "summary": "key-word lead (rule 16) has no words file or keys yet: production_set(keyword_lead={words, keys}), or sync_lock='none' for a piece without voice"}
         else:
             words = json.loads(pathlib.Path(o["words"]).read_text(encoding="utf-8"))
             if isinstance(words, dict):
@@ -733,8 +738,8 @@ def status(project):
         L.append(f"  round {r['n']} ({r.get('kind') or 'kind not set'}{', closed' if r.get('closed') else ''}): {len(r['notes'])} notes")
     c = s.get("checks", {}).get("prerender")
     L.append("  pre-render " + (f"{c['at']}: {'all clear' if c['ok'] else 'items open'}" if c else "never run"))
-    if (s["options"].get("keyword_lead") or {}).get("on"):
-        L.append("  key-word lead check on (rule 16 option)")
+    if not lead_option(s).get("on"):
+        L.append("  key-word lead check (rule 16) turned off")
     nxt = {"preflight": "build", "brief": "build", "pitch": "build", "sound": "build", "storyboard": "build", "assets": "build",
            "build": "build", "mix": "mix", "review": "deliver", "iterate": "render"}[s["phase"]]
     w = warnings(s, nxt)

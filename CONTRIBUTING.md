@@ -181,7 +181,10 @@ These came out of reviewing the Motion DNA promo; `tools/check_layout.jsx` check
     solid colour, one technique per beat.
 
 16. **Supers land on the word.** Each word of a spoken super enters when it is said (whisper word times), big
-    (150 px+), one or two lines, stacked bottom-left; never a full sentence typed in at once.
+    (150 px+), one or two lines, stacked bottom-left; never a full sentence typed in at once. **Key words lead:** the
+    picture a key word belongs to changes 0.1-0.3 s before the word is said (MotionMaxxing's timing; adopted 2026-12-10).
+    `prerender_check` measures it when the production has the VO's word times and its key words
+    (`production_set(keyword_lead={words, keys})`; `pace_check --words --keys` on its own); a piece without voice skips it.
 17. **Text that explains a UI is a block, not a caption:** kicker 32 px, a two-line headline 86-136 px, a two-line sub
     40-44 px, left-aligned in its own column, entering with energy (`Words Slam`); move the UI aside to make the room.
 18. **Plates must outlast their layer.** Check `startTime + duration × stretch ≥ outPoint` for every footage layer,

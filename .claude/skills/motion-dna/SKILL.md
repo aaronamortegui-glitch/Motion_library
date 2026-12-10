@@ -52,7 +52,7 @@ and review* below holds in every phase, and CLAUDE.md's *Before every render* cl
 3. **Sound, then the timing lock.** Music first (its measured drops win), then the VO, then a timing table (phrase →
    time) that every cut and word reveal lands on. VO, beyond *Sound first* and *Pace from numbers* below: Spanish and
    Portuguese run 10-15 % longer for the same message; a launch, explainer or manifesto VO covers 50-70 % of the runtime,
-   with 1.5-3 s gaps without voice for picture moments; words land on the word (CONTRIBUTING §9 rule 16); tighten pauses
+   with 1.5-3 s gaps without voice for picture moments; words land on the word and a key word's picture changes 0.1-0.3 s before it is said (CONTRIBUTING §9 rule 16; `prerender_check` measures it); tighten pauses
    over 0.6 s to about 0.45 s. After the cost is quoted (CLAUDE.md), two takes with different voices, one steady
    direction tag per connected read; the user picks; check the transcript against the approved copy.
 4. **Storyboard (gate).** In Figma, in a new section, never over existing work: a header (idea, motion system, cast),
