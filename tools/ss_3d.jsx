@@ -157,6 +157,9 @@ var SS3D = (function () {
     }
 
     // ------------------------------------------------------------------ pin a live layer to an anchor
+    // o: dx, dy (Pin offset), scale, hide, soften (frames: a fade, not a cut), mode "3d", behind; side "auto" | "left" | "right" + axis (anchor or x) + clear (px) + fade (px): turntable labels
+    // that stay outside the body on their part's side, never closer to the axis than clear, switching sides while faded out (auto;
+    // a part on the axis itself, like a dome light, takes "left" or "right": auto would keep it faded). soften does not wrap a loop's seam
     function pin(comp, layerName, shot, anchor, o) {
         o = o || {};
         var L = layerOf(comp, layerName), nn = shot + " @" + anchor, N = layerOf(comp, nn);
@@ -170,6 +173,7 @@ var SS3D = (function () {
             var sc0 = T(L, "ADBE Scale"), op0 = T(L, "ADBE Opacity");
             if (sc0.expression.indexOf("Pin size") >= 0) sc0.expression = "";
             if (op0.expression.indexOf("effect(\"Visible\")") >= 0) op0.expression = "";
+            var ap0 = T(L, "ADBE Anchor Point"); if (ap0.expression.indexOf("// SS3D pin side") === 0) ap0.expression = "";   // only the one a side pin set
             try { if (L.hasTrackMatte && L.trackMatteLayer && L.trackMatteLayer.name.indexOf(" MATTE ") > 0) L.removeTrackMatte(); } catch (eTm) {}
             if (L.autoOrient === AutoOrientType.CAMERA_OR_POINT_OF_INTEREST && o.mode !== "3d") L.autoOrient = AutoOrientType.NO_AUTO_ORIENT;
             var mode3 = o.mode === "3d";
@@ -189,10 +193,25 @@ var SS3D = (function () {
                     sizeK = ref + ".effect(\"Radius\")(\"Slider\") / Math.max(effect(\"Pin size\")(\"Slider\"), 0.001)";
                     T(L, "ADBE Scale").expression = "var k = " + sizeK + ";\n[value[0] * k, value[1] * k]";
                 }
-                T(L, "ADBE Position").expression = "var p = " + ref + ".transform.position, o = effect(\"Pin offset\")(\"Point\"), k = " + sizeK + ";\n[p[0] + o[0] * k, p[1] + o[1] * k]";
+                var side = "";   // side "auto": the label sits on the side of the axis its part is on (turntables)
+                if (o.side === "auto" || o.side === "left" || o.side === "right") {
+                    var axis = typeof o.axis === "number" ? String(o.axis) : (o.axis ? "thisComp.layer(" + JSON_str(shot + " @" + o.axis) + ").transform.position[0]" : String(comp.width / 2));
+                    side = "var ax = " + axis + ", s = " + (o.side === "auto" ? "p[0] >= ax ? 1 : -1" : (o.side === "left" ? "-1" : "1")) + ";\n";
+                    // clear: never closer to the axis than this (px), so a label on a part facing the camera clears the body
+                    var cl = String(o.clear || 0);
+                    T(L, "ADBE Position").expression = "var p = " + ref + ".transform.position, o = effect(\"Pin offset\")(\"Point\"), k = " + sizeK + ";\n" + side +
+                        "var x = p[0] + s * Math.abs(o[0]) * k;\nx = s > 0 ? Math.max(x, ax + " + cl + ") : Math.min(x, ax - " + cl + ");\n[x, p[1] + o[1] * k]";
+                    if (L instanceof TextLayer)   // text grows away from its part on either side
+                        T(L, "ADBE Anchor Point").expression = "// SS3D pin side\nvar p = " + ref + ".transform.position;\n" + side + "var r = sourceRectAtTime(time, false);\n[s > 0 ? r.left : r.left + r.width, r.top + r.height / 2]";
+                } else {
+                    T(L, "ADBE Position").expression = "var p = " + ref + ".transform.position, o = effect(\"Pin offset\")(\"Point\"), k = " + sizeK + ";\n[p[0] + o[0] * k, p[1] + o[1] * k]";
+                }
             }
             if (o.hide !== false)   // hidden while the point is off frame or behind another object
-                T(L, "ADBE Opacity").expression = "value * " + ref + ".effect(\"Visible\")(\"Checkbox\")";
+                T(L, "ADBE Opacity").expression = "value * " + (o.soften ?   // soften: N frames each side, a short fade instead of a cut
+                    "(function () { var v = 0, n = 0; for (var i = -" + o.soften + "; i <= " + o.soften + "; i++) { v += " + ref + ".effect(\"Visible\")(\"Checkbox\").valueAtTime(time + i * thisComp.frameDuration) ? 1 : 0; n++; } return v / n; })()"
+                    : ref + ".effect(\"Visible\")(\"Checkbox\")") +
+                    (side && o.side === "auto" ? " * (function () { var p = " + ref + ".transform.position; " + side.replace("\n", " ") + " return clamp(Math.abs(p[0] - ax) / " + (o.fade || 24) + ", 0, 1); })()" : "");   // switches sides while faded out
             if (o.behind) {
                 var M = layerOf(comp, shot + " MATTE " + o.behind);
                 L.setTrackMatte(M, TrackMatteType.LUMA_INVERTED);
