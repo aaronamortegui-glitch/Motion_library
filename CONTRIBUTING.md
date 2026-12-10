@@ -220,6 +220,19 @@ live in `library/brands.local/<slug>/` (git-ignored) or in a folder the user cho
 4. Add the project to its `projects` list, and re-run `python tools/build_library_html.py` so `INDEX.txt` lists it.
 Brands are independent: never copy one brand's rules into another without being asked.
 
+**A client with no brand kit at hand** (recipe from MotionMaxxing X, 2026-11-03):
+- Get the files a past project was briefed with (logos, guideline decks, the original video, legal documents) and its
+  past deliveries through your studio's own tools; the connector steps are a local note,
+  `library/brands.local/_studio_client_recipe.md`, kept out of the repo. Ask once, then download them into the brand's
+  folder as soon as you get the links: signed links expire.
+- Sample the colours from the logo files and from frames of the client's past videos, and note where each hex came from
+  in the profile. The typeface is usually in no file: say so, and put a stand-in in `identity.fonts` labelled as one
+  (a rule: "stand-in for <the real face> until it is installed"), approved by the user. Never substitute silently.
+- A past project's brief is a ready test brief: its copy is approved client copy, and its feedback thread is real
+  client feedback: save each note as a rule before round 1.
+- Read the legal file for **every region**: regional lines differ in more than a phone number. Keep the legal line as
+  one text layer, so a regional version is a duplicate comp with that layer swapped.
+
 ## 11. Feed the plugin: the route for every new piece
 
 Everything the plugin knows comes from the files below; the panel, the MCP server, the catalog and Claude all read the

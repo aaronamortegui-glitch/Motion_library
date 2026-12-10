@@ -221,6 +221,10 @@ When you drive After Effects for a person (MCP server `motion-dna`):
 0. **An open request** ("I want a video for…"): `read_brief` with their words first. Ask only its questions (short,
    with options), propose its 2-3 routes, build the one they choose, then record it (`chose=[ids]`, with
    `project_dir`) so the next brief in that project offers something different. A precise order: just do it.
+   **A whole piece** (a spot, a reel, an explainer) follows the phases of the `motion-dna` skill, with a stop for the
+   person's OK at the pitch, the storyboard and the review: preflight of the connectors in one list, the brief asked
+   once, a pitch with numbers (scene table, pace profile, the sync lock by name, VO or not), sound and timing locked
+   before building, storyboard notes in numbers, build, mix, review, then one kind of change per round.
 1. **Before animating:**
    - `ae_status`;
    - `get_brand <slug>` when a brand is active: follow its rules;
