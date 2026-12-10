@@ -1,18 +1,18 @@
 {
   "out": "../out/t17_demo_labels",
-  "res": [1280, 720], "fps": 30, "frames": [1, 75], "engine": "eevee", "samples": 32,
-  "rig": "studio", "background": null,
+  "res": [1280, 720], "fps": 30, "frames": [1, 75], "engine": "eevee", "samples": 64, "contrast": "punchy",
+  "rig": "studio", "background": null, "floor": 0, "floor_color": "#0A211F",
   "objects": [
-    {"name": "Head", "type": "glb", "path": "assets/models/the-agent_head.glb", "size": 2.2, "material": "keep",
-     "keys": [[1, {"rot": [0, 0, -25]}], [75, {"rot": [0, 0, 20]}]], "ease": "Cruise"},
-    {"name": "Orb", "type": "sphere", "size": 0.45, "material": {"preset": "gloss", "color": "#D8FF85"},
-     "keys": [[1, {"loc": [-1.9, 0.6, 1.3]}], [75, {"loc": [-1.6, 0.4, 0.9]}]], "ease": "Settle"}
+    {"name": "Agent", "type": "character", "character": "the-agent", "size": 2.2, "emotion": "neutral", "pose": "tray",
+     "keys": [[1, {"rot": [0, 0, -30]}], [75, {"rot": [0, 0, 8]}]], "ease": "Cruise"}
   ],
-  "camera": {"target": [0, 0, 0.15], "distance": 6.2, "height": 1.1, "azimuth": 15, "lens": 45,
-             "move": "reveal", "angle": 35, "amount": 0.35, "ease": "Whip", "start": 1, "frames": 60},
-  "anchors": [{"name": "antenna", "object": "Head", "point": [0.6, 0.0, 1.45]},
-              {"name": "screen", "object": "Head", "point": [-0.55, -0.85, 0.35]},
-              {"name": "side", "object": "Head", "point": "left"},
-              {"name": "orb", "object": "Orb", "point": "top"}],
-  "passes": ["masks"]
+  "camera": {"fit": true, "azimuth": 28, "tilt": 10, "margin": 0.32, "dof": 4, "focus": "Agent",
+             "move": "reveal", "angle": 25, "amount": 0.2, "ease": "Whip", "start": 1, "frames": 60},
+  "anchors": [{"name": "dome_light", "object": "Agent", "point": "dome_light"},
+              {"name": "antenna", "object": "Agent", "point": "antenna_tip"},
+              {"name": "screen", "object": "Agent", "point": "screen"},
+              {"name": "vents", "object": "Agent", "point": "vents_head"},
+              {"name": "claw", "object": "Agent", "point": "claw_L"},
+              {"name": "pedestal", "object": "Agent", "point": "pedestal"}],
+  "passes": ["masks", "emit"]
 }

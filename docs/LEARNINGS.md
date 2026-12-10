@@ -1003,3 +1003,32 @@ with our tokens; the numbers are theirs.
   object hides its point when the ray crosses it well before the point (1 % of the distance, at least 2 cm); off for
   `origin`/`center`, which sit inside the mesh. Known answer: a box turning 180° hides its front on 16 of 31 frames.
 - **Right-justified text already hangs left of its origin** → do not move its anchor to the right edge, or it jumps.
+- **The 3D looked flat and CG** (Standard view clipped highlights to white, knife-sharp edges, a holdout floor with no
+  contact shadow) → AgX with "Medium High Contrast", a Bevel modifier on every primitive (2.5 % of the size, 4
+  segments, limit by angle 30°, harden normals; the Bevel shader node does nothing in EEVEE), lights placed relative to
+  the camera's azimuth, and a studio HDRI (Poly Haven CC0 in `research/platforms/assets/hdri`, Blender's bundled `studio.exr` if missing)
+  lighting and reflecting only, the camera seeing the plate colour through a Light Path "Is Camera Ray" mix.
+- **AgX changes data passes too** → every File Output PNG goes through the scene's view transform; mattes and the
+  shadow pass set `format.color_management = "OVERRIDE"` with view "Standard", or a 50 % matte comes out 197.
+  QA renders with magenta markers keep "Standard" (AgX turns the marker white and the centroid test fails).
+- **An EEVEE holdout floor kills the Shadow pass** (all 255 on the floor) → the floor renders as a normal object (a
+  darkened plate tint), is cut out of the beauty by its own Cryptomatte matte (Set Alpha, "Apply Mask"), and its
+  Shadow × AO goes to `shadow/` (white = none); only the key casts shadows (a rim's shadow filled the
+  whole floor). AE makes it a shadow-coloured alpha layer (next bullet). Cycles keeps `is_shadow_catcher`.
+- **A glow baked into the render cannot be tuned** → the Emit pass goes to `emit/` and AE adds it with a Gaussian
+  Blur on an Add layer: the bloom stays editable (or off).
+- **GLB in Advanced 3D keeps only base colour, metal/rough, normal and emissive** (no clearcoat, transmission or
+  subsurface), adding any AE light turns off its default HDRI, and Advanced 3D does not run on Intel Macs with
+  integrated GPUs → for hero shots render in Blender and pin live AE layers; use `add_model` for simple, opaque models.
+- **An environment light in Advanced 3D takes an HDRI by script** → import the `.hdr`, add it to the comp hidden, and set
+  `envLight.lightSource = hdrLayer` (matchName `ADBE Light Env Atom`, "Source"); `SS3D.model` does it with the same
+  studio HDRI Blender reflects (`library/3d.json` `hdri_default`).
+- **A shadow pass on a Multiply layer turned the frame grey with no plate under it** (blend modes need a layer below)
+  → the shadow layer is Invert + Shift Channels (alpha from luminance) + Fill in the Agent's shadow colour: a normal
+  layer that darkens whatever is under it. Mattes are written Raw (coverage); the shadow stays sRGB-encoded, because AE
+  darkens a display-space plate.
+- **The robot in the 3D example was off-model** (a boxy GLB head with a smile, ears and a single antenna) → The Agent is
+  built from its character file (`agent_3d.py`): sprite parts give the proportions, the palette the colours, the
+  emotions the face, so it can never drift from the sheet. Check it side by side with `robot_turnaround` (Figma 05).
+  For cream characters set `"contrast": "punchy"` (the t17 demo does): the default Medium High Contrast washes the
+  cream toward white. The default stays provisional until the owner signs off the look.

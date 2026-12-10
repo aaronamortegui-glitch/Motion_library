@@ -5,7 +5,7 @@
   "objects": [
     {"name": "Head", "type": "glb", "path": "assets/models/the-agent_head.glb", "size": 2.0, "material": "keep", "spin": 60,
      "keys": [[1, {"loc": [0, 0, -0.4]}], [20, {"loc": [0, 0, 0.2]}]], "ease": "Land"},
-    {"name": "Ball", "type": "sphere", "size": 0.5, "material": {"preset": "gloss", "color": "#2F6FE2"},
+    {"name": "Ball", "type": "sphere", "size": 0.5, "material": {"preset": "gloss", "color": "#FF9595"},
      "keys": [[1, {"loc": [-2.2, 0.8, 0.6]}], [30, {"loc": [2.2, 0.8, 0.6]}]], "ease": "Surge"},
     {"name": "Chip", "type": "rounded_box", "size": 0.4, "material": {"preset": "soft", "color": "#8DFDBA"},
      "loc": [0, 2.2, 0.1], "rot": [20, 0, 35], "spin": -90}

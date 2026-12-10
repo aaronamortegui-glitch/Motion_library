@@ -156,7 +156,8 @@ P.remove(); N.remove(); return worst;"""
         M.run_jsx(f"""for (var i = app.project.numItems; i >= 1; i--) {{ var it = app.project.item(i);
   if (it.name === "{comp}") it.remove(); }}
 for (var i = app.project.numItems; i >= 1; i--) {{ if (i > app.project.numItems) continue; var it = app.project.item(i);   // only what this test imported: files from its own render
-  if (it instanceof FootageItem && it.file && it.file.fsName.replace(/\\\\/g, "/").indexOf("blender/out/t16_anchors_3d/") >= 0 && it.usedIn.length === 0) it.remove(); }}
+  if (it instanceof FootageItem && it.file && it.file.fsName.replace(/\\\\/g, "/").indexOf("blender/out/t16_anchors_3d/") >= 0 && it.usedIn.length === 0) it.remove();
+  else if (it instanceof FootageItem && it.file && it.file.fsName.replace(/\\\\/g, "/").indexOf("platforms/assets/hdri/") >= 0 && it.usedIn.length === 0) it.remove(); }}   // add_model's HDRI
 for (var i = app.project.numItems; i >= 1; i--) {{ var it = app.project.item(i); if (it instanceof FolderItem && (it.name === "3D models" || it.name === "3D · T16") && it.numItems === 0) it.remove(); }}
 return "removed";""", includes=())
 

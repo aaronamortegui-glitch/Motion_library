@@ -1345,14 +1345,14 @@ def t_render_3d(spec=None, spec_path=None, name=None, frames=None, still=None):
     return msg
 
 
-def t_import_3d(dir, comp=None, name=None, start=0, camera=True, pins=None):
+def t_import_3d(dir, comp=None, name=None, start=0, camera=True, pins=None, shadow=None, glow=None, shadow_color=None):
     """Phase 8: a Blender 3D render into the comp with its anchors (2D and 3D nulls), matched camera and mattes; pins live layers."""
     d = pathlib.Path(dir)
     if not (d / "anchors.json").exists():
         raise RuntimeError(f"No anchors.json in {d}: render it first with render_3d")
     shot = name or d.name
     body = COMP_JS + f"""var c = findComp({js(comp)});
-var R = SS3D.importRender(c, {js(d.resolve().as_posix())}, {{name: {js(shot)}, start: {float(start or 0)}, camera: {js(bool(camera))}}});
+var R = SS3D.importRender(c, {js(d.resolve().as_posix())}, {js(dict({"name": shot, "start": float(start or 0), "camera": bool(camera)}, **{k: v for k, v in (("shadow", shadow), ("glow", glow), ("shadow_color", shadow_color)) if v is not None}))});
 var out = [R.layers.length + " layers for " + {js(shot)} + " (" + R.frames + " frames at " + R.fps + " fps" + (R.camera ? ", matched camera" : "") + ")"];
 var P = {js(pins or [])};
 for (var i = 0; i < P.length; i++) out.push(SS3D.pin(c, P[i].layer, {js(shot)}, P[i].anchor, P[i]));
@@ -1362,14 +1362,14 @@ return out.join("\\n");"""
 
 
 def t_add_model(path, comp=None, name=None, move="static", ease=None, frames=None, start=0, angle=None, amount=None, distance=6,
-                height=1, azimuth=0, lens=50, target=None, scale_pct=None, env=True, camera=True):
+                height=1, azimuth=0, lens=50, target=None, scale_pct=None, env=True, camera=True, hdri=None):
     """Phase 8: a GLB in After Effects' Advanced 3D renderer with a camera rig on a token curve."""
     p = pathlib.Path(path)
     if not p.exists():
         raise RuntimeError(f"No file {p}")
     o = {"name": name or p.stem, "move": move, "start": float(start or 0), "distance": distance, "height": height, "azimuth": azimuth,
          "lens": lens, "env": bool(env), "camera": bool(camera)}
-    for k, v in (("ease", ease), ("frames", frames), ("angle", angle), ("amount", amount), ("target", target), ("scale_pct", scale_pct)):
+    for k, v in (("ease", ease), ("frames", frames), ("angle", angle), ("amount", amount), ("target", target), ("scale_pct", scale_pct), ("hdri", hdri)):
         if v is not None:
             o[k] = v
     if p.suffix.lower() == ".glb":
@@ -1563,11 +1563,11 @@ TOOLS_DEF = [
       "opts": {"type": "object"}, "colors": {"type": "array", "items": {"type": "string"}}, "brand": {"type": "string"}}),
     ("render_3d", t_render_3d, "3D (phase 8): build and render a scene in Blender in the background (no Blender window): GLB models or primitives, a look-dev rig (studio, softbox, dramatic, flat), materials (matte, soft, gloss, metal, chrome, glass, frosted, emissive, keep), a camera rig moved on a token curve (static, push, dolly_in, dolly_out, orbit, truck, crane, reveal), objects keyed on token curves. Writes RGBA frames, depth and one matte per anchored object, and anchors: points fixed on objects (origin, center, top, bottom, front, left, right or [x,y,z]) with their screen position per frame (sub-pixel), depth, size, in-frame and occluded flags, plus the camera in After Effects space. spec = the scene (format: research/platforms/blender/mdna_3d.py; written to renders/3d/<name>/scene.json) or spec_path; frames = '1-12' to render part; still = one frame. With markers in the spec it also measures the pin error in px. Call with nothing to list the presets.",
      {"spec": {"type": "object"}, "spec_path": {"type": "string"}, "name": {"type": "string"}, "frames": {"type": "string"}, "still": {"type": "integer"}}),
-    ("import_3d", t_import_3d, "3D (phase 8): bring a render_3d folder into a comp (default active, same aspect as the render): the frames, one 2D null per anchor ('<name> @<anchor>', with Depth, Radius and Visible), one 3D null per anchor and the matched camera ('<name> CAMERA', so 3D layers sit in the scene with its perspective), and the object mattes ('<name> MATTE <object>'). pins = [{layer, anchor, dx, dy, scale (grow with the object), hide (default true: hidden when off frame or occluded), mode: '2d' | '3d' (a 3D layer that faces the camera), behind: object (passes behind it through its matte)}]: the layers stay live text/shapes, their position follows by expression with a 'Pin offset' effect to drag.",
-     {"dir": {"type": "string"}, "comp": {"type": "string"}, "name": {"type": "string"}, "start": {"type": "number"}, "camera": {"type": "boolean"},
+    ("import_3d", t_import_3d, "3D (phase 8): bring a render_3d folder into a comp (default active, same aspect as the render): the frames, one 2D null per anchor ('<name> @<anchor>', with Depth, Radius and Visible), one 3D null per anchor and the matched camera ('<name> CAMERA', so 3D layers sit in the scene with its perspective), the object mattes ('<name> MATTE <object>'), the floor shadow ('<name> SHADOW': shadow = opacity, default 85, shadow_color) and the glow ('<name> GLOW': Add + blur, glow = opacity, default 70) when the render wrote them. pins = [{layer, anchor, dx, dy, scale (grow with the object), hide (default true: hidden when off frame or occluded), mode: '2d' | '3d' (a 3D layer that faces the camera), behind: object (passes behind it through its matte)}]: the layers stay live text/shapes, their position follows by expression with a 'Pin offset' effect to drag.",
+     {"dir": {"type": "string"}, "comp": {"type": "string"}, "name": {"type": "string"}, "start": {"type": "number"}, "camera": {"type": "boolean"}, "shadow": {"type": "number"}, "glow": {"type": "number"}, "shadow_color": {"type": "string"},
       "pins": {"type": "array", "items": {"type": "object"}}}, ["dir"]),
-    ("add_model", t_add_model, "3D (phase 8): place a GLB/glTF/OBJ model in the comp with After Effects' Advanced 3D renderer (AE 2024+; the comp is switched to it), an environment light, and the library's camera rig on a token curve: move static | push | dolly_in | dolly_out | orbit (angle) | truck (amount m) | crane (amount m) | reveal, ease = a two-key token, frames, start (s), distance / height / azimuth / lens / target as in render_3d (metres; 1 m = 100 px). A GLB is placed with its own origin on the world origin (AE centres models on their bounds; this puts them back), at 1 m = 100 px, so the same rig in render_3d and here frames the model the same way. The rig is a null (orbit, truck) and its child camera (dolly, crane): two keys each, editable.",
-     {"path": {"type": "string"}, "comp": {"type": "string"}, "name": {"type": "string"}, "move": {"type": "string"}, "ease": {"type": "string"},
+    ("add_model", t_add_model, "3D (phase 8): place a GLB/glTF/OBJ model in the comp with After Effects' Advanced 3D renderer (AE 2024+; the comp is switched to it), an environment light lit by the same studio HDRI render_3d reflects (hdri = a file of library/3d.json hdris or a path; false = AE's default), and the library's camera rig on a token curve: move static | push | dolly_in | dolly_out | orbit (angle) | truck (amount m) | crane (amount m) | reveal, ease = a two-key token, frames, start (s), distance / height / azimuth / lens / target as in render_3d (metres; 1 m = 100 px). A GLB is placed with its own origin on the world origin (AE centres models on their bounds; this puts them back), at 1 m = 100 px, so the same rig in render_3d and here frames the model the same way. The rig is a null (orbit, truck) and its child camera (dolly, crane): two keys each, editable.",
+     {"hdri": {"type": ["string", "boolean"]}, "path": {"type": "string"}, "comp": {"type": "string"}, "name": {"type": "string"}, "move": {"type": "string"}, "ease": {"type": "string"},
       "frames": {"type": "integer"}, "start": {"type": "number"}, "angle": {"type": "number"}, "amount": {"type": "number"}, "distance": {"type": "number"},
       "height": {"type": "number"}, "azimuth": {"type": "number"}, "lens": {"type": "number"}, "target": {"type": "array", "items": {"type": "number"}},
       "scale_pct": {"type": "number"}, "env": {"type": "boolean"}, "camera": {"type": "boolean"}}, ["path"]),

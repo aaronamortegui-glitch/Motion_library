@@ -12,7 +12,9 @@
 //   SS3D.model(comp, ".../head.glb", {name: "Head", move: "orbit", angle: 40, ease: "Surge", frames: 60});
 //
 // Names it makes: "<shot> frames" (footage), "<shot> @<anchor>" (2D null: position per frame + Depth, Radius, Visible),
-// "<shot> @<anchor> 3D" (3D null in the matched camera's space), "<shot> CAMERA", "<shot> MATTE <object>".
+// "<shot> @<anchor> 3D" (3D null in the matched camera's space), "<shot> CAMERA", "<shot> MATTE <object>",
+// "<shot> SHADOW" (the floor's shadow + contact AO: colour o.shadow_color, opacity o.shadow) and "<shot> GLOW" (emit pass, Add +
+// Gaussian Blur, opacity o.glow), when the render wrote them.
 // Conventions (mdna_3d.py writes them): x, y in render pixels from the top left; world and camera in After Effects
 // space (px, origin at the comp centre, Y down, 1 m = px_per_m px). AE reads a GLB at 512 px per glTF metre.
 #include "ss_motion_lib.jsx"
@@ -59,6 +61,7 @@ var SS3D = (function () {
         if (v !== undefined) p.property(1).setValue(v);
         return p;
     }
+    function hexRGB(h) { return [parseInt(h.substr(1, 2), 16) / 255, parseInt(h.substr(3, 2), 16) / 255, parseInt(h.substr(5, 2), 16) / 255]; }
     function layerOf(comp, name) { var L = comp.layer(name); if (!L) throw new Error("Layer not found: " + name); return L; }
 
     // ------------------------------------------------------------------ Blender render -> comp
@@ -70,6 +73,14 @@ var SS3D = (function () {
         if (Math.abs(comp.height / H - k) > 0.005) throw new Error("The comp is " + comp.width + "x" + comp.height + " and the render " + W + "x" + H + ": render at the comp's aspect");
         if (A.still !== undefined || (A.passes && A.passes.beauty && A.passes.beauty.indexOf("####") < 0)) throw new Error("This folder holds a look-dev still (frame " + A.still + "): render the frames with render_3d before importing");
         var fps = A.fps, f0 = A.frames[0], n = A.frames[1] - f0 + 1, st = o.start || 0, fold = folder("3D · " + shot);
+        // the render goes just above your plate: o.plate (a layer name), else the lowest enabled picture layer that is
+        // not ours (mattes, HDRIs and lights from earlier imports sit below, disabled)
+        var plate = null;
+        if (o.plate) plate = comp.layer(o.plate);
+        for (var pi = comp.numLayers; !plate && pi >= 1; pi--) {
+            var PL = comp.layer(pi);
+            if (PL.enabled && (PL instanceof AVLayer) && !/ MATTE | HDRI$| ENV$| SHADOW$| GLOW$/.test(PL.name)) plate = PL;
+        }
         app.beginUndoGroup("Motion DNA 3D: import " + shot);
         try {
             var it = importSeq(dir + "/beauty/frame_" + pad(f0, 4) + ".png", fps, fold); it.name = shot + " frames";
@@ -117,7 +128,30 @@ var SS3D = (function () {
                 keyFrames(cam.property("ADBE Camera Options Group").property("ADBE Camera Zoom"), times, cz);
                 made.push(cam.name);
             }
-            L.moveToEnd();
+            if (plate) L.moveBefore(plate); else L.moveToEnd();
+            // the floor's shadow and contact AO (white = none) as a shadow-coloured layer whose alpha is the darkness:
+            // it darkens whatever sits under it (your plate, or nothing), and its colour and opacity stay editable
+            if (A.passes && A.passes.shadow) {
+                var sit = importSeq(dir + "/" + A.passes.shadow.replace("####", pad(f0, 4)), fps, fold); sit.name = shot + " SHADOW";
+                var S = comp.layers.add(sit); S.name = shot + " SHADOW"; S.startTime = st; S.outPoint = st + n / fps;
+                T(S, "ADBE Scale").setValue([k * 100, k * 100]); T(S, "ADBE Position").setValue([comp.width / 2, comp.height / 2]);
+                // re-fetch the parade for each effect: adding one invalidates sibling references
+                S.property("ADBE Effect Parade").addProperty("ADBE Invert");   // white = shadow
+                S.property("ADBE Effect Parade").addProperty("ADBE Shift Channels").property("ADBE Shift Channels-0001").setValue(5);   // alpha from luminance
+                S.property("ADBE Effect Parade").addProperty("ADBE Fill").property("ADBE Fill-0002").setValue(hexRGB(o.shadow_color || "#061815"));   // The Agent's floor shadow
+                T(S, "ADBE Opacity").setValue(o.shadow === undefined ? 85 : o.shadow);
+                S.moveAfter(L); made.push(S.name);
+            }
+            // self-lit parts (screen, eyes) on their own: an Add layer with a blur = a bloom you can tune or turn off
+            if (A.passes && A.passes.emit) {
+                var eit = importSeq(dir + "/" + A.passes.emit.replace("####", pad(f0, 4)), fps, fold); eit.name = shot + " GLOW";
+                var G = comp.layers.add(eit); G.name = shot + " GLOW"; G.startTime = st; G.outPoint = st + n / fps;
+                T(G, "ADBE Scale").setValue([k * 100, k * 100]); T(G, "ADBE Position").setValue([comp.width / 2, comp.height / 2]);
+                G.blendingMode = BlendingMode.ADD; T(G, "ADBE Opacity").setValue(o.glow === undefined ? 70 : o.glow);
+                var gb = G.property("ADBE Effect Parade").addProperty("ADBE Gaussian Blur 2");
+                gb.property("ADBE Gaussian Blur 2-0001").setValue(comp.width / 90); gb.property("ADBE Gaussian Blur 2-0003").setValue(1);
+                G.moveBefore(L); made.push(G.name);
+            }
         } finally { app.endUndoGroup(); }
         return { layers: made, frames: n, fps: fps, camera: useCam, mattes: mattes };
     }
@@ -189,6 +223,16 @@ var SS3D = (function () {
             if (o.env !== false) {
                 var E = comp.layers.addLight((o.name || "GLB") + " ENV", [comp.width / 2, comp.height / 2]); E.lightType = LightType.ENVIRONMENT; E.moveToEnd();
                 made.push(E.name);
+                // the same studio HDRI Blender reflects (library/3d.json hdris): renders and AE models match
+                var hd = (o.hdri === undefined || o.hdri === true) ? LIB.hdri_default : o.hdri;
+                if (hd && /\.(hdr|exr)$/i.test(hd) && !/^studio\.exr$/i.test(hd)) {   // Blender's bundled studio.exr is not in the repo
+                    var hf = new File(/[\/:]/.test(hd) ? hd : ROOT + "/" + LIB.hdri_folder + "/" + hd);
+                    if (hf.exists) {
+                        var hit = app.project.importFile(new ImportOptions(hf)); hit.parentFolder = folder("3D models");
+                        var HL = comp.layers.add(hit); HL.name = (o.name || "GLB") + " HDRI"; HL.enabled = false; HL.moveToEnd();
+                        E.lightSource = HL; made.push(HL.name);
+                    }
+                }
             }
             if (o.camera !== false) {
                 var tg = o.target || [0, 0, 0], d = o.distance || 6, h = (o.height === undefined) ? 1 : o.height, az = o.azimuth || 0;

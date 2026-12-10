@@ -93,9 +93,9 @@
   },
   {
    "name": "3D with live labels",
-   "what": "A 3D object or model in the shot (Blender render or a GLB in After Effects' Advanced 3D) with labels, dots and text that stay pinned to points on it as it turns and the camera moves. Labels stay live AE text; a matte hides them when they go behind the object.",
-   "how": "python tools/blender3d.py render scene.json (Blender in the background: look-dev rig, materials, token camera move, beauty + depth + per-object mattes + anchors.json), then tools/ss_3d.jsx SS3D.importRender + SS3D.pin (2D nulls and the matched 3D camera). For a GLB without Blender: SS3D.model (Advanced 3D, same camera moves).",
-   "ask": "Render this robot head turning in Blender and pin an ANTENNA · 1.45 m label to the antenna tip, hidden when it goes behind the head.",
+   "what": "A 3D object or model in the shot (Blender render or a GLB in After Effects' Advanced 3D) with labels, dots and text that stay pinned to points on it as it turns and the camera moves. Labels stay live AE text; a matte hides them when they go behind the object, and the floor shadow and the glow are their own editable layers.",
+   "how": "python tools/blender3d.py render scene.json (Blender in the background: look-dev rig, materials, token camera move, AgX look, beauty + floor shadow + emit + per-object mattes + anchors.json), then tools/ss_3d.jsx SS3D.importRender + SS3D.pin (2D nulls and the matched 3D camera). For a GLB without Blender: SS3D.model (Advanced 3D, same camera moves).",
+   "ask": "Render The Agent turning in Blender and pin labels to its dome light, antenna, CRT screen, vents, claw hand and pedestal, hidden when a part turns away.",
    "image": "techniques/3d-with-live-labels.png",
    "tool": "render_3d"
   }
