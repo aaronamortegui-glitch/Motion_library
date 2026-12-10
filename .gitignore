@@ -128,3 +128,7 @@ dist/
 
 # pace_check output next to a render
 _pace/
+
+# Freesound sounds downloaded on this machine (paths and credits; the files live in each project)
+library/freesound.local.json
+credits.json.part

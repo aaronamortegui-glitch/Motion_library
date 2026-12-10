@@ -76,6 +76,7 @@ Every item below cost a review round once; check them all, then render (details:
 4. Measure each voice line (ebur128) and level them to within ~1.5 LU; then normalise the master (~−14 LUFS) and run
    `blackdetect -vf blackdetect=d=0.04` on the result (one black frame counts).
 6. Nested comps run on their own clock: when a cursor drives something inside a panel comp, key it on the nested time.
+7. Outside material: MCP `credits` (check) is clean (no NonCommercial in client work, no unknown license, no footage without an entry) and its end credits are in the deliverable when a license requires them.
 5. New problem found in review? Add it to `docs/LEARNINGS.md` (symptom → cause → fix) and, if it is a rule, here too.
 
 ## Where things go
@@ -92,6 +93,7 @@ Every item below cost a review round once; check them all, then render (details:
 | A test video / case study | `media/<case>/` (specs + final assets), `docs/case-studies/<case>.md` (from `_TEMPLATE.md`), GIFs in `docs/examples/`, a section at the end of `README.md` |
 | A handoff of a video project (so someone else, or Claude, can resume) | `tools/collect_project.jsx` into a git-ignored `media/<case>/handoff_<v>/` with `HANDOFF.md` (context, build chain, QA, pitfalls) and a `CLAUDE.md` pointing to it |
 | A reference analysis | `library/references/<slug>.json`, then CONTRIBUTING §8 (match, create the gaps, add a style) |
+| Outside material in a project (a sound, a stock clip, a generation, a VO made elsewhere) | the project's `credits.json` (written by `add_asset`, `import_media` with `credit`, `add_sound`, `mix_audio`…; by hand with MCP `credits` action `add`); run `credits` check before delivery |
 | A review note while working for a brand | the brand's own folder (`library/brands.local/<slug>/` or the folder it was created in, never the repo) via `tools/brand.py note` or MCP `add_brand_note` (CONTRIBUTING §10) |
 | Tags for a new preset, curve or technique | `tools/tag_library.py` → `python tools/tag_library.py` (writes `library/tags.json`) |
 | Something you learned | `docs/LEARNINGS.md`, in the matching section, as *symptom → cause → fix* |
