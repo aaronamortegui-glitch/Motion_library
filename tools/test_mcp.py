@@ -1,8 +1,12 @@
 """Calls every tool of the MCP server (tools/mcp/ss_motion_mcp.py) over stdio JSON-RPC, as Claude would, and checks the
 answers. The AE tools run against a temporary comp in the open After Effects (bridge active), removed at the end.
   python tools/test_mcp.py   ->  research/tests/mcp_report.json
+  python tools/test_mcp.py fonts project_dump   ->  only those tools (plus the temporary comp and its removal)
+  python tools/test_mcp.py --skip matte,text_behind   ->  every check but those tools (e.g. no local GPU work)
+A check with a 4th item True expects the tool to refuse (an error whose text passes the check).
 """
 import json
+import re
 import pathlib
 import shutil
 import subprocess
@@ -145,12 +149,42 @@ var L = c.layers.add(app.project.importFile(new ImportOptions(new File({json.dum
     ("audio_markers", {"layer": "Bed", "mode": "beats", "comp": COMP}, lambda t: "beat markers on Bed" in t and "BPM" in t),
     ("add_sound", {"comp": COMP}, lambda t: f"Motion DNA sound in {COMP}" in t or "nothing on screen calls for a sound" in t),
     ("record_screen", {}, lambda t: "recording" in t or "not reachable" in t),   # OBS closed: says how to open it
+    # project-level operations (tools/mcp/ss_ae_ops.py; ideas from KumoAE and the MotionMaxxing MCP)
+    ("render_frame", {"comp": COMP, "time_s": 0.5, "analyze": True}, lambda t: "analysis (" in t and "coverage" in t),
+    ("list_effects", {"query": "gaussian"}, lambda t: "ADBE Gaussian Blur 2" in t),
+    ("list_effects", {"kind": "ffx", "query": "bounce in"}, lambda t: ".ffx preset(s)" in t and "Bounce In" in t),
+    ("apply_ffx", {"preset": "Bounce In", "layers": ["Title"], "comp": COMP}, lambda t: "on 1 layer(s), one undo step" in t and re.search(r"keyframes \d+ -> \d+", t) is not None),
+    ("apply_ffx", {"preset": "No Such Preset 123", "layers": ["Title"], "comp": COMP}, lambda t: "No .ffx file or preset named" in t, True),
+    ("run_jsx", {"code": f'''var c = null; for (var i = 1; i <= app.project.numItems; i++) if (app.project.item(i).name === "{COMP}") c = app.project.item(i);
+var st = c.layer("Title").property("ADBE Text Properties").property("ADBE Text Document"), d = st.value; d.font = "ArialMT"; st.setValue(d); return "font ok";'''}, lambda t: "font ok" in t),
+    ("fonts", {"comp": COMP}, lambda t: "text layer(s) in" in t and "ArialMT" in t),
+    ("fonts", {"action": "replace", "from_font": "ArialMT", "to_font": "Arial-BoldMT", "comp": COMP}, lambda t: "Replaced ArialMT with Arial-BoldMT" in t and "Title" in t),
+    ("fonts", {"action": "replace", "from_font": "Arial-BoldMT", "to_font": "NoSuchFont-Regular", "comp": COMP}, lambda t: "is not installed: nothing changed" in t, True),
+    ("project_dump", {"comp": COMP, "path": str(TMP / "dump1.json")}, lambda t: "Wrote" in t and "layer(s)" in t),
+    ("essential_graphics", {"action": "add", "comp": COMP, "props": [{"layer": "Title", "property": "Source Text", "name": "Headline"}], "template_name": "MCP Test"}, lambda t: "+ Headline" in t),
+    ("essential_graphics", {"action": "add", "comp": COMP, "props": [{"layer": "Title", "property": "Transform/Nope"}]}, lambda t: "Property not found" in t, True),
+    ("essential_graphics", {"comp": COMP}, lambda t: "Headline" in t and "MCP Test" in t),
+    ("essential_graphics", {"action": "export", "comp": COMP, "path": str(TMP / "mogrt")}, lambda t: "Exported" in t or "Save the project first" in t or "unsaved changes" in t, None),   # never saved here: a refusal passes
+    ("project_dump", {"comp": COMP, "path": str(TMP / "dump2.json"), "compare_to": str(TMP / "dump1.json")}, lambda t: "diff vs earlier dump" in t),
+    ("project_tidy", {}, lambda t: t.startswith("Dry run (nothing changed)")),   # never apply=true on the user's project
+    ("job_result", {}, lambda t: "No job is waiting" in t or "Jobs that timed out" in t),
+    ("job_result", {"job_id": "0_mcp"}, lambda t: t.startswith("No job 0_mcp")),
     ("run_jsx", {"code": f'for (var i = app.project.numItems; i >= 1; i--) {{ var it = app.project.item(i); if (it.name === "{COMP}" || it.name.indexOf("{COMP} · ") === 0 || (it instanceof FootageItem && it.file && (it.file.fsName.indexOf("_mcp_test") >= 0 || it.file.fsName.indexOf("assets.free") >= 0 || it.file.fsName.indexOf("gl_mattes") >= 0 || it.file.fsName.indexOf("web_fx") >= 0 || it.file.fsName.indexOf("{COMP}_mdna_sound") >= 0)) || (it instanceof FootageItem && /^(TR · |BG · |LK · )/.test(it.name))) it.remove(); }} return "removed";'}, lambda t: "removed" in t),
 ]
+args = sys.argv[1:]
+SKIP = set()
+if "--skip" in args:
+    i = args.index("--skip"); SKIP = set(args[i + 1].split(",")); args = args[:i] + args[i + 2:]
+ONLY = set(args)
+checks = [c for c in checks if c[0] not in SKIP]
+if ONLY:   # the temporary comp, the asked tools, the removal
+    setup_i = next(i for i, c in enumerate(checks) if c[0] == "run_jsx")
+    checks = [c for i, c in enumerate(checks) if i == setup_i or i == len(checks) - 1 or (c[0] in ONLY and " · " not in str(c[1].get("comp", ""))) or (c[0] == "run_jsx" and "font ok" in c[1]["code"])]   # comps made by resize_comp need it
 report, ok_n = [], 0
-for name, args, check in checks:
+for name, args, check, *refuse in checks:
     ok, text = call(name, args)
-    good = ok and check(text)
+    want = refuse[0] if refuse else False   # True: must refuse; None: either way
+    good = check(text) and (ok if want is False else (not ok) if want is True else True)
     ok_n += good
     report.append({"tool": name, "ok": good, "args": args if name != "run_jsx" else {"code": "…"}, "answer": text[:300]})
     skip = NO_GPU in text

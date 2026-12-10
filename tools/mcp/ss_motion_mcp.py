@@ -17,6 +17,9 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import ss_ae_ops  # noqa: E402  project-level AE operations (KumoAE / MotionMaxxing ideas)
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 TOOLS = ROOT / "tools"
 INBOX, OUTBOX = ROOT / "bridge" / "inbox", ROOT / "bridge" / "outbox"
@@ -179,15 +182,33 @@ def run_jsx(body, timeout=180, includes=("ss_presets.jsx", "ss_assets.jsx")):
     INBOX.mkdir(parents=True, exist_ok=True)
     name = f"{time.time_ns()}_mcp"
     job = TOOLS / f"_mcp_{name}.jsx"
+    started = OUTBOX / f"{name}.started"   # the job's first act: tells a timed-out job that AE began from one it never ran
+    late = False
     head = "".join(f'#include "{i}"\n' for i in includes)
-    job.write_text(head + "(function () {\n" + body + "\n})();\n", encoding="utf-8")
+    job.write_text(head + f'try {{ var mdnaS = new File({json.dumps(started.as_posix())}); mdnaS.open("w"); mdnaS.close(); }} catch (mdnaE) {{}}\n'
+                   "(function () {\n" + body + "\n})();\n", encoding="utf-8")
+    stub = INBOX / f"{name}.jsx"
     try:
-        (INBOX / f"{name}.jsx").write_text(f'$.evalFile(new File("{job.as_posix()}"));\n', encoding="utf-8")
+        stub.write_text(f'$.evalFile(new File("{job.as_posix()}"));\n', encoding="utf-8")
         out = OUTBOX / f"{name}.txt"
         if not wait_answer(out, timeout):
             ANSWERED["at"] = 0.0   # check the process again next time
+            if started.exists():   # AE is running it: keep it, job_result reads the answer when it comes
+                late = True
+                (OUTBOX / f"{name}.late").write_text(time.strftime("%Y-%m-%d %H:%M:%S"), encoding="utf-8")
+                what = (f"AE started the job and is still running it (job_id {name}): read its answer later with "
+                        "job_result; do not send the same change again before that, or it is applied twice.")
+            else:   # never started: take it off the queue so it cannot run later (a retry would apply it twice)
+                stub.unlink(missing_ok=True)
+                time.sleep(0.5)   # AE may have picked it up between the check and the removal
+                late = started.exists() or out.exists()
+                what = ("AE picked the job up as it timed out (job_id " + name + "): read its answer later with job_result; do not "
+                        "send the same change again before that." if late else
+                        "The job never started and was taken off the queue: nothing changed, it is safe to try again.")
+                if late:
+                    (OUTBOX / f"{name}.late").write_text(time.strftime("%Y-%m-%d %H:%M:%S"), encoding="utf-8")
             raise RuntimeError(open_dialogs() + " "
-                               f"No answer from After Effects in {timeout}s. Something in AE is blocking scripts: its Home "
+                               f"No answer from After Effects in {timeout}s. {what} Something in AE is blocking scripts: its Home "
                                "screen (close it or open a project), a dialog or a render. On a new AE version, also tick "
                                "Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network.")
         ANSWERED["at"] = time.time()
@@ -204,7 +225,9 @@ def run_jsx(body, timeout=180, includes=("ss_presets.jsx", "ss_assets.jsx")):
             raise RuntimeError(text.strip())
         return rest.strip()
     finally:
-        job.unlink(missing_ok=True)
+        if not late:   # a job AE started but did not finish in time stays until job_result reads its answer (ss_ae_ops.py)
+            job.unlink(missing_ok=True)
+            started.unlink(missing_ok=True)
 
 
 def js(s):
@@ -771,14 +794,17 @@ def t_show_in_panel(kind, name):
     return run_jsx(f"""if (typeof SS_PANEL === "undefined") return $.global.MDNA_CEP ? "The Motion DNA panel (Window > Extensions > Motion DNA) cannot be driven from a script yet: tell the user which preset to pick." : "Motion DNA panel is not open (Window > Extensions > Motion DNA)"; return SS_PANEL.select({js(kind)}, {js(name)});""", includes=())
 
 
-def t_render_frame(time_s=None, comp=None):
+def t_render_frame(time_s=None, comp=None, analyze=False):
     out = (ROOT / "research" / "mcp" / f"frame_{int(time.time() * 1000)}.png")
     out.parent.mkdir(parents=True, exist_ok=True)
     t = "c.time" if time_s is None else str(float(time_s))
-    run_jsx(COMP_JS + f"""var c = findComp({js(comp)}); c.saveFrameToPng({t}, new File({js(out.as_posix())})); return "ok";""", includes=())
+    info = run_jsx(COMP_JS + f"""var c = findComp({js(comp)}); c.saveFrameToPng({t}, new File({js(out.as_posix())})); return c.width + "," + c.height + "," + c.bgColor.join(",");""", includes=())
     for _ in range(120):
         if out.exists() and out.stat().st_size > 0:
             time.sleep(0.3)
+            if analyze:   # numbers for off-frame elements, empty margins and black bars (ss_ae_ops.analyze_png)
+                v = [float(x) for x in info.split(",")]
+                return f"Saved {out} (open it to look at the frame)\n" + ss_ae_ops.analyze_png(out, bg=v[2:5], comp_size=v[:2])
             return f"Saved {out} (open it to look at the frame)"
         time.sleep(0.25)
     raise RuntimeError("Frame was not written in time")
@@ -1364,8 +1390,8 @@ TOOLS_DEF = [
       "gain_db": {"type": "number"}, "density": {"type": "string", "enum": ["few", "all"]}, "replace": {"type": "boolean"}}),
     ("show_in_panel", t_show_in_panel, "Select a preset in the open Motion DNA panel so the user sees its live preview.",
      {"kind": {"type": "string"}, "name": {"type": "string"}}, ["kind", "name"]),
-    ("render_frame", t_render_frame, "Save one frame of a comp as PNG (default: active comp at the playhead) and return its path, to check the result visually.",
-     {"time_s": {"type": "number"}, "comp": {"type": "string"}}),
+    ("render_frame", t_render_frame, "Save one frame of a comp as PNG (default: active comp at the playhead) and return its path, to check the result visually. analyze=true adds numbers per frame: content bounds, empty margins, flat edge bands (black bars) per side, coverage %, and the sides where content touches the frame edge (an element running off frame).",
+     {"time_s": {"type": "number"}, "comp": {"type": "string"}, "analyze": {"type": "boolean"}}),
     ("render_comp", t_render_comp, "Render a comp to MP4 through AE's render queue (renders/mcp/<comp>.mp4). Blocks AE while rendering.",
      {"comp": {"type": "string"}, "wait_s": {"type": "number"}}),
     ("list_brands", t_list_brands, "List brand profiles (library/brands): custom styles that learn from every review, each with its base style, curve, tones and how many rules it has learned.", {}),
@@ -1402,6 +1428,7 @@ TOOLS_DEF = [
     ("flora_mark", t_flora_mark, "Mark layers as AI video for Flora (by name, or the selected layers): sets the Flora label colour and stores the shot in the layer. Figma layers named 'AI · …' are the ones to mark (any text after it is a hint for the prompt). New layers are 'marked'. For now the marks only record which layers become AI video: nothing is sent to Flora from here. Use status 'suggested' for layers you propose yourself (the user ticks them before anything is sent).",
      {"layers": {"type": "array", "items": {"type": "string"}}, "prompt": {"type": "string"}, "model": {"type": "string"}, "duration": {"type": "number"}, "status": {"type": "string"}}),
 ]
+TOOLS_DEF += ss_ae_ops.register(globals())   # fonts, project_tidy, project_dump, list_effects, apply_ffx, essential_graphics, job_result
 
 
 def tool_list():

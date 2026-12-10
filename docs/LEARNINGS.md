@@ -72,6 +72,18 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
 - **Easing a playhead that drives footage:** a time-remap expression that follows an eased key makes the footage crawl
   at the start of the shot (the callouts arrived before the content) → keep the keys linear wherever the playhead plays
   footage at a known rate.
+- **`layer.applyPreset(ffx)` changed nothing** (AE 2027, a text preset on a text layer that was not selected) → it
+  applies to the comp's *selected* layers: select the target alone first, then restore the selection (MCP `apply_ffx`
+  does this and reports the effects and keyframes each layer gained).
+- **A MOGRT export from a script waits on a save dialog** when the project is unsaved or has unsaved changes, and that
+  dialog blocks the bridge → MCP `essential_graphics(action='export')` refuses until the user saves (we never save).
+- **A run_jsx call that timed out lost its answer, and keeping every timed-out job would apply a retried change
+  twice** → each job's first line writes `bridge/outbox/<job>.started`. At the timeout a job AE never started is taken
+  off the queue (nothing changed, safe to retry); one AE is running stays, the error names its `job_id`, and MCP
+  `job_result` reads the answer when it comes. The inbox stub is removed only after a job runs, so it cannot tell
+  "queued" from "running": the marker can.
+- **`project_tidy` must not remove empty folders by default**: project setup creates empty bins on purpose
+  (01_Static_Assets … 05_Master_Comps).
 
 ### Rendering
 - `aerender` **hangs** when the project contains layers with Animation Composer presets (the plugin waits for UI). Use the open AE's render queue: `tools/render_comps.jsx` / `tools/render_queue.jsx`.

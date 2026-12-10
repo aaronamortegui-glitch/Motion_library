@@ -302,7 +302,8 @@ Open the repo (or a brand or project folder) in Claude Code and approve the `mot
 | Edit keyframes | `keyframes` (reverse, mirror_out, stagger, shift, to_playhead, sequence, distribute, loop, bake, stretch, copy_to) · `anchor_point` |
 | Run techniques | `matte` (a cut-out on the local GPU) · `text_behind` · `audio_markers` (beats, hits or the phrases of a voice-over as markers, the timing table, the music ducked under the voice) |
 | AI video marked in Figma | `flora_mark` (Figma layers named `AI · …` become placeholders marked for AI video; the mark lives in the layer, with the Flora label colour) · `flora_queue` (the marked layers of the comp). Nothing is sent to Flora from the marks yet |
-| Learn and check | `add_brand_note` · `ae_status` · `list_layers` · `render_frame` · `check_layout` |
+| Learn and check | `add_brand_note` · `ae_status` · `list_layers` · `render_frame` (`analyze`: content bounds, empty margins, black bars, coverage and elements cut by the frame edge, as numbers) · `check_layout` |
+| Project upkeep and handoff | `project_dump` (comps, layers, effects with matchNames, keyframe counts, expressions with their errors, footage, as JSON; `compare_to` diffs two dumps) · `fonts` (missing fonts, replace one font everywhere, keyframes included, with a report) · `project_tidy` (unused and duplicate footage, empty folders: dry run first) · `list_effects` (installed effects with matchNames, or `.ffx` presets on disk) · `apply_ffx` · `essential_graphics` (add properties to the Essential Graphics panel, export a MOGRT for Premiere) · `job_result` (an answer that came back after its timeout) |
 
 The order of work and recipes that worked: [User guide › For Claude](docs/USER_GUIDE.md#for-claude). Without MCP, any
 LLM reads `library/INDEX.txt` and runs `.jsx` jobs with `bash tools/bridge.sh`.
