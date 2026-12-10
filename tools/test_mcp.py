@@ -183,6 +183,11 @@ var st = c.layer("Title").property("ADBE Text Properties").property("ADBE Text D
     ("project_tidy", {}, lambda t: t.startswith("Dry run (nothing changed)")),   # never apply=true on the user's project
     ("job_result", {}, lambda t: "No job is waiting" in t or "Jobs that timed out" in t),
     ("job_result", {"job_id": "0_mcp"}, lambda t: t.startswith("No job 0_mcp")),
+    # production flow (tools/test_production.py has the full dry run): a project in TMP, then the checklist on the temp comp
+    ("production_set", {"project": str(TMP / "prod"), "init": {"title": "MCP prod"}}, lambda t: "phase preflight" in t),
+    ("approve_phase", {"gate": "pitch", "by": "Test", "said": ""}, lambda t: "said" in t, True),   # never without the user's words
+    ("production_status", {}, lambda t: "MCP prod" in t and "gate pitch" in t and "open" in t),
+    ("prerender_check", {"comp": COMP, "video": str(CLIP)}, lambda t: "qa_hidden" in t and "check_layout" in t and "blackdetect" in t and "SKIP voice_levels" in t),
     ("run_jsx", {"code": f'for (var i = app.project.numItems; i >= 1; i--) {{ var it = app.project.item(i); if (it.name === "{COMP}" || it.name.indexOf("{COMP} · ") === 0 || (it instanceof FootageItem && it.file && (it.file.fsName.indexOf("_mcp_test") >= 0 || it.file.fsName.indexOf("assets.free") >= 0 || it.file.fsName.indexOf("gl_mattes") >= 0 || it.file.fsName.indexOf("web_fx") >= 0 || it.file.fsName.indexOf("{COMP}_mdna_sound") >= 0)) || (it instanceof FootageItem && /^(TR · |BG · |LK · )/.test(it.name))) it.remove(); }} return "removed";'}, lambda t: "removed" in t),
 ]
 args = sys.argv[1:]

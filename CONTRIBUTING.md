@@ -217,6 +217,11 @@ live in `library/brands.local/<slug>/` (git-ignored) or in a folder the user cho
    or `add_brand_note`. One instruction anyone can follow without the context, plus why. A note that is true for every
    brand also goes into §9 (and `tools/check_layout.jsx` when it can be checked). In the panel's Agent, review notes come
    back as proposals (`RULE: category | rule | why`) and the user picks brand, project or general.
+   Inside a production (`<project>/production.json`, `tools/production.py`), pass the project (`add_brand_note(project=
+   <case or folder>)`, `python tools/production.py note <case> "…" --brand <slug>`): the rule also lands in the open
+   review round, which keeps **one kind of change per round** (the rule categories are the round kinds) and warns when a
+   note of another kind arrives. The round's notes, the gates' OKs and the pre-render checklist go into the case study and
+   `HANDOFF.md` with `python tools/production.py report <case>`.
 4. Add the project to its `projects` list, and re-run `python tools/build_library_html.py` so `INDEX.txt` lists it.
 Brands are independent: never copy one brand's rules into another without being asked.
 

@@ -24,6 +24,10 @@ What was asked, in the requester's words (translated to English), and any constr
 | 7 | Scenes and edit | `media/<case>/scenes.json`, `media/<case>/edit.json` → `tools/build_<case>.jsx` |
 | 8 | Render + QA | `tools/render_comps.jsx`, contact sheet, loudness |
 
+## Production record
+Paste `python tools/production.py report media/<case>`: the gates with who approved them and their words, the brief's
+numbers and sync lock, each review round's notes and the pre-render checklist (or say why the piece had none).
+
 ## Prompts
 Key prompts verbatim (stills, video, music).
 

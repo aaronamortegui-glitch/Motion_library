@@ -158,7 +158,8 @@ def data():
             A("Agent", "Resize to every format", "resize_comp", "16:9, 1:1, 9:16 and 4:5 from one comp.", "resize", "Resize this comp into every social format."),
             A("Blender", "Block out a 3D scene", "Blender · Motion DNA add-on", "The Agent's head in Blender: it drops in on Pop while the camera moves on Land, the library's curves on Blender keys.", "blender", "Connect to Blender and block out this scene with a camera move."),
             A("Agent", "Show it a video", "+ Image / video", "Drop a clip: Claude gets 8 frames with their times, its length, size and frame rate.", "video-ref", "Here is a reference video: make our intro move like it."),
-            A("Agent", "Check before render", "check_layout + render_frame", "Safe area, faces, overlaps; then the key frames to look at.", "check", "Check the layout and render the key frames.")]
+            A("Agent", "Check before render", "check_layout + render_frame", "Safe area, faces, overlaps; then the key frames to look at.", "check", "Check the layout and render the key frames."),
+            A("Agent", "Gates that hold", "production_status · approve_phase · prerender_check", "Pitch, storyboard and review wait for your OK; a skipped step or a mixed round is flagged, and the pre-render checks run as one.", "production-gates", "Start the production for this spot and tell me what is still open before we render.")]
     apps = [a for a in apps if a["poster"]]
 
     prompts = [dict(name=x["prompt"], group=x["group"], what=x["uses"], use=x["uses"], video=x["preview"], poster=x["poster"], ask=x["prompt"], call=x["uses"])

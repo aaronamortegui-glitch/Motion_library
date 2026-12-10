@@ -129,6 +129,7 @@ def picture(f, fps, hold_s, stopmotion):
         "freezes": [round(a / fps, 2) for a, _ in freezes],
         "flashes": [round(i / fps, 2) for i in flashes],
         "cut_times": [round(c / fps, 3) for c in real],
+        "change_times": [round(i / fps, 3) for i in local],
         "_d": d, "_cuts": cuts, "_real": real,
     }
 
@@ -235,6 +236,49 @@ def strips(video, times, path):
     sheet.save(path)
 
 
+def _norm(w):
+    return re.sub(r"[^\w%$€£]+", "", str(w).lower())
+
+
+def keyword_lead(words, keys, pictures, lo=0.1, hi=0.3, before=1.0, after=0.6):
+    """Rule 16 option (off by default): for each spoken key word, how long before the word its picture changed.
+    words: [{w, s, e}] (vo_words.py); keys: words or phrases; pictures: times of cuts and picture changes (s).
+    lead = word start - picture time: positive means the picture came first. Each key gets the picture change nearest
+    the middle of lo..hi within `before` s before and `after` s after the word; ok when lo <= lead <= hi."""
+    toks = [_norm(x.get("w", "")) for x in words]
+    mid = (lo + hi) / 2
+    out = []
+    for k in keys:
+        kt = [_norm(t) for t in str(k).split() if _norm(t)]
+        if not kt:
+            continue
+        hits = [i for i in range(len(toks) - len(kt) + 1) if toks[i:i + len(kt)] == kt]
+        if not hits:
+            out.append({"key": k, "t": None, "status": "not spoken", "lead": None, "picture": None}); continue
+        for i in hits:
+            s = float(words[i]["s"])
+            cand = [p for p in pictures if -after <= s - p <= before]
+            if not cand:
+                out.append({"key": k, "t": round(s, 3), "status": "no picture change near it", "lead": None, "picture": None}); continue
+            p = min(cand, key=lambda x: abs((s - x) - mid))
+            lead = round(s - p, 3)
+            st = "ok" if lo - 1e-6 <= lead <= hi + 1e-6 else ("late" if lead < lo else "early")
+            out.append({"key": k, "t": round(s, 3), "picture": round(p, 3), "lead": lead, "status": st})
+    return out
+
+
+def lead_report(rows, lo=0.1, hi=0.3):
+    if not rows: return "key-word lead: no keys"
+    ok = sum(r["status"] == "ok" for r in rows)
+    L = [f"key-word lead (picture {lo}-{hi} s before the word): {ok}/{len(rows)} ok"]
+    for r in rows:
+        if r["status"] == "ok": continue
+        if r["lead"] is None: L.append(f"  {r['key']!r} at {r['t']}s: {r['status']}")
+        else: L.append(f"  {r['key']!r} at {r['t']}s: picture at {r['picture']}s, lead {r['lead']} s ({r['status']}: "
+                       + ("move the picture earlier" if r["status"] == "late" else "move the picture later") + ")")
+    return "\n".join(L)
+
+
 def check(video, group="all", profile=None, hold=1.5, stopmotion=False, strip=(), out=None):
     fps, has_audio, _ = probe(video)
     pic = picture(grey_frames(video), fps, hold, stopmotion)
@@ -277,9 +321,19 @@ def main():
     ap.add_argument("video"); ap.add_argument("--group", default="all"); ap.add_argument("--profile")
     ap.add_argument("--hold", type=float, default=1.5); ap.add_argument("--stopmotion", action="store_true")
     ap.add_argument("--strip", default=""); ap.add_argument("--out"); ap.add_argument("--json", action="store_true")
+    ap.add_argument("--words", help="rule 16 option: vo_words.py JSON of the VO")
+    ap.add_argument("--keys", help="rule 16 option: key words, comma separated (the check runs only with --words and --keys)")
+    ap.add_argument("--lead", default="0.1,0.3", help="rule 16 option: lo,hi seconds the picture leads its key word")
     a = ap.parse_args()
     res = check(a.video, a.group, a.profile, a.hold, a.stopmotion, [float(t) for t in a.strip.split(",") if t.strip()], a.out)
-    print(json.dumps(res, indent=1) if a.json else report(res))
+    txt = json.dumps(res, indent=1) if a.json else report(res)
+    if a.words and a.keys:
+        lo, hi = [float(x) for x in a.lead.split(",")]
+        rows = keyword_lead(json.load(open(a.words, encoding="utf-8")), [k.strip() for k in a.keys.split(",") if k.strip()],
+                            res["cut_times"] + res["change_times"], lo, hi)
+        res["keyword_lead"] = rows
+        txt = json.dumps(res, indent=1) if a.json else txt + "\n" + lead_report(rows, lo, hi)
+    print(txt)
 
 
 if __name__ == "__main__":

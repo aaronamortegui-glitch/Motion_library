@@ -65,6 +65,10 @@ Install everything, library included — the panel reads the library from the re
 
 ## Before every render (video edits)
 Every item below cost a review round once; check them all, then render (details: CONTRIBUTING §9, rules 16-24).
+One command runs items 1-4 and records each result in the piece's `production.json`: MCP `prerender_check` (or
+`python tools/production.py check <case> --ae --comp "<comp>" --video <render> --vo <mix.json>`); SKIP means it could not
+run, never that it passed. The pitch, storyboard and review gates are recorded there too (`approve_phase`, the user's
+words only); the build, mix and render tools warn when one was skipped.
 1. `tools/qa_hidden.jsx` (`QA_HIDDEN("<comp>")` via `run_jsx`): no overlay under an opaque full-frame plate, no
    footage that ends before its layer (the plate "goes dark"), no disabled or zero-opacity overlay left by mistake.
    Explain each remaining line (e.g. a word behind a cut-out is meant to be covered).
@@ -74,7 +78,8 @@ Every item below cost a review round once; check them all, then render (details:
    that closes; it also proposes the poster frame. Then `pace_check` (MCP, or `python tools/pace_check.py <render>
    --profile <kind>`): pace, dead holds, freezes and sync against the measured reels; explain every number out of range.
 4. Measure each voice line (ebur128) and level them to within ~1.5 LU; then normalise the master (~−14 LUFS) and run
-   `blackdetect -vf blackdetect=d=0.04` on the result (one black frame counts).
+   `blackdetect -vf blackdetect=d=0.04` on the result (one black frame counts; at 30 fps a frame is 0.033 s, so
+   `prerender_check` holds the window under one frame).
 6. Nested comps run on their own clock: when a cursor drives something inside a panel comp, key it on the nested time.
 7. Outside material: MCP `credits` (check) is clean (no NonCommercial in client work, no unknown license, no footage without an entry) and its end credits are in the deliverable when a license requires them.
 5. New problem found in review? Add it to `docs/LEARNINGS.md` (symptom → cause → fix) and, if it is a rule, here too.
@@ -91,7 +96,7 @@ Every item below cost a review round once; check them all, then render (details:
 | A new MCP tool | `tools/mcp/ss_motion_mcp.py` (`TOOLS_DEF`), documented in README |
 | A new curve or duration | `tokens/superside_motion_tokens.json` (bezier + AE influence/speed) |
 | A test video / case study | `media/<case>/` (specs + final assets), `docs/case-studies/<case>.md` (from `_TEMPLATE.md`), GIFs in `docs/examples/`, a section at the end of `README.md` |
-| A handoff of a video project (so someone else, or Claude, can resume) | `tools/collect_project.jsx` into a git-ignored `media/<case>/handoff_<v>/` with `HANDOFF.md` (context, build chain, QA, pitfalls) and a `CLAUDE.md` pointing to it |
+| A handoff of a video project (so someone else, or Claude, can resume) | `tools/collect_project.jsx` into a git-ignored `media/<case>/handoff_<v>/` with `HANDOFF.md` (context, build chain, QA, pitfalls; `python tools/production.py report <case>` is its gates, rounds and QA record) and a `CLAUDE.md` pointing to it |
 | A reference analysis | `library/references/<slug>.json`, then CONTRIBUTING §8 (match, create the gaps, add a style) |
 | Outside material in a project (a sound, a stock clip, a generation, a VO made elsewhere) | the project's `credits.json` (written by `add_asset`, `import_media` with `credit`, `add_sound`, `mix_audio`…; by hand with MCP `credits` action `add`); run `credits` check before delivery |
 | A review note while working for a brand | the brand's own folder (`library/brands.local/<slug>/` or the folder it was created in, never the repo) via `tools/brand.py note` or MCP `add_brand_note` (CONTRIBUTING §10) |

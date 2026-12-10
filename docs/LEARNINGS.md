@@ -548,6 +548,9 @@ From the MotionMaxxing X kit's gotchas (MIT, 2026-11-03), only what we had not m
   the liquid hides the prop; a title repeated what the product already says (MOTION DNA on the box) → use the empty wall
   for the presenter's name instead; a plate that ends one frame early still flashes black → `qa_hidden.jsx` now
   flags anything shorter than half a frame, and the final check runs `blackdetect` with `d=0.04`, not 0.3.
+- **`blackdetect d=0.04` misses a single black frame at 30 fps** (2026-12-10): one frame lasts 0.033 s, under the
+  minimum duration, so the "one black frame counts" check passed a render with a black frame in it (found with a known
+  test render: `tools/test_production.py`). → keep `d` under one frame: `min(0.04, 0.9 / fps)`; `prerender_check` does it.
 - **Review round v11:** a generated clip can end in black frames of its own (the box shot had 5) → `blackdetect` the
   source and cut at its last image, starting the next shot there; a tracked label froze when the shot got longer →
   re-track the whole new duration; a prop that should not be there (a white mug) is hidden with a punch-in computed in

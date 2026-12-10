@@ -132,3 +132,7 @@ _pace/
 # Freesound sounds downloaded on this machine (paths and credits; the files live in each project)
 library/freesound.local.json
 credits.json.part
+# production flow: key-beat frames saved by prerender_check (production.json itself is the record and is committed)
+media/*/review/
+media/*/production.json.lock
+media/*/production.json.tmp
