@@ -29,6 +29,9 @@ gallery first: many pieces on screen, few words.
 - **Characters ready to animate** (`tools/character_kit.py`, MCP `add_character`, `lipsync`): a pixel character's layers
   exported from its file; drawn in Figma as editable pixel rectangles; built in After Effects with crisp pixels; its
   mouth keyed from a voice line (word timings or the voice's loudness; Rhubarb shapes A-H, X). No GPU, nothing to install.
+- **Vector characters, a zoom chain and screen replacement** (phase 7): the Characters section switches between The Agent
+  (pixel) and The Agent as a vector rig (`characters/the-agent/examples/vector.webm`, a live AE rig); the Kit shows the infinite zoom chain
+  (3D moves); Techniques shows screen replacement (cut from `media/phase7/screen_replace_demo.mp4`).
 
 ## Rules
 

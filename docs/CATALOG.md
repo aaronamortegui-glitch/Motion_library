@@ -74,7 +74,7 @@ One click gives a whole comp an identity: each layer gets the preset of its role
 | <img src="../library/packs/tech.gif" width="260"><br>**Tech** · `medium`<br><sub>Data, AI, fintech, HUDs: decoding text, line draws and holographic flicker.</sub> | <img src="../library/packs/calm-modern.gif" width="260"><br>**Calm Modern** · `soft`<br><sub>Product and brand pieces: small travel, word-by-word text, quiet exits, no bounce.</sub> | <img src="../library/packs/editorial.gif" width="260"><br>**Editorial** · `medium`<br><sub>Brand systems, tech launches, type-led films: typing, snaps on the action, construction lines, clean ease-outs (Motion Style Map: Editorial).</sub> | <img src="../library/packs/storybook.gif" width="260"><br>**Storybook** · `soft`<br><sub>Warm product launches and character explainers: line-by-line rises, soft 3% overshoots, circular reveals (Motion Style Map: Warm editorial, Character).</sub> |
 | <img src="../library/packs/collage.gif" width="260"><br>**Collage** · `dynamic`<br><sub>Mixed media, cut-outs, archive and texture: whips through layers, hand-made boil on 3s, decoding type (Motion Style Map: Mixed media).</sub> |   |   |   |
 
-## The kit (207 pieces in 54 families)
+## The kit (208 pieces in 55 families)
 
 Built by Claude on the open comp through the MCP server, on the same token curves. One row per family: a still of its first piece and every variant by name (ask for any of them in the chat; `list_kit` shows energy and tones). Moving previews: hover a card in `library/index.html` or open *Agent › Library › Kit* in the panel.
 
@@ -158,7 +158,7 @@ Built by Claude on the open comp through the MCP server, on the same token curve
 | <img src="../library/gifs/kit-text/words-decode_md.png" width="160"> | **Typing**<br><sub>Decode, a typewriter with its cursor and a font swap.</sub><br><sub>`animate_text(unit="words", channels=["decode","fade"], mode="flicker")`</sub> | `Words Decode` · `Typewriter Cursor` · `Font Swap` |
 | <img src="../library/gifs/kit-text/captions_md.png" width="160"> | **Captions**<br><sub>Word-timed captions: highlight, karaoke, build, pop.</sub><br><sub>`add_captions(words_path=…, style="highlight")`</sub> | `Captions` |
 
-### Moves (25)
+### Moves (26)
 
 | | Family | Variants (ask for them by name) |
 |---|---|---|
@@ -167,6 +167,7 @@ Built by Claude on the open comp through the MCP server, on the same token curve
 | <img src="../library/gifs/kit-move/grow-edge_md.png" width="160"> | **Grow and squash**<br><sub>Grow from an edge, squash and stretch.</sub><br><sub>`move(move="grow_edge", layers=[…])`</sub> | `grow_edge` · `squash` |
 | <img src="../library/gifs/kit-spring/react-spring-default_md.png" width="160"> | **Springs and eases**<br><sub>Real springs, wobble, elastic and bounce from react-spring and anime.js, on any keyed move (apply_spring).</sub><br><sub>`apply_spring(name="react-spring default", layers=[…])`</sub> | `react-spring default` · `react-spring gentle` · `react-spring wobbly` · `react-spring stiff` · `react-spring slow` · `react-spring molasses` · `anime spring default` · `anime spring bounce 0 · 500 ms` · `anime spring bounce 0.25 · 600 ms` · `anime spring bounce 0.5 · 628 ms` · `anime spring bounce 0.7 · 800 ms` · `anime outBack` · `anime outElastic` · `anime outBounce` · `anime outExpo` · `anime inOutCirc` |
 | <img src="../library/gifs/kit-webfx/helix-3d_md.png" width="160"> | **3D scenes**<br><sub>Rendered 3D with alpha: the DNA helix or a product turntable (three.js), shapes that rain and pile up (Rapier).</sub><br><sub>`add_fx(kind="helix 3d", …)`</sub> | `helix 3d` · `drop 3d` |
+| <img src="../library/gifs/kit-move/infinite-zoom-chain_md.png" width="160"> | **Infinite zoom**<br><sub>Scenes that zoom into each other and loop.</sub><br><sub>`zoom_chain(comp="…", labels=["Idea", "Sketch", "Build", "Ship"])`</sub> | `Infinite zoom chain` |
 
 ### Behaviours (12)
 

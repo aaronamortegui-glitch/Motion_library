@@ -212,8 +212,8 @@ def run_jsx(body, timeout=180, includes=("ss_presets.jsx", "ss_assets.jsx")):
                                "screen (close it or open a project), a dialog or a render. On a new AE version, also tick "
                                "Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network.")
         ANSWERED["at"] = time.time()
-        size = -1   # the file appears when AE opens it: read it once its size stops changing
-        for _ in range(40):
+        size = -1   # the file appears when AE opens it: read it once its size stops changing (a busy AE can take seconds to write it)
+        for _ in range(1000):
             now = out.stat().st_size
             if now and now == size:
                 break
@@ -1322,18 +1322,60 @@ def t_record_screen(action="status", scene=None, comp=None, time_s=None):
     return out
 
 
-def t_add_character(slug="the-agent", emotion="neutral", audio=None, text="", scale=6):
-    """A pixel character built in After Effects from its file (tools/character_kit.py): one body layer per emotion,
-    mouth layers keyed to a voice line when audio is given (lipsync)."""
+def t_add_character(slug="the-agent", emotion="neutral", audio=None, text="", scale=6, style=None, perform=None, comp=None, x=None, y=None, at_s=0.0):
+    """A character built in After Effects from its file (tools/character_kit.py): a pixel character as one body layer
+    per emotion and mouth layers, or (style vector) the same character as a live shape-layer rig that rolls, gestures and talks."""
     sys.path.insert(0, str(ROOT / "tools")); import character_kit
-    return character_kit.ae(slug, emotion, audio, text, scale)
+    return character_kit.ae(slug, emotion, audio, text, scale, style=style, perform=perform, comp=comp, x=x, y=y, at=at_s or 0.0)
 
 
-def t_lipsync(audio, text="", slug="the-agent"):
-    """Mouth shapes over time for a voice line (Rhubarb set A-H, X at rest) from its word timings; returns the keys."""
+def t_lipsync(audio, text="", slug="the-agent", score=True):
+    """Mouth shapes over time for a voice line (Rhubarb set A-H, X at rest) from its word timings, fitted to the voice
+    and scored (correlation, lag, mouth shut while loud, flutter); returns the keys and the score."""
     sys.path.insert(0, str(ROOT / "tools")); import character_kit
-    v = character_kit.lipsync(pathlib.Path(audio).resolve(), text)
-    return f"{len(v)} mouth keys: " + " ".join(f"{k['t']:.2f}:{k['v']}" for k in v[:40]) + (" …" if len(v) > 40 else "")
+    a = pathlib.Path(audio).resolve(); v = character_kit.lipsync(a, text); head = ""
+    if score:
+        v, b, f = character_kit.fit(v, a)
+        head = (f"score raw: corr {b['corr']}, lag {b['best_lag_frames']:+d} f, shut while loud {b['shut_while_loud']:.0%}, flutter {b['flutter']:.0%}"
+                f" -> fitted: corr {f['corr']}, lag {f['best_lag_frames']:+d} f, shut while loud {f['shut_while_loud']:.0%}, flutter {f['flutter']:.0%}\n")
+    return head + f"{len(v)} mouth keys: " + " ".join(f"{k['t']:.2f}:{k['v']}" for k in v[:40]) + (" …" if len(v) > 40 else "")
+
+
+def t_zoom_chain(comp=None, scenes=4, comps=None, labels=None, colors=None, hold=0.6, dive=1.2, round=0.35, creep=0.06, ease="Cruise", name="ZOOM", at_s=0.0):
+    """An infinite zoom chain built natively (tools/ss_craft.jsx SSCR.zoomChain): scenes that zoom into each other through
+    live PORTAL guides, the last opening into the first so it loops."""
+    o = {"scenes": scenes, "comps": comps, "labels": labels, "colors": colors, "hold": hold, "dive": dive, "round": round,
+         "creep": creep, "ease": ease, "name": name, "t": at_s or 0}
+    return run_jsx(COMP_JS + f"""var c = findComp({js(comp)}); app.beginUndoGroup("Motion DNA zoom chain");
+try {{ var r = SSCR.zoomChain(c, {json.dumps({k: v for k, v in o.items() if v is not None})});
+var n = []; for (var i = 0; i < r.scenes.length; i++) n.push(r.scenes[i].name);
+return c.name + ": zoom chain of " + r.scenes.length + " scenes, loops every " + r.loop.toFixed(2) + " s. Scenes (edit them; move or scale each PORTAL guide inside to aim the dive): " + n.join(", ") + ". Camera null: " + r.camera.name + " (Depth, Roundness, Loop).";
+}} finally {{ app.endUndoGroup(); }}""", includes=("ss_presets.jsx", "ss_craft.jsx")) + "\nCheck it with render_frame; a render should pass python tools/motion_qa.py <render> --loop."
+
+
+def t_screen_replace(clip=None, comp=None, layer=None, corners=None, key="auto", content=None, matte=None, tolerance=12, bleed=6, reflection=30, name="SCREEN"):
+    """Screen replacement inside footage: tracks the screen's four corners (tools/screen_track.py, perspective, re-found
+    on the key) and pins a live comp into it, what crosses the screen kept in front (tools/ss_craft.jsx SSCR.screenPin)."""
+    if layer and not clip:   # the clip is a layer already in the comp
+        clip = run_jsx(COMP_JS + f"""var c = findComp({js(comp)}), L = c.layer({js(layer)}); if (!L || !L.source || !L.source.file) throw new Error("No footage layer " + {js(layer)});
+return L.source.file.fsName;""", includes=())
+    if not clip: return "Give clip (a video file) or layer (a footage layer in the comp)."
+    src = pathlib.Path(str(clip).strip()).resolve()
+    if not src.exists(): return f"No clip at {src}"
+    out = ROOT / "research/mcp" / f"screen_{src.stem}.json"; out.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [sys.executable, str(ROOT / "tools/screen_track.py"), str(src), str(out), "--key", str(key)]
+    cmd += (["--corners", ",".join(str(float(v)) for v in corners)] if corners else ["--auto"])
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
+    if r.returncode or not out.exists(): return "screen_track failed: " + (r.stderr or r.stdout)[-800:]
+    o = {"content": content, "matte": matte, "tolerance": tolerance, "bleed": bleed, "reflection": reflection, "name": name}
+    msg = run_jsx(COMP_JS + f"""var c = findComp({js(comp)}), L = {js(layer)} ? c.layer({js(layer)}) : null, file = new File({js(src.as_posix())});
+if (!L) {{ var it = null; for (var i = 1; i <= app.project.numItems; i++) {{ var q = app.project.item(i); if (q instanceof FootageItem && q.file && q.file.fsName === file.fsName) it = q; }}
+  if (!it) it = app.project.importFile(new ImportOptions(file)); L = c.layers.add(it); }}
+app.beginUndoGroup("Motion DNA screen replace");
+try {{ var pin = SSCR.screenPin(c, L, {js(out.as_posix())}, {json.dumps({k: v for k, v in o.items() if v is not None})}), P = pin.controller.name;
+return c.name + ": screen pinned on " + L.name + " (controller " + P + ": Bleed, Reflection, Feather, Brightness; corner nulls " + P + " · UL/UR/LL/LR are editable keys).";
+}} finally {{ app.endUndoGroup(); }}""", includes=("ss_presets.jsx", "ss_craft.jsx"))
+    return r.stdout.strip().splitlines()[-1] + "\n" + msg + "\nCheck the frames where something crosses the screen with render_frame."
 
 
 def t_add_sound(cues=None, comp=None, auto=True, bed=None, gain_db=0, density="few", replace=True):
@@ -1492,10 +1534,20 @@ TOOLS_DEF = [
       "opts": {"type": "object"}, "colors": {"type": "array", "items": {"type": "string"}}, "brand": {"type": "string"}}),
     ("record_screen", t_record_screen, "Record the screen with OBS Studio, only when the user asks for a recording (OBS must be open with Tools > WebSocket Server Settings enabled): action status | start | stop | scenes; scene switches the OBS scene first. stop saves the recording and imports it into the comp (default: active) at time_s, for UI demos and tutorials.",
      {"action": {"type": "string", "enum": ["status", "start", "stop", "scenes"]}, "scene": {"type": "string"}, "comp": {"type": "string"}, "time_s": {"type": "number"}}),
-    ("add_character", t_add_character, "A pixel character, ready to animate, built in After Effects from its file (library/characters/<slug>/character.json; default the-agent, The Agent robot): one crisp layer per emotion (neutral, happy, excited, curious, surprised, love, sad, focused, thinking, proposing, confused, proud, blink; the one asked for is on) and one per mouth shape. Give audio (a voice line, any format) and it is lipsynced: the mouth layers are keyed from the line's word timings (Rhubarb shapes A-H, X at rest) and the voice is added. The same character is drawn as editable pixel art in Figma (motion-adn, 11 · Characters; python tools/character_kit.py figma <slug>). Builds comp CHAR__<slug>; put it in a scene with a precomp layer.",
-     {"slug": {"type": "string"}, "emotion": {"type": "string"}, "audio": {"type": "string"}, "text": {"type": "string"}, "scale": {"type": "number"}}),
-    ("lipsync", t_lipsync, "Mouth shapes over time for a voice line, from its word timings (faster-whisper), Rhubarb set A-H and X at rest, held 2 frames or more. add_character with audio uses it; call it alone to time another rig.",
-     {"audio": {"type": "string"}, "text": {"type": "string"}, "slug": {"type": "string"}}, ["audio"]),
+    ("add_character", t_add_character, "A pixel character, ready to animate, built in After Effects from its file (library/characters/<slug>/character.json; default the-agent, The Agent robot): one crisp layer per emotion (neutral, happy, excited, curious, surprised, love, sad, focused, thinking, proposing, confused, proud, blink; the one asked for is on) and one per mouth shape. Give audio (a voice line, any format) and it is lipsynced: the mouth layers are keyed from the line's word timings (Rhubarb shapes A-H, X at rest) and the voice is added. The same character is drawn as editable pixel art in Figma (motion-adn, 11 · Characters; python tools/character_kit.py figma <slug>). Builds comp CHAR__<slug>; put it in a scene with a precomp layer. The same character as a vector rig (style vector, or any call with perform) is built instead as a live, editable shape-layer rig on one controller null in comp 'CHAR__<slug> · vector' (or comp): drawn from the pixel parts, so it stays on model; move the null and it rolls on its base without skidding (hubs turn by distance / wheel radius) and leans into the move, settling at each stop; perform is a list of actions: roll {t, to, speed}, hop {t, height, name}, gesture {t, kind: a pose of the file (wave, point, cheer, think, present), hold}, mood {t, name, hold}, look {t, x, y in screen pixels}, say (from audio); its QA (slip_px, 0 means it rolls) comes back. x, y: the ground point; scale in % (100 = 4 px per sprite pixel).",
+     {"slug": {"type": "string"}, "emotion": {"type": "string"}, "audio": {"type": "string"}, "text": {"type": "string"}, "scale": {"type": "number"},
+      "style": {"type": "string", "enum": ["pixel", "vector"]}, "perform": {"type": "array", "items": {"type": "object"}}, "comp": {"type": "string"},
+      "x": {"type": "number"}, "y": {"type": "number"}, "at_s": {"type": "number"}}),
+    ("lipsync", t_lipsync, "Mouth shapes over time for a voice line, from its word timings (faster-whisper), Rhubarb set A-H and X at rest, held 2 frames or more, then fitted to the voice and scored: openness vs loudness correlation, best lag (positive = the mouth trails the sound; 0 or -1 is right), mouth shut while loud, flutter (shapes held under 2 frames). The fit shifts the keys by the lag, opens a shut mouth on loud frames and rests it on silences, and is kept only when the score improves. add_character with audio uses it; call it alone to time another rig.",
+     {"audio": {"type": "string"}, "text": {"type": "string"}, "slug": {"type": "string"}, "score": {"type": "boolean"}}, ["audio"]),
+    ("zoom_chain", t_zoom_chain, "An infinite zoom chain, native and editable: scenes that zoom into each other seamlessly and loop (the last opens into the first). Each scene is its own comp (placeholder scenes 'ZOOM · Scene i · <label>' unless you pass comps) holding a PORTAL guide layer: move or scale it inside the scene and the dive aims there, live. A camera null drives it (Depth keys on a token curve, Roundness: rounded portals that square off as they fill the frame, Loop). hold/dive in seconds per scene; creep keeps the camera moving during holds. Check the loop of a render with python tools/motion_qa.py --loop.",
+     {"comp": {"type": "string"}, "scenes": {"type": "number"}, "comps": {"type": "array", "items": {"type": "string"}}, "labels": {"type": "array", "items": {"type": "string"}},
+      "colors": {"type": "array", "items": {"type": "string"}}, "hold": {"type": "number"}, "dive": {"type": "number"}, "round": {"type": "number"},
+      "creep": {"type": "number"}, "ease": {"type": "string"}, "name": {"type": "string"}, "at_s": {"type": "number"}}),
+    ("screen_replace", t_screen_replace, "Screen replacement inside footage (shot or generated): tracks the screen's four corners in perspective (KLT + RANSAC homography, edges re-found on the screen colour; a hand over an edge does not move it), then pins a live comp into it, hands and heads in front (the plate keyed with Keylight inside the screen quad and laid over the content, so blurred fingers blend; or matte = a person matte file) and the glass reflection on top. Corner nulls stay editable. Give clip (a file) or layer (a footage layer in comp); corners [ulx,uly,urx,ury,llx,lly,lrx,lry] on frame 0 when the screen is not a flat green/blue (then key 'none'). content = the comp to show (default a 'PLACEHOLDER · screen' comp).",
+     {"clip": {"type": "string"}, "comp": {"type": "string"}, "layer": {"type": "string"}, "corners": {"type": "array", "items": {"type": "number"}},
+      "key": {"type": "string"}, "content": {"type": "string"}, "matte": {"type": "string"}, "tolerance": {"type": "number"}, "bleed": {"type": "number"},
+      "reflection": {"type": "number"}, "name": {"type": "string"}}),
     ("add_sound", t_add_sound, "Sound effects for a comp, made in code with Motion DNA's sound kit (Tone.js; whoosh, swish, pop, tick, click, hit, riser, sub, chime, shimmer, type, glitch), so they are ours to ship. Default (auto): it reads the comp and gives each visible action its sound, few and exact: a cut or a large fast move whooshes, a medium move swishes, a scale-up pops, a text arriving ticks, and a layer or comp marker 'sfx: <name>' is obeyed; a cue lands one frame after its picture and a repeated sound rotates takes. Or pass cues [{t, sfx, dur, gain, pitch, pan}] (t = the moment it lands). bed {bpm, mood: pulse|tick|ambient} is only a temp bed: real music goes in with add_asset. Writes one WAV next to the project (sound/) and adds it as the layer 'Motion DNA sound', replacing the last one. Run it when the animation is final and again after any retiming; chime and shimmer read as synthetic, keep them for a single payoff.",
      {"cues": {"type": "array", "items": {"type": "object"}}, "comp": {"type": "string"}, "auto": {"type": "boolean"}, "bed": {"type": "object"},
       "gain_db": {"type": "number"}, "density": {"type": "string", "enum": ["few", "all"]}, "replace": {"type": "boolean"}}),

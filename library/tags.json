@@ -2207,6 +2207,22 @@
    ],
    "tones": [],
    "needs": []
+  },
+  {
+   "name": "Screen replacement",
+   "energy": [
+    2,
+    4
+   ],
+   "tones": [
+    "technical",
+    "modern",
+    "cinematic"
+   ],
+   "needs": [
+    "footage",
+    "tracks"
+   ]
   }
  ]
 }
