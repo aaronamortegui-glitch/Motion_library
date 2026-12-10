@@ -1102,3 +1102,16 @@ with our tokens; the numbers are theirs.
   emotions the face, so it can never drift from the sheet. Check it side by side with `robot_turnaround` (Figma 05).
   For cream characters set `"contrast": "punchy"` (the t17 demo does): the default Medium High Contrast washes the
   cream toward white. The default stays provisional until the owner signs off the look.
+- **A label stayed on the Agent's screen after it turned away** (8 cm own-mesh tolerance in the occlusion ray, deeper
+  than the CRT lip) → the tolerance is `max(6 mm, 0.15 % of the distance)`; and a see-through part (the glass sheet)
+  hid the screen label on 50 frames → objects flagged `mdna_no_occlude` never hide a point.
+- **Pin error on a convex tip read 1.2-1.5 px and the antenna could not be measured** (a marker sphere at the very top
+  of a dome is half buried in it, so its blob centroid shifts up, or it counts as partly hidden) → position QA renders
+  with `"markers_only": true` (only the markers reach the camera) at 2x with 7 mm markers, reported at delivery
+  width (`blender3d.py pin-compare <out> 1280`); visibility is checked apart on a normal markers render.
+- **Turntable labels crossed the body** (a fixed side, then a side from the axis alone put CRT SCREEN over the screen)
+  → `SS3D.pin` `side: "auto"` + `axis` (an anchor on the turning axis) + `clear` (px the label keeps from the axis):
+  the label stays outside the body on its part's side and switches sides only while faded out near the axis;
+  `soften: 3` fades visibility over 7 frames instead of cutting. A loop gets no entrance animation (the seam).
+- **Hero stills** → `"quality": "hero"` (library/3d.json qualities): Cycles on Metal (Mac) or the CPU, never
+  CUDA/OptiX, 192 samples with adaptive sampling and OpenImageDenoise; EEVEE stays the default for motion.

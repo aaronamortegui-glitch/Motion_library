@@ -8,7 +8,7 @@ writes per-object anchors, so After Effects layers pin to 3D objects and stay li
 Scene spec (metres, degrees, frames from 1, colours hex sRGB; look-dev presets from library/3d.json):
 {
   "out": "renders/3d/shot1",            folder (relative to the spec file); beauty/, depth/, mask_<object>/, anchors.json
-  "res": [1920, 1080], "fps": 30, "frames": [1, 90], "engine": "eevee" | "cycles", "samples": 64, "quality": "high" | "draft",
+  "res": [1920, 1080], "fps": 30, "frames": [1, 90], "engine": "eevee" | "cycles", "samples": 64, "quality": "high" | "draft" | "hero" (library/3d.json qualities: hero = Cycles, Metal on a Mac or the CPU, OpenImageDenoise; for stills),
   "view": "AgX" (default; "Standard" when markers are on), "contrast": "medium" | "punchy" | "soft" | "neutral",
   "rig": "studio" | "softbox" | "dramatic" | "flat", "light_scale": 1.0, "light_distance": 1.0,
   "hdri": true (the rig's) | false | "studio_small_03_2k.hdr" (library/3d.json hdris, reflections only, never seen),
@@ -41,6 +41,7 @@ Scene spec (metres, degrees, frames from 1, colours hex sRGB; look-dev presets f
   "passes": ["depth", "masks", "emit"],  masks = one alpha matte per anchored object (Cryptomatte), for text behind it;
                                          emit = the self-lit parts alone, glowed in AE (editable bloom)
   "export_glb": "scene.glb",             optional: the built objects as GLB (for After Effects' Advanced 3D, add_model)
+  "markers_only": true                   with markers: hide everything else from the camera (pin position QA, no occlusion)
   "markers": 0.03                        optional QA: a small emissive sphere at every anchor (magenta, unlit: pin error is measured on it)
 }
 
@@ -89,6 +90,22 @@ def bezier(name, camera=False):
     if camera and n not in TWO_KEY:
         raise ValueError(f"ease {name} overshoots: camera moves take two-key tokens ({', '.join(sorted(TWO_KEY))})")
     return EASE[n]
+
+
+def cycles_device(gpu=True):
+    """Cycles on Apple Metal when this is a Mac with it, else the CPU. Never CUDA, OptiX or HIP: teammates use Macs and
+    the plugin must give the same picture everywhere."""
+    if gpu and sys.platform == "darwin":
+        try:
+            pr = bpy.context.preferences.addons["cycles"].preferences
+            pr.compute_device_type = "METAL"; pr.get_devices()
+            if any(d.type == "METAL" for d in pr.devices):
+                for d in pr.devices:
+                    d.use = d.type == "METAL"
+                return "GPU"
+        except Exception:
+            pass
+    return "CPU"
 
 
 # ---------------------------------------------------------------- keys on token curves
@@ -236,7 +253,9 @@ def look(sc, spec, centre=None):
     for L in rig["lights"]:
         d = bpy.data.lights.new("MDNA " + L["name"], "AREA")
         d.energy = L["power"] * k; d.color = lin(L["color"])[:3]
-        d.use_shadow = bool(L.get("shadow", True))   # rim and top strip cast none: the shadow pass stays the key's contact shadow
+        # EEVEE: rim and top strip cast no shadow, so the shadow pass stays the key's contact shadow. Not in Cycles: a light
+        # without shadows shines through the object there (the mint rim washed the Agent's front)
+        d.use_shadow = bool(L.get("shadow", True)) or sc.render.engine == "CYCLES"
         if L.get("size_y"):   # a strip
             d.shape = "RECTANGLE"; d.size = L["size"]; d.size_y = L["size_y"]
         else:
@@ -252,6 +271,8 @@ def look(sc, spec, centre=None):
         fl = bpy.context.active_object; fl.name = "MDNA Floor"
         if sc.render.engine == "CYCLES":
             fl.is_shadow_catcher = True   # Cycles: the floor keeps only its shadows, in the beauty's alpha
+            # ...but it still bounces light: in the plate's colour, not default white (white bounced the mint rim onto the cream)
+            fl.data.materials.append(material({"preset": "matte", "color": spec.get("floor_color") or plate or "#0A211F", "roughness": 0.9, "specular": 0.2}, "MDNA floor"))
         elif plate:   # on a plate the floor stays in the render (in the plate's tint): nothing to cut out
             fl.data.materials.append(material({"preset": "matte", "color": spec.get("floor_color") or plate, "roughness": 0.9, "specular": 0.2}, "MDNA floor"))
         else:   # EEVEE: the floor renders (a darkened plate tint, so bounce and edges match the plate) and is cut out of
@@ -523,7 +544,9 @@ def is_occluded(sc, dg, cam_pos, p, own, self_occlude=True):
     dist = d.length
     if dist < 1e-6:
         return False
-    u, tol, start, left = d.normalized(), max(0.02, 0.01 * dist), cam_pos.copy(), dist - 1e-3
+    # own-mesh hits closer than tol to the point are the surface it sits on (facets, bevels); 8 cm (the old 1 %) let a
+    # point on the far side of a thin part (the Agent's CRT lip, 8 cm deep) show through, so keep it to millimetres
+    u, tol, start, left = d.normalized(), max(0.006, 0.0015 * dist), cam_pos.copy(), dist - 1e-3
     for _ in range(64):
         hit, loc, _n, _i, ob, _m = sc.ray_cast(dg, start, u, distance=left)
         if not hit or ob is None:
@@ -532,7 +555,7 @@ def is_occluded(sc, dg, cam_pos, p, own, self_occlude=True):
         if travelled >= dist - 1e-3:
             return False
         name = ob.original.name
-        if not name.startswith("MARKER "):
+        if not name.startswith("MARKER ") and not ob.original.get("mdna_no_occlude"):   # glass sheets never hide a point
             if ob.original not in own:
                 return True
             if self_occlude and travelled < dist - tol:
@@ -578,6 +601,11 @@ def write_anchors(sc, cam, anchors, frames, out, W, H, s, rig_info, qa=False):
                 cv, oc = world_to_camera_view(sc, cam, bc), world_to_camera_view(sc, cam, o.matrix_world @ ((a["lo"] + a["hi"]) / 2))
                 R.setdefault("qa_bbox_center", []).append([round(cv.x * W, 3), round((1 - cv.y) * H, 3)])
                 R.setdefault("qa_rest_center", []).append([round(oc.x * W, 3), round((1 - oc.y) * H, 3)])
+                pn = (o.get("mdna_point_parts") or {}).get(a.get("point")) if isinstance(a.get("point"), str) else None
+                pp = [bpy.data.objects[n].matrix_world @ Vector(k) for n in (pn or []) if n in bpy.data.objects for k in bpy.data.objects[n].bound_box]
+                if pp:   # the part's own meshes, world bounding-box centre (how MotionMaxxing X anchors an object)
+                    pc = world_to_camera_view(sc, cam, (Vector([min(q[i] for q in pp) for i in range(3)]) + Vector([max(q[i] for q in pp) for i in range(3)])) / 2)
+                    R.setdefault("qa_part_bbox", []).append([round(pc.x * W, 3), round((1 - pc.y) * H, 3)])
     data = {"version": 1, "fps": sc.render.fps, "frames": list(frames), "res": [W, H], "px_per_m": s,
             "conventions": "x, y: render pixels from the top left (sub-pixel); depth: metres along the view; radius: px on screen; "
                            "world and camera: After Effects 3D space (px, origin at the comp centre, Y down)",
@@ -669,15 +697,29 @@ def build(spec, base):
     sc.render.pixel_aspect_x = sc.render.pixel_aspect_y = 1
     fps = int(spec.get("fps", 30)); sc.render.fps = fps
     f0, f1 = spec.get("frames", [1, 60]); sc.frame_start, sc.frame_end = int(f0), int(f1)
-    if spec.get("engine", "eevee") == "cycles":
-        sc.render.engine = "CYCLES"; sc.cycles.samples = int(spec.get("samples", 64)); sc.cycles.device = "GPU" if spec.get("gpu", True) else "CPU"
+    q = spec.get("quality", "high")
+    qd = LIB.get("qualities", {}).get(q, {})   # "hero": Cycles for stills; EEVEE stays the default for motion
+    if spec.get("engine", qd.get("engine", "eevee")) == "cycles":
+        sc.render.engine = "CYCLES"; cy = sc.cycles
+        cy.samples = int(spec.get("samples", qd.get("samples", 64)))
+        cy.device = cycles_device(spec.get("gpu", True))
+        cy.use_denoising = bool(spec.get("denoise", qd.get("denoise", True)))
+        if cy.use_denoising and hasattr(cy, "denoiser"):
+            cy.denoiser = "OPENIMAGEDENOISE"   # CPU denoiser, the same result on every machine (no OptiX)
+            if hasattr(cy, "denoising_use_gpu"):
+                cy.denoising_use_gpu = False
+        if hasattr(cy, "use_adaptive_sampling"):
+            cy.use_adaptive_sampling = True; cy.adaptive_threshold = float(spec.get("noise_threshold", qd.get("noise_threshold", 0.01)))
+        for k in ("max_bounces", "glossy_bounces", "diffuse_bounces", "transmission_bounces"):
+            if k in qd and hasattr(cy, k):
+                setattr(cy, k, int(qd[k]))
+        sc.render.use_persistent_data = True
         try:
-            sc.cycles.film_transparent_glass = True
+            cy.film_transparent_glass = True
         except AttributeError:
             pass
     else:
-        sc.render.engine = "BLENDER_EEVEE"; e = sc.eevee; e.taa_render_samples = int(spec.get("samples", 64))
-        q = spec.get("quality", "high")
+        sc.render.engine = "BLENDER_EEVEE"; e = sc.eevee; e.taa_render_samples = int(spec.get("samples", qd.get("samples", 64)))
         for k, v in (("use_raytracing", q != "draft"), ("shadow_ray_count", 2 if q != "draft" else 1),
                      ("shadow_step_count", 8 if q != "draft" else 4), ("use_fast_gi", q != "draft"), ("use_shadow_jitter_viewport", False)):
             if hasattr(e, k):
@@ -717,6 +759,11 @@ def build(spec, base):
             m.parent = a["obj"]; m.matrix_parent_inverse = Matrix.Identity(4)
             m.location = a["local"]
             m.scale = [1 / max(x, 1e-6) for x in a["obj"].scale]   # constant world size whatever the object's scale
+        if spec.get("markers_only"):   # position QA: only the markers reach the camera, so a marker on a convex tip is never
+            # half buried in its own surface; visibility is checked on a normal markers render
+            for ob in sc.objects:
+                if ob.type == "MESH" and not ob.name.startswith("MARKER "):
+                    ob.visible_camera = False
     return sc, cam, objects, anchors, rig_info, (W, H)
 
 

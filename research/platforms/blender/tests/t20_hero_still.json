@@ -1,0 +1,10 @@
+{
+  "out": "../out/t20_hero_still",
+  "res": [1920, 1080], "fps": 30, "frames": [1, 1], "quality": "hero", "contrast": "punchy",
+  "rig": "studio", "background": null, "floor": 0, "floor_color": "#0A211F",
+  "objects": [
+    {"name": "Agent", "type": "character", "character": "the-agent", "size": 2.2, "emotion": "happy", "pose": "tray", "rot": [0, 0, -30]}
+  ],
+  "camera": {"fit": true, "azimuth": 0, "tilt": 10, "margin": 0.3, "dof": 4, "focus": "Agent"},
+  "anchors": [{"name": "screen", "object": "Agent", "point": "screen"}]
+}

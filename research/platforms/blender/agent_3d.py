@@ -225,6 +225,7 @@ def build_agent(sc, name, height, material_fn, emotion="neutral", pose="tray", l
             put(o, eyes)
     sheet = _prism(f"{name} Glass", gw - 0.6 * u, gh - 0.6 * u, gl["r"] * u, gy - 0.55 * u, 0.05 * u, sc, root, gz)
     put(sheet, material_fn("screen_glass", f"{name} glass sheet")); sheet.visible_shadow = False
+    sheet["mdna_no_occlude"] = True   # see-through: a label on the screen behind it stays visible
     pts["screen"] = (-gw / 2 + 1.5 * u, gy, gz)   # on the glass by its left edge: a dot between the eyes would read as a nose
 
     # top: a small red dome light in a cream collar, and one thin antenna leaning right with a round tip
@@ -287,4 +288,11 @@ def build_agent(sc, name, height, material_fn, emotion="neutral", pose="tray", l
         material_fn({"preset": "matte", "color": pal["outline"], "roughness": 0.75, "specular": 0.3}, f"{name} wheels"))
     pts["pedestal"] = (0, -DEPTH * pr, (pz0 + pz1) / 2)
     root["mdna_points"] = {k: [float(c) for c in v] for k, v in pts.items()}
+    # the meshes each point sits on: QA measures a per-part bounding-box anchor (MotionMaxxing's way) against ours
+    parts_of = {"seam": ["Seam"], "vents_head": ["Vents head"], "vents_body": ["Vents body"], "eye_L": ["Eye L"], "eye_R": ["Eye R"],
+                "screen": ["Screen"], "dome_light": ["Dome light"], "antenna_tip": ["Antenna tip"], "pedestal": ["Pedestal"]}
+    for side in ("L", "R"):
+        parts_of[f"shoulder_{side}"] = [f"Shoulder {side}"]
+        parts_of[f"claw_{side}"] = [f"Claw {side}{k}{h}" for k in range(3) for h in "ab"]
+    root["mdna_point_parts"] = {k: [f"{name} {p}" for p in v] for k, v in parts_of.items() if k in pts}
     return root, pts

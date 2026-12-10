@@ -5,6 +5,9 @@ measures how exactly the anchors sit on the render.
   python tools/blender3d.py render scene.json [--frames 1-12] [--still 30]
   python tools/blender3d.py pin-error <out_dir>      with "markers" in the spec: the anchors against the magenta marker
                                                     spheres found in the rendered frames (px, per anchor and frame)
+  python tools/blender3d.py pin-compare <out_dir> [width]  the same, next to a per-part bounding-box anchor (MotionMaxxing X's
+                                                    way), with mean / p95 / max and the frames a label would sit on a hidden part
+  python tools/blender3d.py pin-visibility <out_dir>  the Visible flag against the markers seen in the render
   python tools/blender3d.py which                   the Blender this machine uses
 
 Blender is found from MDNA_BLENDER, the PATH, then the usual install folders (Windows Program Files, macOS
@@ -12,6 +15,7 @@ Applications, Linux /usr/bin and snap); nothing is installed. Needs Blender 4.2+
 """
 import glob
 import json
+import math
 import os
 import pathlib
 import shutil
@@ -185,6 +189,74 @@ def pin_error(out_dir):
     return {"anchors": summary, "per_frame": rep}
 
 
+def _stats(v):
+    v = sorted(v)
+    if not v:
+        return {"frames": 0}
+    p95 = v[min(len(v) - 1, int(round(0.95 * (len(v) - 1))))]
+    return {"frames": len(v), "mean_px": round(sum(v) / len(v), 3), "p95_px": round(p95, 3), "max_px": round(v[-1], 3)}
+
+
+def pin_compare(out_dir, deliver_width=None):
+    """Our anchors against a per-part bounding-box anchor (how MotionMaxxing X anchors an object: the centre of its
+    meshes' world bounding box, recomputed each frame, pinned with a fixed offset; labels never hide), both measured on
+    the magenta markers of a "markers" render. The bounding-box anchor's offset is calibrated so it sits exactly on the
+    marker at the first measured frame. Needs a character scene (anchors on named parts).
+    deliver_width: report px at that width (a QA render at 2x with small markers keeps the marker's own bias small)."""
+    out = pathlib.Path(out_dir)
+    A = json.loads((out / "anchors.json").read_text(encoding="utf-8"))
+    pe = pin_error(out)
+    f0, rep = A["frames"][0], {}
+    blobs = {int(p.stem.split("_")[-1]): marker_centroids(p) for p in sorted((out / "beauty").glob("frame_*.png"))}
+    ours_all, bb_all, shown_hidden, total = [], [], 0, 0
+    for name, d in A["anchors"].items():
+        ours = [e for _, e in pe["per_frame"].get(name, [])]
+        bb, off = [], None
+        for fr, e in pe["per_frame"].get(name, []):   # the same frames ours is measured on (marker fully visible)
+            k = fr - f0
+            if "qa_part_bbox" not in d:
+                break
+            x, y = d["x"][k], d["y"][k]
+            if not blobs.get(fr):   # visible anchor without a blob: pin_error already counts it at its worst
+                continue
+            bx, by, _ = min(blobs[fr], key=lambda b: (b[0] - x) ** 2 + (b[1] - y) ** 2)
+            px, py = d["qa_part_bbox"][k]
+            if off is None:
+                off = (bx - px, by - py)
+            bb.append(((px + off[0] - bx) ** 2 + (py + off[1] - by) ** 2) ** 0.5)
+        hidden = sum(1 for k in range(len(d["x"])) if d["in_frame"][k] and d["occluded"][k])
+        if deliver_width:
+            k_ = deliver_width / A["res"][0]; ours = [e * k_ for e in ours]; bb = [e * k_ for e in bb]
+        rep[name] = {"ours": _stats(ours), "bbox_anchor": _stats(bb), "frames_part_hidden": hidden}   # a bbox label shows there
+        ours_all += ours; bb_all += bb; shown_hidden += hidden; total += len(d["x"])
+    return {"anchors": rep, "all": {"ours": _stats(ours_all), "bbox_anchor": _stats(bb_all),
+                                    "label_frames": total, "frames_part_hidden": shown_hidden}}
+
+
+def pin_visibility(out_dir):
+    """Our Visible flag against the render itself (a normal "markers" render, the object still seen): frames where the
+    flag says visible but no marker shows, and frames where it says hidden but the whole marker shows."""
+    out = pathlib.Path(out_dir)
+    A = json.loads((out / "anchors.json").read_text(encoding="utf-8"))
+    rm = float(json.loads((out / "scene_used.json").read_text(encoding="utf-8")).get("markers") or 0)
+    f0, rep, tot = A["frames"][0], {}, [0, 0, 0]
+    for p in sorted((out / "beauty").glob("frame_*.png")):
+        fr = int(p.stem.split("_")[-1]); k = fr - f0; bl = marker_centroids(p)
+        for name, d in A["anchors"].items():
+            if not d["in_frame"][k]:
+                continue
+            r = rm * A["camera"]["zoom"][k] / max(d["depth"][k], 1e-6)
+            near = [b for b in bl if ((b[0] - d["x"][k]) ** 2 + (b[1] - d["y"][k]) ** 2) ** 0.5 < r]
+            full = bool(near) and near[0][2] >= 0.7 * math.pi * r * r
+            e = rep.setdefault(name, {"label_frames": 0, "shown_without_marker": 0, "hidden_with_full_marker": 0})
+            e["label_frames"] += 1; tot[0] += 1
+            if d["visible"][k] and not near:
+                e["shown_without_marker"] += 1; tot[1] += 1
+            if not d["visible"][k] and full:
+                e["hidden_with_full_marker"] += 1; tot[2] += 1
+    return {"anchors": rep, "all": {"label_frames": tot[0], "shown_without_marker": tot[1], "hidden_with_full_marker": tot[2]}}
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
@@ -199,5 +271,9 @@ if __name__ == "__main__":
     elif cmd == "pin-error":
         r = pin_error(sys.argv[2])
         print(json.dumps(r["anchors"], indent=1))
+    elif cmd == "pin-compare":
+        print(json.dumps(pin_compare(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else None), indent=1))
+    elif cmd == "pin-visibility":
+        print(json.dumps(pin_visibility(sys.argv[2]), indent=1))
     else:
         sys.exit(__doc__)
