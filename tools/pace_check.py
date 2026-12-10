@@ -241,7 +241,7 @@ def _norm(w):
 
 
 def keyword_lead(words, keys, pictures, lo=0.1, hi=0.3, before=1.0, after=0.6):
-    """Rule 16 option (off by default): for each spoken key word, how long before the word its picture changed.
+    """Rule 16 key-word lead: for each spoken key word, how long before the word its picture changed.
     words: [{w, s, e}] (vo_words.py); keys: words or phrases; pictures: times of cuts and picture changes (s).
     lead = word start - picture time: positive means the picture came first. Each key gets the picture change nearest
     the middle of lo..hi within `before` s before and `after` s after the word; ok when lo <= lead <= hi."""
@@ -321,9 +321,9 @@ def main():
     ap.add_argument("video"); ap.add_argument("--group", default="all"); ap.add_argument("--profile")
     ap.add_argument("--hold", type=float, default=1.5); ap.add_argument("--stopmotion", action="store_true")
     ap.add_argument("--strip", default=""); ap.add_argument("--out"); ap.add_argument("--json", action="store_true")
-    ap.add_argument("--words", help="rule 16 option: vo_words.py JSON of the VO")
-    ap.add_argument("--keys", help="rule 16 option: key words, comma separated (the check runs only with --words and --keys)")
-    ap.add_argument("--lead", default="0.1,0.3", help="rule 16 option: lo,hi seconds the picture leads its key word")
+    ap.add_argument("--words", help="rule 16: vo_words.py JSON of the VO")
+    ap.add_argument("--keys", help="rule 16: key words, comma separated (the check runs only with --words and --keys)")
+    ap.add_argument("--lead", default="0.1,0.3", help="rule 16: lo,hi seconds the picture leads its key word")
     a = ap.parse_args()
     res = check(a.video, a.group, a.profile, a.hold, a.stopmotion, [float(t) for t in a.strip.split(",") if t.strip()], a.out)
     txt = json.dumps(res, indent=1) if a.json else report(res)

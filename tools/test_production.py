@@ -167,8 +167,8 @@ rec2 = PF.prerender(P, video=str(V), vo=[str(TMP / "vo_a.wav"), str(TMP / "vo_c.
 check("voice levels 0.5 dB apart pass", {i["id"]: i for i in rec2["items"]}["voice_levels"]["status"] == "pass", rec2["items"])
 check("no video: file items SKIP with the reason", all(i["status"] == "skipped" for i in PF.prerender(Q)["items"] if i["id"] != "voice_levels"))
 
-# key-word lead inside the checklist only when switched on
-PF.set_lead(P, True, None, None)
+# key-word lead (rule 16): on by default, off for a silent piece or when turned off
+check("a new production has the key-word lead on", PF.load(P)["options"]["keyword_lead"]["on"] is True)
 rec3 = PF.prerender(P, video=str(V))
 check("lead on without words/keys is SKIP with the reason", {i["id"]: i for i in rec3["items"]}["keyword_lead"]["status"] == "skipped")
 wf = TMP / "words.json"; wf.write_text(json.dumps([{"w": "now", "s": 1.2, "e": 1.4}, {"w": "go", "s": 2.6, "e": 2.8}]), encoding="utf-8")
@@ -179,6 +179,11 @@ check("the cut at 1.0 s leads 'now' (1.2 s) by 0.2 s: ok", kl["now"]["status"] =
 check("'go' at 2.6 s with the cut at 2.0 s is early", kl["go"]["status"] == "early", kl)
 PF.set_lead(P, False)
 check("lead off: no keyword_lead item", "keyword_lead" not in {i["id"] for i in PF.prerender(P, video=str(V))["items"]})
+PF.set_lead(P, True)
+lk = PF.load(P)["brief"]["sync_lock"]
+PF.set_lock(P, "none")
+check("a silent piece (sync_lock none) gets no keyword_lead item", "keyword_lead" not in {i["id"] for i in PF.prerender(P, video=str(V))["items"]})
+PF.set_lock(P, lk, PF.load(P)["brief"].get("timing_table"))
 
 # ---- delivery: the review gate wants a fresh, clear checklist that really ran
 w = PF.warnings(PF.load(P), "deliver")
