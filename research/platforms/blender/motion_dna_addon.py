@@ -453,15 +453,43 @@ class MDNA_PT_panel(bpy.types.Panel):
 BRIDGE = HERE / "bridge"
 
 
+def _write_atomic(path, text):
+    """Readers never see half a file: write next to it, then rename over it. On Windows the rename fails while a
+    reader has the target open, so it retries briefly, then writes in place (a reader may then retry once)."""
+    import os, time
+    tmp = path.with_name(path.name + ".part")
+    tmp.write_text(text, encoding="utf-8")
+    for _ in range(20):
+        try:
+            os.replace(tmp, path); return
+        except PermissionError:
+            time.sleep(0.005)
+    path.write_text(text, encoding="utf-8")
+    try:
+        tmp.unlink()
+    except OSError:
+        pass
+
+
+def _alive(busy=None):
+    """The heartbeat must never stop a job: any error writing it is ignored (the next tick writes it again)."""
+    import json, time
+    try:
+        _write_atomic(BRIDGE / "alive.json", json.dumps({"t": time.time(), "blender": bpy.app.version_string, "busy": busy,
+                                                          "file": bpy.data.filepath, "scene": bpy.context.scene.name}))
+    except Exception as e:
+        print("[motion dna bridge] heartbeat:", e)
+
+
 def _bridge_tick():
-    import json, time, traceback
+    import json, traceback
     try:
         inbox, outbox = BRIDGE / "inbox", BRIDGE / "outbox"
         inbox.mkdir(parents=True, exist_ok=True); outbox.mkdir(parents=True, exist_ok=True)
-        (BRIDGE / "alive.json").write_text(json.dumps({"t": time.time(), "blender": bpy.app.version_string,
-                                                        "file": bpy.data.filepath, "scene": bpy.context.scene.name}), encoding="utf-8")
+        _alive()
         for job in sorted(inbox.glob("*.py")):
             code = job.read_text(encoding="utf-8"); job.unlink()
+            _alive(busy=job.stem)   # a long job (a render) blocks this timer: callers see busy, not a dead Blender
             import mdna_figma
             ns = {"bpy": bpy, "M": M, "F": mdna_figma, "result": None}
             try:
@@ -469,7 +497,8 @@ def _bridge_tick():
                 out = {"ok": True, "result": ns.get("result")}
             except Exception as e:
                 out = {"ok": False, "error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc()[-1500:]}
-            (outbox / (job.stem + ".json")).write_text(json.dumps(out, default=str), encoding="utf-8")
+            _write_atomic(outbox / (job.stem + ".json"), json.dumps(out, default=str))
+            _alive()
     except Exception as e:
         print("[motion dna bridge]", e)
     return 0.25

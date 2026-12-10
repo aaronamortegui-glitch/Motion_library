@@ -72,7 +72,7 @@ this branch's folder.
    Blender's add-ons folder that runs the add-on from this folder, and enables it with your own preferences.
 2. Open Blender (the add-on loads new code by itself on every start: no reinstall after an update).
 3. For Claude (optional, to let it work in your open Blender), register its MCP server once:
-   `claude mcp add motion-dna-blender -- python "<platforms folder>/research/platforms/blender/mcp_blender.py"`
+   `claude mcp add motion-dna-blender -s user -- python "<Motion DNA clone>/research/platforms/blender/mcp_blender.py"` (the clone on `main`; `install.py` points the add-on at the same clone)
 
 **Use it by hand**
 - In the 3D Viewport press **N** and click the **Motion DNA** tab (right edge; Blender remembers it).
@@ -86,7 +86,7 @@ this branch's folder.
 **Use it with Claude** (Blender open, `motion-dna-blender` registered): *"in Blender, apply Scale Pop to the selected
 objects"*, *"bring this Figma frame to Blender and animate it by role"*, *"render frame 40 and show me"*. Tools:
 `blender_status`, `list_objects`, `list_presets`, `apply_preset`, `add_kit`, `figma_build`, `figma_animate`,
-`remove_animation`, `render_frame` (Claude looks at the PNG), `run_python`. Without an open Blender, Claude can still
+`remove_animation`, `render_frame` (Claude looks at the PNG), `look` (front, side, top and camera views in one sheet plus geometry checks: floating parts, unapplied scale, off camera, unit mistakes; run it before calling 3D work done), `render_3d` (`wait=false` starts a long render as a background job; `render_status` follows it), `run_python`. Needs Blender 5.0+ for `render_3d`. Without an open Blender, Claude can still
 build headless and hand over a `.blend` (`blender -b -P …`, below).
 
 ## Figma frames in Cavalry and Blender
@@ -190,7 +190,7 @@ renders; its Blur In uses depth of field, so objects off the focus plane blur to
 | `kit_portable.json` | the 15 kit pieces both tools offer |
 | `figma/` | the Figma bridge: `read_frame.figma.js`, `figma_bridge.py`, its README |
 | `cavalry/` | `mdna_cavalry.js` (library), `mdna_figma.js` (importer), `Motion DNA.js` (panel), `install.py`, `demo_kit.js`, `tests/` (15 capability tests) |
-| `blender/` | `mdna_3d.py` (phase 8: a scene JSON rendered in the background with anchors, depth and mattes; MCP `render_3d` here and in `motion-dna`), `mdna_blender.py` (library), `mdna_figma.py` (importer), `motion_dna_addon.py` (panel + bridge), `mcp_blender.py` (MCP server), `install.py`, `fix_fonts.py`, `test_blender.py`, `test_kit.py`, `tests/` |
+| `blender/` | `mdna_3d.py` (phase 8: a scene JSON rendered in the background with anchors, depth and mattes; MCP `render_3d` here and in `motion-dna`), `mdna_blender.py` (library), `mdna_figma.py` (importer), `mdna_look.py` (four views + geometry checks), `motion_dna_addon.py` (panel + bridge), `mcp_blender.py` (MCP server), `install.py`, `fix_fonts.py`, `test_blender.py`, `test_kit.py`, `tests/` |
 | `assets/curves/` | the token curve icons (both panels) |
 
 Git-ignored, made on each machine: `blender/out/`, `blender/fonts/`, `blender/bridge/`, `cavalry/out/`, `out/`.

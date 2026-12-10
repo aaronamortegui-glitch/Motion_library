@@ -11,7 +11,7 @@ measures how exactly the anchors sit on the render.
   python tools/blender3d.py which                   the Blender this machine uses
 
 Blender is found from MDNA_BLENDER, the PATH, then the usual install folders (Windows Program Files, macOS
-Applications, Linux /usr/bin and snap); nothing is installed. Needs Blender 4.2+ (tested on 5.0).
+Applications, Linux /usr/bin and snap); nothing is installed. Needs Blender 5.0+ (mdna_3d.py checks and says so).
 """
 import glob
 import json
@@ -21,6 +21,7 @@ import pathlib
 import shutil
 import subprocess
 import sys
+import time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RUNNER = ROOT / "research/platforms/blender/mdna_3d.py"
@@ -47,17 +48,13 @@ def find_blender():
         return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
     found.sort(key=ver, reverse=True)
     if not found:
-        raise FileNotFoundError("Blender not found: install it (blender.org, 4.2 or newer) or set MDNA_BLENDER to blender.exe / Blender")
+        raise FileNotFoundError("Blender not found: install it (blender.org, 5.0 or newer) or set MDNA_BLENDER to blender.exe / Blender")
     return found[0]
 
 
 def render(spec_path, frames=None, still=None, timeout=3600, no_render=False):
     """Runs the spec in a background Blender; returns the runner's summary (out, frames, seconds, anchors, passes)."""
-    cmd = [find_blender(), "-b", "--factory-startup", "-P", str(RUNNER), "--", str(pathlib.Path(spec_path).resolve())]
-    if frames:
-        cmd += ["--frames", str(frames)]
-    if still is not None:
-        cmd += ["--still", str(int(still))]
+    cmd = _cmd(spec_path, frames, still)
     if no_render:
         cmd += ["--no-render"]
     p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
@@ -66,6 +63,59 @@ def render(spec_path, frames=None, still=None, timeout=3600, no_render=False):
         tail = "\n".join(((p.stdout or "") + (p.stderr or "")).splitlines()[-25:])
         raise RuntimeError(f"Blender failed (exit {p.returncode}):\n{tail}")
     return json.loads(lines[-1][len("MDNA3D "):])
+
+
+JOBS = ROOT / "renders" / "3d" / "_jobs"   # render_3d jobs started with wait=False: <job>.json + <job>.log
+
+
+def _cmd(spec_path, frames=None, still=None):
+    cmd = [find_blender(), "-b", "--factory-startup", "-P", str(RUNNER), "--", str(pathlib.Path(spec_path).resolve())]
+    if frames:
+        cmd += ["--frames", str(frames)]
+    if still is not None:
+        cmd += ["--still", str(int(still))]
+    return cmd
+
+
+def start(spec_path, frames=None, still=None):
+    """Starts the render in the background and returns at once: {"job", "log"}; status(job) follows it."""
+    JOBS.mkdir(parents=True, exist_ok=True)
+    job = f"{time.strftime('%Y%m%d_%H%M%S')}_{pathlib.Path(spec_path).stem}"
+    log = JOBS / f"{job}.log"
+    kw = {}
+    if sys.platform == "win32":
+        kw["creationflags"] = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        kw["start_new_session"] = True
+    with open(log, "w", encoding="utf-8") as f:
+        p = subprocess.Popen(_cmd(spec_path, frames, still), stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, **kw)
+    (JOBS / f"{job}.json").write_text(json.dumps({"job": job, "pid": p.pid, "spec": str(spec_path), "t0": time.time()}), encoding="utf-8")
+    return {"job": job, "log": str(log), "pid": p.pid}
+
+
+def _pid_alive(pid):
+    if sys.platform == "win32":
+        r = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True)
+        return str(pid) in r.stdout
+    try:
+        os.kill(pid, 0); return True
+    except OSError:
+        return False
+
+
+def status(job):
+    """running | done | failed, with the frames written so far (Blender prints 'Saved:' per file) and the summary."""
+    meta = json.loads((JOBS / f"{job}.json").read_text(encoding="utf-8"))
+    text = (JOBS / f"{job}.log").read_text(encoding="utf-8", errors="replace")
+    done = [ln for ln in text.splitlines() if ln.startswith("MDNA3D ")]
+    st = {"job": job, "elapsed_s": round(time.time() - meta["t0"]), "frames_written": text.count("Saved:")}
+    if done:
+        st.update(state="done", summary=json.loads(done[-1][len("MDNA3D "):]))
+    elif _pid_alive(meta["pid"]):
+        st["state"] = "running"
+    else:
+        st.update(state="failed", tail="\n".join(text.splitlines()[-25:]))
+    return st
 
 
 def glb_bounds(path):

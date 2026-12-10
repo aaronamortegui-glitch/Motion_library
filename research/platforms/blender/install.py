@@ -20,14 +20,22 @@ def unregister(): _mod.unregister()
 
 
 def configs():   # user config folders, one per Blender version (5.0, 4.2…)
-    base = pathlib.Path.home() / "Library/Application Support/Blender" if sys.platform == "darwin" else \
-        pathlib.Path(os.environ.get("APPDATA", pathlib.Path.home())) / "Blender Foundation/Blender"
+    if sys.platform == "darwin":
+        base = pathlib.Path.home() / "Library/Application Support/Blender"
+    elif sys.platform == "win32":
+        base = pathlib.Path(os.environ.get("APPDATA", pathlib.Path.home())) / "Blender Foundation/Blender"
+    else:
+        base = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", pathlib.Path.home() / ".config")) / "blender"
     return sorted(p for p in base.glob("[0-9]*.[0-9]*") if p.is_dir()) if base.exists() else []
 
 
 def blenders():
     if sys.platform == "darwin":
         return [p / "Contents/MacOS/Blender" for p in pathlib.Path("/Applications").glob("Blender*.app")]
+    if sys.platform != "win32":   # Linux: the one on the PATH
+        import shutil
+        w = shutil.which("blender")
+        return [pathlib.Path(w)] if w else []
     return list(pathlib.Path(os.environ.get("ProgramFiles", "C:/Program Files")).glob("Blender Foundation/Blender */blender.exe"))
 
 
@@ -39,7 +47,7 @@ def main():
     found = configs()
     for exe in exes.values():   # a Blender never opened has no config folder yet: let it make one
         ver = exe.parent.name.replace("Blender ", "")
-        if sys.platform != "darwin" and not any(c.name == ver for c in found):
+        if sys.platform == "win32" and not any(c.name == ver for c in found):
             found.append(pathlib.Path(os.environ["APPDATA"]) / "Blender Foundation/Blender" / ver)
     if not found:
         print("Blender not found (open it once, then run this again)"); return 1

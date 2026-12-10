@@ -21,10 +21,17 @@ PROTOCOL = "2025-06-18"
 
 
 def alive():
+    a = None
+    for _ in range(3):   # the add-on may be swapping the file this instant
+        try:
+            a = json.loads((BRIDGE / "alive.json").read_text(encoding="utf-8")); break
+        except (OSError, ValueError):
+            time.sleep(0.02)
     try:
-        a = json.loads((BRIDGE / "alive.json").read_text(encoding="utf-8"))
-        return a if time.time() - a["t"] < 5 else None
-    except (OSError, ValueError, KeyError):
+        age = time.time() - a["t"]
+        # a busy Blender (a render) cannot refresh alive.json until the job ends: it is alive for up to an hour
+        return a if age < 5 or (a.get("busy") and age < 3600) else None
+    except (TypeError, KeyError):
         return None
 
 
@@ -39,8 +46,7 @@ def run(code, timeout=180):
     out = OUTBOX / (jid + ".json")
     end = time.time() + timeout
     while time.time() < end:
-        if out.exists():
-            time.sleep(0.05)
+        if out.exists():   # the add-on writes it whole (temp file + rename)
             r = json.loads(out.read_text(encoding="utf-8")); out.unlink()
             if not r.get("ok"):
                 raise RuntimeError(r.get("error", "error") + "\n" + r.get("trace", ""))
@@ -116,11 +122,48 @@ def t_render_frame(frame=None, scale=50):
     run(f"""import os
 sc = bpy.context.scene; back = sc.frame_current; pct = sc.render.resolution_percentage; fp = sc.render.filepath
 os.makedirs(os.path.dirname({js(path)}), exist_ok=True)
-sc.frame_set({js(frame)} if {js(frame)} is not None else back); sc.render.resolution_percentage = {js(scale)}; sc.render.filepath = {js(path)}
-bpy.ops.render.render(write_still=True)
-sc.render.filepath = fp; sc.render.resolution_percentage = pct; sc.frame_set(back)
+try:
+    sc.frame_set({js(frame)} if {js(frame)} is not None else back); sc.render.resolution_percentage = {js(scale)}; sc.render.filepath = {js(path)}
+    bpy.ops.render.render(write_still=True)
+finally:   # the user's scene keeps its own output path, size and frame even when the render fails
+    sc.render.filepath = fp; sc.render.resolution_percentage = pct; sc.frame_set(back)
 result = {js(path)}""", timeout=600)
     return f"Saved {path} (open it to look at the frame)"
+
+
+def sheet(views, out, cell=512):
+    """The views side by side with their names, one PNG (PIL, outside Blender)."""
+    from PIL import Image, ImageDraw
+    ims = [(k, Image.open(v).convert("RGB")) for k, v in views.items() if pathlib.Path(v).exists()]
+    if not ims:
+        return None
+    ims = [(k, im.resize((cell, max(1, round(im.height * cell / im.width))))) for k, im in ims]
+    h = max(im.height for _, im in ims)
+    sh = Image.new("RGB", (cell * len(ims) + 8 * (len(ims) - 1), h + 28), (10, 33, 31))
+    d = ImageDraw.Draw(sh)
+    for i, (k, im) in enumerate(ims):
+        x = i * (cell + 8); sh.paste(im, (x, 28)); d.text((x + 6, 8), k.upper().replace("_", " "), fill=(230, 230, 220))
+    sh.save(out)
+    return out
+
+
+def t_look(objects=None, size=512, camera=True):
+    """Four views + geometry checks; returns the contact sheet as an image."""
+    import base64
+    d = BRIDGE / "frames" / f"look_{int(time.time() * 1000)}"
+    r = run(f"import mdna_look\nresult = mdna_look.look({js(d.as_posix())}, {js(objects)}, {js(int(size))}, camera={js(bool(camera))})", timeout=600)
+    png = sheet(r["views"], d / "sheet.png", cell=int(size))
+    txt = (f"{r['metrics']['objects']} objects checked. " + ("Issues:\n- " + "\n- ".join(r["issues"]) if r["issues"] else "No geometry issues found.")
+           + f"\nViews: {png or r['views']}. Look at the sheet: silhouettes, gaps, interpenetration, framing.")
+    out = [{"type": "text", "text": txt}]
+    if png:
+        out.append({"type": "image", "mimeType": "image/png", "data": base64.b64encode(pathlib.Path(png).read_bytes()).decode()})
+    return {"content": out}
+
+
+def t_render_status(job):
+    sys.path.insert(0, str(HERE.parents[2] / "tools")); import blender3d
+    return json.dumps(blender3d.status(job))
 
 
 def t_run_python(code, timeout_s=180):
@@ -128,9 +171,12 @@ def t_run_python(code, timeout_s=180):
 
 
 S, N, A = {"type": "string"}, {"type": "number"}, {"type": "array", "items": {"type": "string"}}
-def t_render_3d(spec_path, frames=None, still=None):
-    """Phase 8: the same background renderer as the After Effects server's render_3d (no open Blender needed)."""
+def t_render_3d(spec_path, frames=None, still=None, wait=True):
+    """Phase 8: the same background renderer as the After Effects server's render_3d (no open Blender needed).
+    wait=False starts it and returns a job id at once (render_status follows it): long renders block nothing."""
     sys.path.insert(0, str(HERE.parents[2] / "tools")); import blender3d
+    if not wait:
+        return json.dumps(blender3d.start(spec_path, frames, still))
     r = blender3d.render(spec_path, frames, still)
     sp = json.loads(pathlib.Path(spec_path).read_text(encoding="utf-8"))
     if sp.get("markers") and still is None:
@@ -151,7 +197,10 @@ TOOLS_DEF = [
     ("remove_animation", t_remove_animation, "Remove the animation from objects (names, or the selection).", {"objects": A}),
     ("render_frame", t_render_frame, "Render one frame (default: playhead) to a PNG at scale % (default 50) and return its path: look at it to check the work.", {"frame": N, "scale": N}),
     ("render_3d", t_render_3d, "Phase 8: render a 3D scene spec (research/platforms/blender/mdna_3d.py: GLB or primitives, look-dev rig, materials, a camera rig on a token curve) in a background Blender, without touching the open one: RGBA frames, depth, one matte per anchored object and anchors.json (points fixed on objects: screen position per frame, depth, size, occlusion, and the camera in After Effects space). Bring it into AE with the motion-dna server's import_3d.",
-     {"spec_path": S, "frames": S, "still": N}, ["spec_path"]),
+     {"spec_path": S, "frames": S, "still": N, "wait": {"type": "boolean", "description": "false: start it and return a job id (follow it with render_status); default true"}}, ["spec_path"]),
+    ("render_status", t_render_status, "Progress of a render_3d started with wait=false: running/done/failed, frames written, elapsed s, and the summary when done.", {"job": S}, ["job"]),
+    ("look", t_look, "Check the open scene before calling 3D work done: front, side and top views plus the scene camera (or a 3/4 view) in one contact sheet, and geometry checks (unapplied or negative scale, floating objects, below the floor, off camera, unit mistakes, duplicated objects). Nothing in the scene changes.",
+     {"objects": A, "size": N, "camera": {"type": "boolean"}}),
     ("run_python", t_run_python, "Advanced: run Python in the open Blender (bpy; M = mdna_blender; F = mdna_figma). Set `result` to return a value.", {"code": S, "timeout_s": N}, ["code"]),
 ]
 
@@ -163,7 +212,7 @@ def handle(req):
                 "serverInfo": {"name": "motion-dna-blender", "version": "0.1"},
                 "instructions": "Motion DNA in Blender (beta): drives the open Blender through the Motion DNA add-on. Check blender_status first; "
                                 "apply presets and kit pieces with the exact token curves; bring Figma frames with figma_build after the Figma bridge "
-                                "(research/platforms/figma/README.md); look at render_frame before calling something done. Never save the .blend unless asked."}
+                                "(research/platforms/figma/README.md); look at render_frame, and run look (views + geometry checks) before calling 3D work done; long render_3d jobs with wait=false + render_status. Never save the .blend unless asked."}
     if method == "tools/list":
         return {"tools": [{"name": t[0], "description": t[2], "inputSchema": {"type": "object", "properties": t[3], "required": t[4] if len(t) > 4 else []}} for t in TOOLS_DEF]}
     if method == "tools/call":
@@ -171,7 +220,8 @@ def handle(req):
         if not fn:
             return {"content": [{"type": "text", "text": "unknown tool"}], "isError": True}
         try:
-            return {"content": [{"type": "text", "text": str(fn(**(p.get("arguments") or {})))}]}
+            r = fn(**(p.get("arguments") or {}))
+            return r if isinstance(r, dict) and "content" in r else {"content": [{"type": "text", "text": str(r)}]}
         except Exception as e:
             return {"content": [{"type": "text", "text": f"ERROR: {e}"}], "isError": True}
     if method in ("notifications/initialized", "initialized"):

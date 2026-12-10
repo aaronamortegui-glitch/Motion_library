@@ -17,7 +17,7 @@ Scene spec (metres, degrees, frames from 1, colours hex sRGB; look-dev presets f
                                                    shadow + contact AO to shadow/ (white = none; AE makes it a shadow-coloured alpha layer);
                                                    Cycles makes it a shadow catcher
   "objects": [
-    {"name": "Head", "type": "glb", "path": "assets/models/the-agent_head.glb", "size": 2.0, "material": "keep"},
+    {"name": "Model", "type": "glb", "path": "assets/models/<your model>.glb", "size": 2.0, "material": "keep"},   (for The Agent use type "character", below)
     {"name": "Ball", "type": "sphere" | "cube" | "rounded_box" | "cylinder" | "torus" | "plane" | "text" | "empty",
      "size": 1.0, "text": "Hi", "extrude": 0.08, "material": "gloss" | {"preset": "gloss", "color": "#E2402F"},
      "loc": [0, 0, 0], "rot": [0, 0, 0], "scale": 1,
@@ -719,7 +719,8 @@ def build(spec, base):
         except AttributeError:
             pass
     else:
-        sc.render.engine = "BLENDER_EEVEE"; e = sc.eevee; e.taa_render_samples = int(spec.get("samples", qd.get("samples", 64)))
+        sc.render.engine = "BLENDER_EEVEE"   # Blender 5 id (4.2-4.5 called it BLENDER_EEVEE_NEXT; main() needs 5.0+)
+        e = sc.eevee; e.taa_render_samples = int(spec.get("samples", qd.get("samples", 64)))
         for k, v in (("use_raytracing", q != "draft"), ("shadow_ray_count", 2 if q != "draft" else 1),
                      ("shadow_step_count", 8 if q != "draft" else 4), ("use_fast_gi", q != "draft"), ("use_shadow_jitter_viewport", False)):
             if hasattr(e, k):
@@ -767,7 +768,13 @@ def build(spec, base):
     return sc, cam, objects, anchors, rig_info, (W, H)
 
 
+MIN_BLENDER = (5, 0, 0)   # the compositor node groups (passes) and the EEVEE id are Blender 5 API
+
+
 def main(argv):
+    if bpy.app.version < MIN_BLENDER:
+        sys.exit(f"Motion DNA 3D needs Blender {'.'.join(map(str, MIN_BLENDER))} or newer; this is {bpy.app.version_string}. "
+                 "Install a newer Blender (blender.org) or point MDNA_BLENDER at it.")
     import argparse
     ap = argparse.ArgumentParser(prog="mdna_3d")
     ap.add_argument("spec"); ap.add_argument("--frames", default=""); ap.add_argument("--still", type=int, default=None)
