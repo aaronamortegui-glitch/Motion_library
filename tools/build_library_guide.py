@@ -140,6 +140,14 @@ def data():
                      visemes=[v for v in C.get("visemes", {}) if v not in ("note", "X")], video="characters/the-agent/examples/lipsync.webm",
                      poster="characters/the-agent/examples/lipsync.jpg", figma="characters/the-agent/examples/figma_kit.jpg",
                      poses=C.get("poses", []), acts=C.get("acts", []))
+    character["cast"] = [dict(name=C["name"], kind="pixel", video=character["video"], poster=character["poster"])]
+    for d in sorted((LIB / "characters").iterdir()):   # the same characters as a live vector rig in After Effects (tools/ss_mascot.jsx)
+        f = d / "character.json"; v = d / "examples/vector.webm"
+        if not f.exists() or not v.exists(): continue
+        X = json.loads(f.read_text(encoding="utf-8"))
+        if "vector" not in X.get("styles", {}): continue
+        character["cast"].append(dict(name=X["name"], kind="vector", video=f"characters/{d.name}/examples/vector.webm", poster=rel(f"characters/{d.name}/examples/vector.jpg"),
+                                      ask=f"Add {X['name']} as a vector rig to the open comp: it rolls in, waves and says the voice line I give you (MCP add_character slug={d.name} style=vector, perform, audio)."))
 
     A = lambda g, n, w, u, v, ask: dict(name=n, group=g, what=w, use=u, video=f"prompts/{v}.webm", poster=rel(f"prompts/{v}.jpg"), ask=ask, call=w)
     apps = [A("Agent", "Ask the agent", "Agent · chat", "One sentence in the chat; it runs the steps in After Effects and reports time and cost.", "agent-ask", "Grab this storyboard from Figma and animate it in an editorial style."),
@@ -330,6 +338,9 @@ def panel_create():
     items.append(dict(name=c["name"] + " talks", sub="Character · lipsync", desc="A pixel character from its file: drawn in Figma, built in After Effects, its mouth keyed to a voice line.",
                       thumb="library/" + c["poster"], img="library/" + c["video"],
                       order="Add The Agent to the open comp, saying the voice line I give you, with lipsync (MCP add_character with audio). If I have not given you the line or an audio file, ask me for it first."))
+    for x in c.get("cast", [])[1:]:
+        items.append(dict(name=x["name"] + " rolls and talks", sub="Character · vector rig", desc="The same character as a live vector rig in After Effects, drawn from its file: it rolls on its base without skidding, leans into the move, gestures, changes mood and lipsyncs on its screen.",
+                          thumb="library/" + x["poster"], img="library/" + x["video"], order=x["ask"] + " If I have not given you the line or an audio file, ask me for it first."))
     for x in D["code"]:   # a template acted by a character sits next to the character; the others show their format
         if x["group"] == "HyperFrames blocks":
             block = pathlib.Path(x["video"]).stem

@@ -27,6 +27,7 @@ FONT = ROOT / "assets/fonts/InterTight[wght].ttf"
 
 # slug: (how, source, start s, length s, sound). "cut" is a plain cut; the others are made below.
 JOBS = {
+    "screen-replacement": ("cut", "media/phase7/screen_replace_demo.mp4", 0, 3.0, False),   # SSCR.screenPin on the known-answer clip: hand in front
     "tracked-labels": ("tracked", V + "SF_embarcadero_kling.mp4", 0, 5.0, False),   # the teaser's car under the overpass, as on its still
     "text-behind-people": ("behind", [V + "A_yes_k3_cut.mp4", V + "A_yes_k3_matte.mov"], 0, 2.2, False),
     "roto-breakdown": ("roto", [V + "A_yes_k3_cut.mp4", V + "A_yes_k3_matte.mov"], 0, 2.2, False),

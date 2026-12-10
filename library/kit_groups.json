@@ -1132,6 +1132,17 @@
    ]
   },
   {
+   "category": "Moves",
+   "name": "Infinite zoom",
+   "desc": "Scenes that zoom into each other and loop.",
+   "members": [
+    {
+     "kind": "move",
+     "name": "Infinite zoom chain"
+    }
+   ]
+  },
+  {
    "category": "Behaviours",
    "name": "Fill",
    "desc": "Bubbles, blob, voronoi cells and growth fill an area.",

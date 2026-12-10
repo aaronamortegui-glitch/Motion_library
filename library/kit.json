@@ -1015,6 +1015,21 @@
    "call": "move(move=\"squash\", layers=[…])"
   },
   {
+   "kind": "move",
+   "name": "Infinite zoom chain",
+   "energy": [
+    2,
+    4
+   ],
+   "tones": [
+    "cinematic",
+    "modern",
+    "playful"
+   ],
+   "use": "Scenes that zoom into each other without a cut and loop: each scene is its own editable comp with a PORTAL guide that aims the dive (rounded portals square off as they fill the frame); one camera null drives it on a token curve.",
+   "call": "zoom_chain(comp=\"…\", labels=[\"Idea\", \"Sketch\", \"Build\", \"Ship\"])"
+  },
+  {
    "kind": "text",
    "name": "Chars Pop Rise",
    "energy": [

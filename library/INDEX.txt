@@ -215,6 +215,7 @@ kit|Moves|fly|3-5|cinematic/bold|move(move="fly", layers=[…])|Z fly-in from fa
 kit|Moves|tumble|4-5|bold/playful|move(move="tumble", layers=[…])|Fly-in while turning on two axes.
 kit|Moves|grow_edge|2-3|modern/corporate|move(move="grow_edge", layers=[…])|Grows from an edge, one axis or uniform.
 kit|Moves|squash|3-5|playful|move(move="squash", layers=[…])|One-axis bounce (squash and stretch).
+kit|Moves|Infinite zoom chain|2-4|cinematic/modern/playful|zoom_chain(comp="…", labels=["Idea", "Sketch", "Build", "Ship"])|Scenes that zoom into each other without a cut and loop: each scene is its own editable comp with a PORTAL guide that aims the dive (rounded portals square off as they fill the frame); one camera null drives it on a token curve.
 kit|Text engine|Chars Pop Rise|3-4|playful/bold|animate_text(unit="chars", channels=["fade","rise"], ease="Pop")|Letters rise with overshoot.
 kit|Text engine|Words Decode|3-4|technical|animate_text(unit="words", channels=["decode","fade"], mode="flicker")|Words scramble in, flickering.
 kit|Text engine|Lines Mask Rise|2-3|editorial/elegant/cinematic|animate_text(unit="lines", channels=["rise"], mask=true)|Lines slide up from behind a mask.
@@ -325,5 +326,6 @@ technique|Styles|1-5||
 technique|Cut on the voice|1-5||voiceover
 technique|Stroke build|2-3|modern/elegant/technical|a filled logo or shape (SVG)
 technique|Sound pass|1-5||
+technique|Screen replacement|2-4|technical/modern/cinematic|footage/tracks
 # brands: slug|name|style|curve|energy|tones|rules  (read one with get_brand before animating for it; save notes with add_brand_note)
 brand|motion-dna|Motion DNA|Playful|Snap|3-4|playful/retro/bold|22

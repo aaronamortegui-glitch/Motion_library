@@ -36,7 +36,15 @@ animate keeps a profile that **learns from each review**, and everything it make
   *Ask* (31 prompts, a 36-word glossary with live demos). Every piece plays an example from our own material.
 - **Characters that talk:** a pixel character from its file, drawn in Figma as editable pixel art (motion-adn ›
   11 · Characters), built in After Effects with crisp pixels (`add_character`) and lipsynced to any voice line
-  (`lipsync`: word timings to mouth shapes A-H). `python tools/character_kit.py`; no GPU, nothing to install.
+  (`lipsync`: word timings to mouth shapes A-H, fitted to the voice and scored). `python tools/character_kit.py`; no GPU, nothing to install.
+  The same Agent is also a live vector rig (`add_character style=vector`, `tools/ss_mascot.jsx`), drawn from the same
+  part list as the pixel sprite so it stays on model: move its null and it rolls on its base (the hubs turn by the
+  distance travelled, so it never skids: its QA measures 0 px), leans into the move and settles; poses, emotions and
+  visemes are the file's, the face only on its screen.
+- **Craft:** an infinite zoom chain built natively (`zoom_chain`: every scene an editable comp, a PORTAL guide inside
+  aims the dive, the last scene opens into the first so it loops) and screen replacement inside footage
+  (`screen_replace`: `tools/screen_track.py` tracks the corners in perspective, 0.42 px mean error on a known-answer
+  clip, `tools/test_screen_track.py`; a native occluder matte keeps hands in front). `tools/ss_craft.jsx`.
 - **Sound by default:** every finished animation gets its sound effects, made in code with
   [Tone.js](https://github.com/Tonejs/Tone.js), so they are ours to ship. `add_sound` reads the comp and gives each
   visible action its sound, few and exact: a whoosh on cuts and big moves, a swish, a pop, a soft tick for text, or what a
@@ -301,7 +309,7 @@ Open the repo (or a brand or project folder) in Claude Code and approve the `mot
 | Deliver | `resize_comp` (social resizes 9:16 · 1:1 · 4:5 or any WxH: every keyframe kept, content reframed inside the title-safe area, then the layout QA on each) · `render_comp` |
 | Open-source engines ([list](docs/OPEN_SOURCE.md)) | `add_sound` (sound effects made in code from what moves on screen, by default) · `apply_spring` (react-spring and anime.js springs and eases) · `physics` (matter.js: fall, drop_in, burst, baked to keys) · `gl_transition` (74 shader transitions as luma mattes) · `add_fx` (confetti, fireworks, sparks, scribble, flowfield, gradient, helix3d, drop3d) · `record_screen` (OBS) |
 | Edit keyframes | `keyframes` (reverse, mirror_out, stagger, shift, to_playhead, sequence, distribute, loop, bake, stretch, copy_to) · `anchor_point` |
-| Run techniques | `matte` (a cut-out on the local GPU) · `text_behind` · `audio_markers` (beats, bars, drops, hits, the hit-locked cut list 2 frames early, or the phrases of a voice-over as markers, the timing table, the music ducked under the voice) · `mix_audio` (the soundtrack from one mix.json: VO phrases, ducking, bar repeats, music stops, SFX, mastered to a LUFS target under -1 dBTP, stems in the comp) |
+| Run techniques | `screen_replace` (a live comp pinned onto a screen inside footage: corners tracked in perspective, hands kept in front, the glass on top) · `zoom_chain` (scenes that zoom into each other natively and loop) · `matte` (a cut-out on the local GPU) · `text_behind` · `audio_markers` (beats, bars, drops, hits, the hit-locked cut list 2 frames early, or the phrases of a voice-over as markers, the timing table, the music ducked under the voice) · `mix_audio` (the soundtrack from one mix.json: VO phrases, ducking, bar repeats, music stops, SFX, mastered to a LUFS target under -1 dBTP, stems in the comp) |
 | AI video marked in Figma | `flora_mark` (Figma layers named `AI · …` become placeholders marked for AI video; the mark lives in the layer, with the Flora label colour) · `flora_queue` (the marked layers of the comp). Nothing is sent to Flora from the marks yet |
 | Credits and licenses | `credits` (the project's `credits.json`, written by every tool that brings outside material in: check the licenses against the use — NonCommercial in client work, unknown licenses, CC-BY with no author, footage in the AE project with no entry — and print the end credits; `add` for what was made elsewhere) · Freesound inside `list_assets source=freesound` / `add_asset name=freesound:<id>` (CC0 by default, key in the OS keychain: `python tools/freesound.py key`) |
 | Run a whole piece | `production_status` (phase, gates with who approved and their words, the brief's numbers, the sync lock, the review round) · `production_set` · `approve_phase` (only with the user's words) · `prerender_check` (CLAUDE.md's pre-render list as one command, recorded). While a production is active, the build, mix and render tools warn when a gate was skipped or a round mixes kinds of change; nothing is blocked |
@@ -422,6 +430,7 @@ movement uses the token curves (acceleration and deceleration, overshoot when th
 | **Looks** (finishing layers) | `tritone`, `duotone`, `vignette`, `grain`, `scanlines`, `letterbox`, `dust`, `embers`, `snow`, `long_shadow`, `glitch` | `add_look` |
 | **Text engine** (per char, word or line) | `Chars Pop Rise`, `Words Decode`, `Lines Mask Rise`, `Chars 3D Flip`, `Chars Wiggly Scale`, `Words Tracking Blur`, `Chars Skew Slide`, `Words Colour Pop`, `Typewriter Cursor`, `Font Swap`, `Captions`; channels fade, rise, drop, slide, scale, rotate, 3D, skew, tracking, blur, decode, colour | `animate_text`, `add_captions` |
 | **Moves** (2D/3D entrances and exits) | `flip`, `hinge`, `orbit`, `fly`, `tumble`, `grow_edge`, `squash` | `move` |
+| **Infinite zoom** (scenes that zoom into each other and loop) | `Infinite zoom chain` | `zoom_chain` |
 | **Shader transitions** (12 here, 73 with `gl_transition`; gl-transitions shaders as luma mattes, clip to clip) | `HeartWipe`, `StarWipe`, `FlowerWipe`, `Pinwheel`, `ClockWipe`, `PolkaDotsCurtain`, `Crosshatch`, `WindowBlinds`, `RadialWipe`, `PerlinDissolve`, `DoomMelt`, `UndulatingBurnOut` | `gl_transition` |
 | **Springs and eases** (react-spring 10, anime.js 4; beyond the tokens' ~8 % overshoot) | `react-spring default`, `react-spring gentle`, `react-spring wobbly`, `react-spring stiff`, `react-spring slow`, `react-spring molasses`, `anime spring default`, `anime spring bounce 0 · 500 ms`, `anime spring bounce 0.25 · 600 ms`, `anime spring bounce 0.5 · 628 ms`, `anime spring bounce 0.7 · 800 ms`, `anime outBack`, `anime outElastic`, `anime outBounce`, `anime outExpo`, `anime inOutCirc` | `apply_spring` |
 | **Physics** (matter.js, baked to keys) | `fall`, `drop in`, `burst` | `physics` |

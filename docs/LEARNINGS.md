@@ -129,6 +129,13 @@ From the MotionMaxxing X kit's gotchas (MIT, 2026-11-03), only what we had not m
   the stack (then hide the matte with `enabled = false`); older versions need the matte right above and
   `trackMatteType` → `setMatte()` in tools/ss_transitions.jsx does both.
 - **Linear Wipe's angle** reveals from the side opposite the angle: 90° wipes in from the right, 270° from the left.
+- **matchNames that look right but are not:** a mask's expansion is `ADBE Mask Offset` (not "Mask Expansion"); Linear
+  Color Key is `ADBE Linear Color Key2` (properties -0003 key colour, -0004 match colours 1 RGB / 2 hue / 3 chroma, -0005
+  tolerance, -0006 softness); Easy Levels2 -0003 is input black, -0004 input white (setting -0004 veils the whole layer
+  grey); Simple Choker's amount is `ADBE Simple Choker-0002`. Re-fetch a property group after adding to a sibling: the
+  old reference can be invalid ("null is not an object").
+- **A shared After Effects:** the MCP `render_comp` clears the whole render queue; when other sessions use the same AE,
+  uncheck their items, render yours, remove it and restore their checks.
 
 ### Rendering
 - `aerender` **hangs** when the project contains layers with Animation Composer presets (the plugin waits for UI). Use the open AE's render queue: `tools/render_comps.jsx` / `tools/render_queue.jsx`.
@@ -489,6 +496,46 @@ From the MotionMaxxing X kit's gotchas (MIT, 2026-11-03), only what we had not m
 - **Template tracking beats colour tracking** for a small object: tracking a pale blue car by colour locked onto the sea;
   OpenCV `matchTemplate` on a 90×70 crop, re-cut from each new frame, followed it for 5 s. Parent a null to the footage
   layer and key its Position in source pixels; labels and leader lines read `toComp([0, 0])`.
+
+- **Screen replacement** (`tools/screen_track.py`, `SSCR.screenPin`): a colour-key bounding box has no perspective and
+  jumps when a hand covers the screen (24 px mean, 56 px worst on a known-answer clip) → track the plane frame to frame
+  (KLT, forward-backward check, RANSAC homography, re-seeded every frame), then re-fit each edge on the key and cross the
+  lines; blend the two with a complementary filter (pull 0.15): 0.42 px mean, 1.07 px worst.
+  - **Keep what is in front as a keyed copy of the plate laid over the content, not as an inverted matte.** As a matte,
+    the soft edge of a motion-blurred finger showed the old screen through it (a green fringe between the fingers) and
+    a hue key left the skin/green mixes opaque (a yellow-green rim). Keylight (bundled with AE; Screen Colour = the
+    tracked key, Clip Black 35 drops the faint glass streak, Clip White 90) turns those mixes into real partial alpha
+    without the screen's colour; a hue key + 1 px choke + spill suppressor is the fallback when Keylight is missing.
+  - **Grow the pin's edges at right angles (mitred corners), and wide enough.** Grown from the centre along the
+    diagonals, the middle of a long edge moved only ~60 % of Bleed and a one-pixel line of the old screen showed; and a
+    compressed clip smears the screen colour 3-4 px past the true edge (chroma subsampling). Bleed 6 px with the keyed
+    plate's quad 2 px wider: inside that band the key decides, so green shows the content and the bezel stays.
+  - A file AE has open cannot be rewritten (OpenCV's VideoWriter fails silently): write a regenerated clip to a new path.
+- **Locomotion that never skids:** drive it from the distance the controller has travelled, never from time or a blend
+  slider. MotionMaxxing's mascot2 blends a Walk slider in and out over time and its planted feet slide up to 25 px a
+  frame; The Agent has no legs (its file forbids them), so its rig turns the wheel hubs by distance / wheel radius and
+  the base cannot skid (`SSMC.check`: 0 px). Lean comes from the real velocity through a damped spring, so every stop
+  overshoots and settles without extra keys.
+- **A character rig stays on model when it is drawn from the sprite's own data:** `ss_mascot.jsx` reads
+  `styles.pixel.parts` (the same primitives `pixel_rig.js` rasterises) at 4 px per sprite pixel, with the same bands,
+  clipped rows and face bitmaps; a rig drawn apart (Pip, a new mascot) was dropped because the examples must use our robot.
+- **A heavy rig makes the bridge answer late:** AE can take more than a second to write a job's answer while it
+  re-evaluates many expressions; `run_jsx` read the file at 0 bytes and raised an empty error although the job ran (it
+  now waits up to 30 s for the answer to fill). Check what exists before re-running a job that "failed" silently.
+- **A hand-made PORTAL guide broke the zoom chain:** reading its transform from another comp raised "invalid numeric
+  result" and AE disabled every depth expression (all copies at 100 %, scenes stacked as ghosts). Let `zoomChain` make
+  the guides (`portals: [[x, y, scale %], ...]`) and move them afterwards; check one depth layer's `expressionError`.
+- **A zoom chain longer than 10 s went blank at the end; `hold: 0` made the loop jump:** the placeholder scenes were made
+  before the chain comp was lengthened to the loop, and with no hold the creep key replaced the scene's key. `zoomChain`
+  now sets the comp length first, stretches scene comps you pass (and rejects a different size) and skips the creep key
+  when hold is 0. Also: a rounded mask path needs the first in-tangent pointing back (`[-c, 0]`), or that corner kinks.
+- **Rolls that overlap jumped:** a roll that starts before the previous one ends interleaved position keys. `perform`
+  now starts each roll when the previous one ends, from the position at that time, and `character_kit.acts_end` sizes
+  the comp to when the last act really ends.
+- **Lipsync, scored:** openness (X/A 0, B/F/G .35, C/E/H .7, D 1) against the voice's loudness per frame. Whisper word
+  timings left the-agent's sample 4 frames late with the mouth shut on 40 % of loud frames (corr 0.14); shifting by the lag,
+  opening X keys on loud frames and resting the mouth on silences gave corr 0.67, 14 %. `character_kit.fit` keeps a fix
+  only when the score improves.
 
 ## 4b. Organic motion, freezes and voiceover
 - **Organic strokes come from keyframe spacing**, not from a single curve: split the travel into 3–5 uneven segments, give each its own duration (some rush, some crawl) and ease (Land/Cruise/Settle), and drop 2–4 frame holds between some of them. `SSM.organicStops(v0, v1, frames, seed)` + `SSM.animateStops` do it with a repeatable seed per layer. A chasing Trim Start (offset by a Glide) turns it into a traveling brush stroke.

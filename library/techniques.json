@@ -90,6 +90,13 @@
    "how": "MCP add_sound (auto: reads the comp through tools/sound_events.jsx; or cues [{t, sfx}]); tools/sound_kit.py renders the WAV in headless Chrome. Hear the kit: tools/sound/kit.html. Run it when the animation is final and again after retiming; real music goes in with add_asset.",
    "ask": "Give this comp its sound effects.",
    "image": "techniques/sound-pass.png"
+  },
+  {
+   "name": "Screen replacement",
+   "what": "A live comp pinned onto a screen inside footage (a phone, a laptop, a monitor, a billboard; shot or generated), in perspective, with the hands and heads that cross it kept in front and the glass's reflection kept on top. The corners come from a planar track re-found on the screen's colour every frame, so a hand over an edge does not drag it; the content stays an editable comp.",
+   "how": "MCP screen_replace (clip or layer; corners on frame 0 when the screen is not a flat green or blue). tools/screen_track.py tracks the corners (KLT + RANSAC homography, each edge re-fitted on the key; 0.42 px mean error on a known-answer clip); SSCR.screenPin in tools/ss_craft.jsx builds four editable corner nulls, a Corner Pin read from them with Bleed (edges pushed out at right angles), the plate keyed with Keylight inside the screen quad and laid over the content so blurred fingers blend with it (or a person matte file), and the reflection layer. Generate screens green or blue when you can.",
+   "ask": "Put this UI comp on the phone screen in the clip, hands in front.",
+   "image": "techniques/screen-replacement.png"
   }
  ]
 }

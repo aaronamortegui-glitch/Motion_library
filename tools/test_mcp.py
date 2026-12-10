@@ -59,6 +59,8 @@ FILM1, FILM2, FILM_BAD = TMP / "film.json", TMP / "film_edit.json", TMP / "film_
 FILM1.write_text(json.dumps(FILM), encoding="utf-8")
 FILM2.write_text(json.dumps({**FILM, "copy": {"*": {**FILM["copy"]["*"], "hook": "Hello again"}}}), encoding="utf-8")
 FILM_BAD.write_text(json.dumps({**FILM, "elements": FILM["elements"] + [{"id": "x", "type": "element", "kind": "laser"}]}), encoding="utf-8")
+sys.path.insert(0, str(ROOT / "tools")); import test_screen_track  # noqa: E402
+SCREEN = TMP / "screen"; SCREEN.mkdir(); test_screen_track.make(SCREEN)   # the known-answer screen clip: a green screen, a hand over it
 NO_GPU = "ComfyUI's Python not found"   # matte needs the local InSPyReNet setup: elsewhere these two are skipped, not failed
 setup = f"""var c = app.project.items.addComp("{COMP}", 1280, 720, 1, 4, 30);
 var t = c.layers.addText("Motion DNA"); t.name = "Title";
@@ -173,6 +175,12 @@ var L = c.layers.add(app.project.importFile(new ImportOptions(new File({json.dum
     ("mix_audio", {"spec": str(MIX), "comp": COMP}, lambda t: "LUFS" in t and "stem layers in" in t),
     ("add_sound", {"comp": COMP}, lambda t: f"Motion DNA sound in {COMP}" in t or "nothing on screen calls for a sound" in t),
     ("record_screen", {}, lambda t: "recording" in t or "not reachable" in t),   # OBS closed: says how to open it
+    # phase 7 craft: the zoom chain loops, the screen is pinned with its matte, the vector Agent rolls without skidding
+    ("zoom_chain", {"comp": COMP, "scenes": 3, "hold": 0.3, "dive": 0.6, "name": "ZOOMTEST"}, lambda t: "zoom chain of 3 scenes" in t and "loops every 2.70 s" in t),
+    ("screen_replace", {"clip": str(SCREEN / "clip.mp4"), "comp": COMP, "name": "SCRTEST"}, lambda t: "weak frames 0" in t and "screen pinned on" in t),
+    ("add_character", {"slug": "the-agent", "style": "vector", "comp": COMP, "scale": 60, "x": 200, "y": 680, "perform": [{"do": "roll", "t": 0.2, "to": 900}, {"do": "gesture", "t": 2.2, "kind": "wave"}]},
+     lambda t: "The Agent" in t and "slip_px:0," in t and "rolled_px:700" in t),
+    ("lipsync", {"audio": str(ROOT / "library/characters/the-agent/kit/voice_sample.wav")}, lambda t: "score raw" in t and "mouth keys" in t),
     # project-level operations (tools/mcp/ss_ae_ops.py; ideas from KumoAE and the MotionMaxxing MCP)
     ("render_frame", {"comp": COMP, "time_s": 0.5, "analyze": True}, lambda t: "analysis (" in t and "coverage" in t),
     ("list_effects", {"query": "gaussian"}, lambda t: "ADBE Gaussian Blur 2" in t),
