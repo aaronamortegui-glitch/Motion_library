@@ -85,6 +85,43 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
 - **`project_tidy` must not remove empty folders by default**: project setup creates empty bins on purpose
   (01_Static_Assets … 05_Master_Comps).
 
+From the MotionMaxxing X kit's gotchas (MIT, 2026-11-03), only what we had not met ourselves:
+- **A child came out with NaN transforms, or 6,000 px off screen, right after parenting** → parenting compensates for
+  the parent's value at the comp's current time: a parent at scale 0 there (its pop-in not started) divides by zero, and
+  a parent that already has an expression (scroll, shake) or is still off screen bakes that offset into the child →
+  parent while the parent rests at its final pose with no expression, then key its pop or flight and add expressions.
+  In a rig, scale the root last: a 205 % root parented first gave every part 48.8 %, and expressions that read one
+  part from another mixed units (legs flew off the body on a hop).
+- **A hidden box still showed its text** → children inherit scale (a parent at scale 0 hides them) but not opacity or
+  in/out points → set the children's in/out with the parent's and drive their opacity from it by expression.
+- **An expression set after `moveTo()` landed on another property, with no error** → moving a shape group invalidates
+  the references to it and its siblings, and the stale object now points at a neighbour → set expressions and keys
+  before moving, or fetch the property again by name after.
+- **A 2-frame flash ran to 27 s** → setting `inPoint` after `outPoint` pushed the out point later by the new in point
+  (AE 26) → set in first, then out; when the new in is past the current out, set out, read it back and set it again.
+- **A pop blew a logo up to full frame** → the pop was keyed to an absolute 100 % on a layer that rests at 30 % → key
+  pops and stamps as factors of the layer's own scale.
+- **Text on a closed path overlapped itself** → the line was longer than one lap of the path → fit it to one lap (size
+  or tracking from the path length), or use an open path.
+- **An icon in a text layer rendered as nothing** (⏱, some arrows) → the font has no such glyph → draw icons as shapes.
+- **A text selector's Units or Max Amount was "not found"** → both live in the Advanced group →
+  `sel.property("ADBE Text Range Advanced").property("ADBE Text Range Units")` (2 = index) and
+  `"ADBE Text Selector Max Amount"` in the same group.
+- **Rotated shape groups swung out along a diagonal** → a group turns around its own anchor → put the offset in the
+  group's transform position and keep the path at `[0, 0]`.
+- **Strobe negatives turned brand colours purple** → Invert ran before Tint → Tint first, then Invert.
+- **A white flash blew a light scene out** → Add-blend white at full strength → about 40 % for about 4 frames, or flash
+  only on dark scenes. **A Difference-blend overlay (grid, timecode) turned mint fields magenta** → pure white in
+  Difference inverts the field → a mid grey (`#B4B4B4`).
+- **Setting a 3D property threw on one renderer only** → the renderer match names are not the menu names:
+  `ADBE Advanced 3d` is Classic 3D, `ADBE Calder` is Advanced 3D (3D model layers, environment light; refuses layer
+  motion blur), `ADBE Ernst` is Cinema 4D (extrusion, along local +Z; no Blur Level, no reflections) → choose by match
+  name and wrap renderer-only properties in try/catch.
+- **A long job "timed out", and running it again built everything twice** → After Effects keeps running a script after
+  the bridge or the MCP call stops waiting (20+ text precomps, hundreds of shape groups, ~150 layers with expressions)
+  → never re-run blindly: query the project (does the comp exist, how many layers), then continue from there; split
+  big builds into stages of 30-55 s, and patch a small fix in place instead of rebuilding a scene.
+
 ### Rendering
 - `aerender` **hangs** when the project contains layers with Animation Composer presets (the plugin waits for UI). Use the open AE's render queue: `tools/render_comps.jsx` / `tools/render_queue.jsx`.
 - **Prefer `aerender` now that the project has no AC layers**, one process per comp in parallel: `aerender -project <abs .aep> -comp CYPHER_EDIT -OMtemplate "H.264 - Match Render Settings - 15 Mbps" -output <abs .mp4> -mfr ON 100`. The 32 s Cypher edit took **50 s** this way, while the in-app queue sat 40 min at half the file. Paths must be absolute (`cygpath -aw`). It renders the *saved* project, so save after a build.
@@ -113,6 +150,17 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
 - Screenshots of ScriptUI windows: open the palette from a job with `#targetengine` (otherwise it closes when the job ends), then `PrintWindow` from a **DPI-aware** process (`SetProcessDPIAware`), or the capture is cropped on scaled displays.
 - If AE closes or crashes, the bridge marker (`bridge/outbox/_bridge_started.txt`) goes stale and jobs wait forever. Launching a closed AE with `AfterFX.exe -s "..."` runs the script and then quits; open AE normally with the project first, then attach the bridge. `tools/bridge.sh` now does this on its own (`SS_AE_PROJECT` overrides the project).
 - AE shows "Not Responding" during a scripted render queue run; check that the output file keeps growing before assuming a hang.
+- **A render looked finished but the MP4 would not open** (MotionMaxxing X) → After Effects pauses writing for seconds
+  and writes the MP4 index (moov atom) last, so a stable file size is not the end → wait until ffprobe reads the full
+  duration. **A finished render-queue item refused a new path or time span** → done items are locked → clear the queue
+  and add a fresh item for each render.
+- **Stills too dark, or with no background** (MotionMaxxing X, AE 2026) → `saveFrameToPng` (what `render_frame` uses)
+  skips the display transform, so a colour-managed 32 bpc project comes out about 10× too dark, and it never writes the
+  comp's background colour → check the project's bit depth and working space when a still looks dark, and give every
+  scene a solid background layer.
+- **24 fps footage in a 30 fps comp counted as freezes in motion QA** → every 4th frame repeats → frame blending (or a
+  24 fps comp); conform the item (`item.mainSource.conformFrameRate = 30`) only for footage without sync sound: it then
+  plays 1.25× faster (5 s becomes 4 s), so re-check offsets.
 
 - **Figma text with "Auto" line height sat too high in AE** (Instrument Serif 0.05 em, 13 px on a 260 px title) → `build_figma_slides.jsx` assumed 1.2 em when Figma gave no line height, but Figma's Auto is the font's own (hhea ascent + descent: 1.3 em for Instrument Serif) → it uses `METRICS` for the font; checked against a Figma screenshot to the pixel.
 - **Figma storyboard → AE:** keep Figma frames at 1920×1080 and copy element coordinates into a JSON spec; anchor AE text at its `sourceRectAtTime` top-left so `at` means the same as Figma's x/y. Build every composite element (pill, card, rounded media) as its own precomp: opacity and scale presets on a parent layer do not reach parented children, a precomp moves as one piece.
@@ -372,6 +420,19 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
   silence to the clip's start offset.
 
 - **A generated character drifted from his design** (T03 tutorial, review 2026-10-20: "the character looks a little bit different"; Marcus was made from a teaser frame and the scared close-up) → always source the character sheets: Figma *motion-adn* › `05 · Video assets (4K)` › *Characters · turnarounds and expressions* (`characters/<name>_turnaround`, `<name>_expressions`) plus the location sheet (`locations/office_<name>_desk`), as references for the still and the clip.
+- **"Transparent" product cut-outs came back hazy or on a faint backdrop** (MotionMaxxing X: 5 of 6 devices needed a
+  second pass) → lighting words in the prompt ("rim light", "glow") bake into the alpha, and devices with screens often
+  get a semi-transparent backdrop → prompt "only the object, fully transparent background, no backdrop, no floor, no
+  shadow, no glow, no haze", then check the alpha (under ~10 % transparent pixels means a backdrop: regenerate) and
+  choke the edge a little.
+- **A result link was dead by the time we downloaded it** → ElevenLabs result URLs are signed for about 2 h, and Krea's
+  file extension changes per job → download as soon as the job is done, with the extension the job reports (`get_job`).
+- **Seedance refused "late night, alone at a desk" prompts** (moderation) → keep a fallback shot for every mood that
+  could trip it.
+- **Phone footage blew out (faces and hands white, harsh contrast)** next to a client's clip that looked fine → iPhones
+  record HDR (HLG, BT.2020, 10-bit) and After Effects in a Rec.709 project does not tone-map it → check every clip
+  (`ffprobe`: `bt2020nc/bt2020/arib-std-b67` is HLG) and tone-map before importing (zscale to linear, `tonemap=hable` at
+  about 150 nits, back to bt709; keep 10-bit and dither, or flat walls band).
 
 ## 3b. Keeping real people's likeness (The 1974 Cypher)
 - **Identity references = real photos only.** Using earlier AI shots of the same person as extra references compounds drift (the Boardroom close-ups had already made both collaborators slimmer and younger; reusing them made it worse).
@@ -533,6 +594,10 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
 - **Figma (html_to_figma) drops CSS `clip-path` and elliptic `border-radius`:** slanted or round shapes come in as
   rectangles. Draw them as SVG paths (viewBox equal to the size). Figma's fonts also run a little wider: leave ~16 px
   of slack in pills and strips, and check texts against their painted frames after import.
+- **A vertical phone clip in a 16:9 edit was an upscaled extreme close-up with no room for type** (MotionMaxxing X) →
+  a 1080-wide vertical source cropped to 16:9 around a face is about a 2× upscale → put the vertical frame in the
+  centre over a blurred, brand-tinted copy of itself and set type in the side columns; keep tight full-bleed crops for
+  short hit cuts. 4K vertical masters crop to 16:9 at about 1:1.
 
 ## 6. Audio
 - Target about **−16 LUFS integrated** for web (measure: `ffmpeg -i out.mp4 -af ebur128 -f null -`).
@@ -575,6 +640,23 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
   ceiling; say so in the report instead of pushing the limiter.
 - **Regular "freezes" every ~5 frames are pulldown**, not a stalled render: 24 or 25 fps footage in a 30 fps comp
   repeats a frame every 4-6 frames (Conair film, 11-14 s) → match the comp to the footage, or Frame Blending.
+- **Generated music sat flat (LRA about 1.5 LU) and had no breakdown** (MotionMaxxing X) → generators keep one level and
+  ignore the structure asked for → shape the sections before the mix, on top of the VO ducking: about −2 dB under the copy, −3 dB and a 900 Hz low-pass
+  into a stop, full level on the drop (LRA 3.6, the reels' range is 3.3-7.2; −4/−6 dB overshot to 14 LU); bake a
+  breakdown with a ~500 Hz low-pass 6-8 dB down, crossfaded on bar lines.
+- **Transcription cost far more than estimated** → each speech-to-text job bills on its own and the estimate
+  under-quoted (1.1k ElevenLabs credits estimated, 19.8k charged for an hour) → pack every take and music candidate into one file,
+  transcribe once and split by offsets (take durations from ffmpeg: header estimates were off by up to 1 s on short
+  MP3s). Words found in a music file mean it has vocals.
+- **Two lines of one voice-over sounded like two recordings** → a different direction tag per line (`[calm, intimate]`,
+  then `[bold, swagger]`) changes level and intonation → one steady tag for a connected read; level the phrases after.
+- **The beat grid read 124 BPM for a 142 BPM half-time trap track** → the kick spacing was taken for the beat → pick
+  the tempo whose eighth-note grid fits the onsets best, and check a reported drop against the jump in RMS (here the
+  real drop was 0.23 s later).
+- **The master limiter pumped the voice** → VO peaks sat far above the music → control the voice's crest (about 11 dB)
+  before the master; more than ~6 dB of limiting on the master means the SFX or music are too hot.
+- **Stop motion fought the music** → its step rate did not divide the beat → pick one that does (at 144 BPM a beat is
+  exactly 5 frames at 12 fps).
 
 ## 7. Repo hygiene
 - All repo content is **English** (code, UI, docs, commits).
