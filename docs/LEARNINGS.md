@@ -88,6 +88,70 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
 - **Easing a playhead that drives footage:** a time-remap expression that follows an eased key makes the footage crawl
   at the start of the shot (the callouts arrived before the content) → keep the keys linear wherever the playhead plays
   footage at a known rate.
+- **`layer.applyPreset(ffx)` changed nothing** (AE 2027, a text preset on a text layer that was not selected) → it
+  applies to the comp's *selected* layers: select the target alone first, then restore the selection (MCP `apply_ffx`
+  does this and reports the effects and keyframes each layer gained).
+- **A MOGRT export from a script waits on a save dialog** when the project is unsaved or has unsaved changes, and that
+  dialog blocks the bridge → MCP `essential_graphics(action='export')` refuses until the user saves (we never save).
+- **A run_jsx call that timed out lost its answer, and keeping every timed-out job would apply a retried change
+  twice** → each job's first line writes `bridge/outbox/<job>.started`. At the timeout a job AE never started is taken
+  off the queue (nothing changed, safe to retry); one AE is running stays, the error names its `job_id`, and MCP
+  `job_result` reads the answer when it comes. The inbox stub is removed only after a job runs, so it cannot tell
+  "queued" from "running": the marker can.
+- **`project_tidy` must not remove empty folders by default**: project setup creates empty bins on purpose
+  (01_Static_Assets … 05_Master_Comps).
+
+From the MotionMaxxing X kit's gotchas (MIT, 2026-11-03), only what we had not met ourselves:
+- **A child came out with NaN transforms, or 6,000 px off screen, right after parenting** → parenting compensates for
+  the parent's value at the comp's current time: a parent at scale 0 there (its pop-in not started) divides by zero, and
+  a parent that already has an expression (scroll, shake) or is still off screen bakes that offset into the child →
+  parent while the parent rests at its final pose with no expression, then key its pop or flight and add expressions.
+  In a rig, scale the root last: a 205 % root parented first gave every part 48.8 %, and expressions that read one
+  part from another mixed units (legs flew off the body on a hop).
+- **A hidden box still showed its text** → children inherit scale (a parent at scale 0 hides them) but not opacity or
+  in/out points → set the children's in/out with the parent's and drive their opacity from it by expression.
+- **An expression set after `moveTo()` landed on another property, with no error** → moving a shape group invalidates
+  the references to it and its siblings, and the stale object now points at a neighbour → set expressions and keys
+  before moving, or fetch the property again by name after.
+- **A 2-frame flash ran to 27 s** → setting `inPoint` after `outPoint` pushed the out point later by the new in point
+  (AE 26) → set in first, then out; when the new in is past the current out, set out, read it back and set it again.
+- **A pop blew a logo up to full frame** → the pop was keyed to an absolute 100 % on a layer that rests at 30 % → key
+  pops and stamps as factors of the layer's own scale.
+- **Text on a closed path overlapped itself** → the line was longer than one lap of the path → fit it to one lap (size
+  or tracking from the path length), or use an open path.
+- **An icon in a text layer rendered as nothing** (⏱, some arrows) → the font has no such glyph → draw icons as shapes.
+- **A text selector's Units or Max Amount was "not found"** → both live in the Advanced group →
+  `sel.property("ADBE Text Range Advanced").property("ADBE Text Range Units")` (2 = index) and
+  `"ADBE Text Selector Max Amount"` in the same group.
+- **Rotated shape groups swung out along a diagonal** → a group turns around its own anchor → put the offset in the
+  group's transform position and keep the path at `[0, 0]`.
+- **Strobe negatives turned brand colours purple** → Invert ran before Tint → Tint first, then Invert.
+- **A white flash blew a light scene out** → Add-blend white at full strength → about 40 % for about 4 frames, or flash
+  only on dark scenes. **A Difference-blend overlay (grid, timecode) turned mint fields magenta** → pure white in
+  Difference inverts the field → a mid grey (`#B4B4B4`).
+- **Setting a 3D property threw on one renderer only** → the renderer match names are not the menu names:
+  `ADBE Advanced 3d` is Classic 3D, `ADBE Calder` is Advanced 3D (3D model layers, environment light; refuses layer
+  motion blur), `ADBE Ernst` is Cinema 4D (extrusion, along local +Z; no Blur Level, no reflections) → choose by match
+  name and wrap renderer-only properties in try/catch.
+- **A long job "timed out", and running it again built everything twice** → After Effects keeps running a script after
+  the bridge or the MCP call stops waiting (20+ text precomps, hundreds of shape groups, ~150 layers with expressions)
+  → never re-run blindly: query the project (does the comp exist, how many layers), then continue from there; split
+  big builds into stages of 30-55 s, and patch a small fix in place instead of rebuilding a scene.
+- **A shape that grows to "cover the frame" never quite does** (shape portal, 2026-12-09): a logo or an arch scaled up
+  leaves the corners or its concave parts open at the cut, however big the end scale → the matte also holds a
+  full-frame rectangle whose group opacity switches on at Progress 100, so the incoming scene owns the frame exactly at
+  t; keep the end scale modest (~1.6 frame diagonals across the shape's narrow side) or the growth is spent early.
+- **Track mattes from a script:** AE 2023+ `layer.setTrackMatte(matte, TrackMatteType.ALPHA)` takes a matte anywhere in
+  the stack (then hide the matte with `enabled = false`); older versions need the matte right above and
+  `trackMatteType` → `setMatte()` in tools/ss_transitions.jsx does both.
+- **Linear Wipe's angle** reveals from the side opposite the angle: 90° wipes in from the right, 270° from the left.
+- **matchNames that look right but are not:** a mask's expansion is `ADBE Mask Offset` (not "Mask Expansion"); Linear
+  Color Key is `ADBE Linear Color Key2` (properties -0003 key colour, -0004 match colours 1 RGB / 2 hue / 3 chroma, -0005
+  tolerance, -0006 softness); Easy Levels2 -0003 is input black, -0004 input white (setting -0004 veils the whole layer
+  grey); Simple Choker's amount is `ADBE Simple Choker-0002`. Re-fetch a property group after adding to a sibling: the
+  old reference can be invalid ("null is not an object").
+- **A shared After Effects:** the MCP `render_comp` clears the whole render queue; when other sessions use the same AE,
+  uncheck their items, render yours, remove it and restore their checks.
 
 ### Rendering
 - `aerender` **hangs** when the project contains layers with Animation Composer presets (the plugin waits for UI). Use the open AE's render queue: `tools/render_comps.jsx` / `tools/render_queue.jsx`.
@@ -119,6 +183,17 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
 - Screenshots of ScriptUI windows: open the palette from a job with `#targetengine` (otherwise it closes when the job ends), then `PrintWindow` from a **DPI-aware** process (`SetProcessDPIAware`), or the capture is cropped on scaled displays.
 - If AE closes or crashes, the bridge marker (`bridge/outbox/_bridge_started.txt`) goes stale and jobs wait forever. Launching a closed AE with `AfterFX.exe -s "..."` runs the script and then quits; open AE normally with the project first, then attach the bridge. `tools/bridge.sh` now does this on its own (`SS_AE_PROJECT` overrides the project).
 - AE shows "Not Responding" during a scripted render queue run; check that the output file keeps growing before assuming a hang.
+- **A render looked finished but the MP4 would not open** (MotionMaxxing X) → After Effects pauses writing for seconds
+  and writes the MP4 index (moov atom) last, so a stable file size is not the end → wait until ffprobe reads the full
+  duration. **A finished render-queue item refused a new path or time span** → done items are locked → clear the queue
+  and add a fresh item for each render.
+- **Stills too dark, or with no background** (MotionMaxxing X, AE 2026) → `saveFrameToPng` (what `render_frame` uses)
+  skips the display transform, so a colour-managed 32 bpc project comes out about 10× too dark, and it never writes the
+  comp's background colour → check the project's bit depth and working space when a still looks dark, and give every
+  scene a solid background layer.
+- **24 fps footage in a 30 fps comp counted as freezes in motion QA** → every 4th frame repeats → frame blending (or a
+  24 fps comp); conform the item (`item.mainSource.conformFrameRate = 30`) only for footage without sync sound: it then
+  plays 1.25× faster (5 s becomes 4 s), so re-check offsets.
 
 - **Figma text with "Auto" line height sat too high in AE** (Instrument Serif 0.05 em, 13 px on a 260 px title) → `build_figma_slides.jsx` assumed 1.2 em when Figma gave no line height, but Figma's Auto is the font's own (hhea ascent + descent: 1.3 em for Instrument Serif) → it uses `METRICS` for the font; checked against a Figma screenshot to the pixel.
 - **Figma storyboard → AE:** keep Figma frames at 1920×1080 and copy element coordinates into a JSON spec; anchor AE text at its `sourceRectAtTime` top-left so `at` means the same as Figma's x/y. Build every composite element (pill, card, rounded media) as its own precomp: opacity and scale presets on a parent layer do not reach parented children, a precomp moves as one piece.
@@ -351,6 +426,15 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
 
 - **The bridge stopped answering ("No answer from After Effects") after files were moved on disk** (T05 tutorial, 2026-10-20): AE noticed footage items whose files had moved and opened a modal "Files could not be found" dialog; nothing runs behind a modal → never move or rename files the open project references; archive by copying, or remove/relink the footage items first (`it.footageMissing`, `it.usedIn.length === 0` → `it.remove()`).
 
+- **Film as data: a rebuild after a preset lost track of the layers** (phase 5, 2026-12-10) → `SSP.apply` and several kit builders write `layer.comment`, so per-layer tags do not survive → `tools/ss_film.jsx` keeps its registry (element id → hash, layer ids, main layer) in the comp comment and finds layers by `layer.id`.
+- **A failed film element left half-built layers, and the resumed build duplicated them** (check_layout: "overlap … Notes that write themselves" twice) → a builder threw after adding some layers, which were never registered → `SSF.build` notes the layer ids before each element and removes the new ones when its builder throws, then rethrows with the element id.
+- **`undefined is not an object` while placing a text** → the text's own `align` option ("center") collided with the alignment data the runtime added under the same key → the runtime's data lives under `place`; never reuse a key the element's own options may carry.
+- **Kit pieces landed off-centre at the same `at`** (price tag vs label) → each SSE kind anchors differently (centre, top-left, baseline) → measure the new layers' union box at rest and shift them so the asked `anchor` of the box sits on `at`; pieces that place themselves (underline, highlight, end card…) opt out.
+- **The shared placeholder cut its own label in 9:16** → one `PLACEHOLDER ·` precomp serves every format, but each format asked for another box → make it square (side = the largest box), shrink its label to ≤ 42% of the side, and crop to each box with a mask on the layer.
+
+- **Two sessions ran `tools/test_mcp.py` at once in the shared After Effects; one run's cleanup removed the other's `_MCP_TEST` comp** ("Comp not found: _MCP_TEST" on every later check, 2026-12-10) → every run uses the same comp name and removes it at the end → before a live test, look in `bridge/inbox` and `bridge/outbox` for another session's `_mcp` jobs and wait until they stop; a test cleans up only the comps it made by their exact names.
+- **Film registry: a designer's note in the comp comment was overwritten, and a damaged registry would have rebuilt every element on top of the old ones** → the registry is the line after `Motion DNA film v1` at the end of the comment (text above it stays); if it does not parse, `build_film` stops and says so instead of guessing.
+
 ## 2. Animation Composer as a behavioral reference
 - Presets are encrypted (`.mhcitem`/`.mhitemdata`). We never decrypt or modify the plugin, and we never enable CEP debug modes.
 - Architecture (observed in AE): a preset creates **no keyframes**. Properties get the expression `getAnimationComposerPresetValue()`, driven by pseudo-effects `MHAC PrCtrl <CODE> <ver>` (`AC IN`, `AC OUT`, `AC FX`) whose parameters are the recipe (offset, angle, bounces, scale; FX = frequency/range/time offset), plus `TR In`/`TR Out` markers.
@@ -386,6 +470,19 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
   silence to the clip's start offset.
 
 - **A generated character drifted from his design** (T03 tutorial, review 2026-10-20: "the character looks a little bit different"; Marcus was made from a teaser frame and the scared close-up) → always source the character sheets: Figma *motion-adn* › `05 · Video assets (4K)` › *Characters · turnarounds and expressions* (`characters/<name>_turnaround`, `<name>_expressions`) plus the location sheet (`locations/office_<name>_desk`), as references for the still and the clip.
+- **"Transparent" product cut-outs came back hazy or on a faint backdrop** (MotionMaxxing X: 5 of 6 devices needed a
+  second pass) → lighting words in the prompt ("rim light", "glow") bake into the alpha, and devices with screens often
+  get a semi-transparent backdrop → prompt "only the object, fully transparent background, no backdrop, no floor, no
+  shadow, no glow, no haze", then check the alpha (under ~10 % transparent pixels means a backdrop: regenerate) and
+  choke the edge a little.
+- **A result link was dead by the time we downloaded it** → ElevenLabs result URLs are signed for about 2 h, and Krea's
+  file extension changes per job → download as soon as the job is done, with the extension the job reports (`get_job`).
+- **Seedance refused "late night, alone at a desk" prompts** (moderation) → keep a fallback shot for every mood that
+  could trip it.
+- **Phone footage blew out (faces and hands white, harsh contrast)** next to a client's clip that looked fine → iPhones
+  record HDR (HLG, BT.2020, 10-bit) and After Effects in a Rec.709 project does not tone-map it → check every clip
+  (`ffprobe`: `bt2020nc/bt2020/arib-std-b67` is HLG) and tone-map before importing (zscale to linear, `tonemap=hable` at
+  about 150 nits, back to bt709; keep 10-bit and dither, or flat walls band).
 
 ## 3b. Keeping real people's likeness (The 1974 Cypher)
 - **Identity references = real photos only.** Using earlier AI shots of the same person as extra references compounds drift (the Boardroom close-ups had already made both collaborators slimmer and younger; reusing them made it worse).
@@ -425,6 +522,46 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
 - **Template tracking beats colour tracking** for a small object: tracking a pale blue car by colour locked onto the sea;
   OpenCV `matchTemplate` on a 90×70 crop, re-cut from each new frame, followed it for 5 s. Parent a null to the footage
   layer and key its Position in source pixels; labels and leader lines read `toComp([0, 0])`.
+
+- **Screen replacement** (`tools/screen_track.py`, `SSCR.screenPin`): a colour-key bounding box has no perspective and
+  jumps when a hand covers the screen (24 px mean, 56 px worst on a known-answer clip) → track the plane frame to frame
+  (KLT, forward-backward check, RANSAC homography, re-seeded every frame), then re-fit each edge on the key and cross the
+  lines; blend the two with a complementary filter (pull 0.15): 0.42 px mean, 1.07 px worst.
+  - **Keep what is in front as a keyed copy of the plate laid over the content, not as an inverted matte.** As a matte,
+    the soft edge of a motion-blurred finger showed the old screen through it (a green fringe between the fingers) and
+    a hue key left the skin/green mixes opaque (a yellow-green rim). Keylight (bundled with AE; Screen Colour = the
+    tracked key, Clip Black 35 drops the faint glass streak, Clip White 90) turns those mixes into real partial alpha
+    without the screen's colour; a hue key + 1 px choke + spill suppressor is the fallback when Keylight is missing.
+  - **Grow the pin's edges at right angles (mitred corners), and wide enough.** Grown from the centre along the
+    diagonals, the middle of a long edge moved only ~60 % of Bleed and a one-pixel line of the old screen showed; and a
+    compressed clip smears the screen colour 3-4 px past the true edge (chroma subsampling). Bleed 6 px with the keyed
+    plate's quad 2 px wider: inside that band the key decides, so green shows the content and the bezel stays.
+  - A file AE has open cannot be rewritten (OpenCV's VideoWriter fails silently): write a regenerated clip to a new path.
+- **Locomotion that never skids:** drive it from the distance the controller has travelled, never from time or a blend
+  slider. MotionMaxxing's mascot2 blends a Walk slider in and out over time and its planted feet slide up to 25 px a
+  frame; The Agent has no legs (its file forbids them), so its rig turns the wheel hubs by distance / wheel radius and
+  the base cannot skid (`SSMC.check`: 0 px). Lean comes from the real velocity through a damped spring, so every stop
+  overshoots and settles without extra keys.
+- **A character rig stays on model when it is drawn from the sprite's own data:** `ss_mascot.jsx` reads
+  `styles.pixel.parts` (the same primitives `pixel_rig.js` rasterises) at 4 px per sprite pixel, with the same bands,
+  clipped rows and face bitmaps; a rig drawn apart (Pip, a new mascot) was dropped because the examples must use our robot.
+- **A heavy rig makes the bridge answer late:** AE can take more than a second to write a job's answer while it
+  re-evaluates many expressions; `run_jsx` read the file at 0 bytes and raised an empty error although the job ran (it
+  now waits up to 30 s for the answer to fill). Check what exists before re-running a job that "failed" silently.
+- **A hand-made PORTAL guide broke the zoom chain:** reading its transform from another comp raised "invalid numeric
+  result" and AE disabled every depth expression (all copies at 100 %, scenes stacked as ghosts). Let `zoomChain` make
+  the guides (`portals: [[x, y, scale %], ...]`) and move them afterwards; check one depth layer's `expressionError`.
+- **A zoom chain longer than 10 s went blank at the end; `hold: 0` made the loop jump:** the placeholder scenes were made
+  before the chain comp was lengthened to the loop, and with no hold the creep key replaced the scene's key. `zoomChain`
+  now sets the comp length first, stretches scene comps you pass (and rejects a different size) and skips the creep key
+  when hold is 0. Also: a rounded mask path needs the first in-tangent pointing back (`[-c, 0]`), or that corner kinks.
+- **Rolls that overlap jumped:** a roll that starts before the previous one ends interleaved position keys. `perform`
+  now starts each roll when the previous one ends, from the position at that time, and `character_kit.acts_end` sizes
+  the comp to when the last act really ends.
+- **Lipsync, scored:** openness (X/A 0, B/F/G .35, C/E/H .7, D 1) against the voice's loudness per frame. Whisper word
+  timings left the-agent's sample 4 frames late with the mouth shut on 40 % of loud frames (corr 0.14); shifting by the lag,
+  opening X keys on loud frames and resting the mouth on silences gave corr 0.67, 14 %. `character_kit.fit` keeps a fix
+  only when the score improves.
 
 ## 4b. Organic motion, freezes and voiceover
 - **Organic strokes come from keyframe spacing**, not from a single curve: split the travel into 3–5 uneven segments, give each its own duration (some rush, some crawl) and ease (Land/Cruise/Settle), and drop 2–4 frame holds between some of them. `SSM.organicStops(v0, v1, frames, seed)` + `SSM.animateStops` do it with a repeatable seed per layer. A chasing Trim Start (offset by a Glide) turns it into a traveling brush stroke.
@@ -495,6 +632,9 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
   the liquid hides the prop; a title repeated what the product already says (MOTION DNA on the box) → use the empty wall
   for the presenter's name instead; a plate that ends one frame early still flashes black → `qa_hidden.jsx` now
   flags anything shorter than half a frame, and the final check runs `blackdetect` with `d=0.04`, not 0.3.
+- **`blackdetect d=0.04` misses a single black frame at 30 fps** (2026-12-10): one frame lasts 0.033 s, under the
+  minimum duration, so the "one black frame counts" check passed a render with a black frame in it (found with a known
+  test render: `tools/test_production.py`). → keep `d` under one frame: `min(0.04, 0.9 / fps)`; `prerender_check` does it.
 - **Review round v11:** a generated clip can end in black frames of its own (the box shot had 5) → `blackdetect` the
   source and cut at its last image, starting the next shot there; a tracked label froze when the shot got longer →
   re-track the whole new duration; a prop that should not be there (a white mug) is hidden with a punch-in computed in
@@ -549,6 +689,10 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
 - **Figma (html_to_figma) drops CSS `clip-path` and elliptic `border-radius`:** slanted or round shapes come in as
   rectangles. Draw them as SVG paths (viewBox equal to the size). Figma's fonts also run a little wider: leave ~16 px
   of slack in pills and strips, and check texts against their painted frames after import.
+- **A vertical phone clip in a 16:9 edit was an upscaled extreme close-up with no room for type** (MotionMaxxing X) →
+  a 1080-wide vertical source cropped to 16:9 around a face is about a 2× upscale → put the vertical frame in the
+  centre over a blurred, brand-tinted copy of itself and set type in the side columns; keep tight full-bleed crops for
+  short hit cuts. 4K vertical masters crop to 16:9 at about 1:1.
 
 ### Notion page covers (2026-11-25, team space header)
 - **The cover was cut top and bottom: title gone, labels half hidden, the page icon over a box** → Notion shows a cover full width at ~30 % of the window height, centred (a 5.9:1 strip on 1080p, ~4:1 on a narrow window), and the page icon sits over its bottom-left (~25-35 % of the width) → keep everything that matters in a centred band of height W/6, leave its bottom-left free, and skip a title (the page title sits right under the cover). `python tools/notion_cover.py fit IMAGE --crop y0,y1 --out OUT.png` scales the content into that band and outpaints the rest with Bria Expand on fal (keeps the original pixels, ~$0.04); `preview` shows the 6:1, 5:1 and 4:1 crops with the icon marked. Look at the preview before setting the cover.
@@ -590,6 +734,45 @@ Everything we learned building Motion DNA and *The 1974 Boardroom* test, written
   refined, 99.8, so a grid does not drift over a minute), and the phase that lands on the most onset energy. Phrases:
   silence below −40 dB relative to the loudest 10 ms for 0.12 s (silencedetect's rule, relative so a quiet take still
   splits). Ducking in AE: Audio Levels keys −9 dB, 0.12 s attack, 0.35 s release, phrases closer than 0.6 s stay ducked.
+- **Hit markers landed ~35 ms early, so "2 frames before the hit" cuts were 3 frames early** (2026-12-09). Spectral flux
+  rises as soon as the hit enters the 1024-sample window, before it lands → `audio_markers.hits` adds the window lag
+  (measured on clicks at known times: 0.464 s → 0.499 s). Check onset tools on a click track before trusting a lock.
+- **Re-mixing into a folder After Effects had imported from failed** (`WinError 32`: AE keeps imported audio open, and
+  would also show its cached copy) → `audio_mix` writes each round to a new `mix_vNN` folder; `mix_audio` swaps the stem
+  layers, removes the old stem items and mutes (never deletes) the raw VO and music it mixed.
+- **A sample limiter does not hold a true-peak ceiling** on dense music (−0.9 dBTP against −1): inter-sample peaks →
+  measure at 4x and trim inside the loudness loop. Dense or sparse tracks may not reach the LUFS target under the
+  ceiling; say so in the report instead of pushing the limiter.
+- **Regular "freezes" every ~5 frames are pulldown**, not a stalled render: 24 or 25 fps footage in a 30 fps comp
+  repeats a frame every 4-6 frames (Conair film, 11-14 s) → match the comp to the footage, or Frame Blending.
+- **Generated music sat flat (LRA about 1.5 LU) and had no breakdown** (MotionMaxxing X) → generators keep one level and
+  ignore the structure asked for → shape the sections before the mix, on top of the VO ducking: about −2 dB under the copy, −3 dB and a 900 Hz low-pass
+  into a stop, full level on the drop (LRA 3.6, the reels' range is 3.3-7.2; −4/−6 dB overshot to 14 LU); bake a
+  breakdown with a ~500 Hz low-pass 6-8 dB down, crossfaded on bar lines.
+- **Transcription cost far more than estimated** → each speech-to-text job bills on its own and the estimate
+  under-quoted (1.1k ElevenLabs credits estimated, 19.8k charged for an hour) → pack every take and music candidate into one file,
+  transcribe once and split by offsets (take durations from ffmpeg: header estimates were off by up to 1 s on short
+  MP3s). Words found in a music file mean it has vocals.
+- **Two lines of one voice-over sounded like two recordings** → a different direction tag per line (`[calm, intimate]`,
+  then `[bold, swagger]`) changes level and intonation → one steady tag for a connected read; level the phrases after.
+- **The beat grid read 124 BPM for a 142 BPM half-time trap track** → the kick spacing was taken for the beat → pick
+  the tempo whose eighth-note grid fits the onsets best, and check a reported drop against the jump in RMS (here the
+  real drop was 0.23 s later).
+- **The master limiter pumped the voice** → VO peaks sat far above the music → control the voice's crest (about 11 dB)
+  before the master; more than ~6 dB of limiting on the master means the SFX or music are too hot.
+- **Stop motion fought the music** → its step rate did not divide the beat → pick one that does (at 144 BPM a beat is
+  exactly 5 frames at 12 fps).
+
+### Freesound and credits (phase 9, 2026-12-10)
+- **A Freesound API token downloads previews only.** The original file needs OAuth2 (a browser login per user); the
+  HQ preview (MP3 ~128 kbps) is what a token gets, so `freesound.py` converts it to 48 kHz WAV with ffmpeg (AE syncs
+  WAV better than MP3) and keeps the MP3 when ffmpeg is missing.
+- **The API filter is not enough for licenses.** Re-read each result's license URL (`credits.norm_license`) and drop
+  anything outside the allowed set: a legacy Sampling+ or a NonCommercial sound must never reach a client project.
+- **Signed generation URLs carry tokens** (Krea, Flora CDNs): `import_media` stores the address without its query
+  string in `credits.json`, so a credits file can be shared without leaking access.
+- **ComfyUI PNGs carry their own credit:** the `prompt` text chunk is the API graph; checkpoint/UNet names and the
+  longest text-encode input give model and prompt without asking anyone.
 
 ## 7. Repo hygiene
 - All repo content is **English** (code, UI, docs, commits).
@@ -902,3 +1085,84 @@ with our tokens; the numbers are theirs.
   stays on screen (a camera ride lingers, or a showcase outlasts the shortest clip) → after building, give every phone
   layer whose reel ends early a Time Remap expression `Math.min(value, <reel end - 1 frame>)` so it holds its last frame
   (`freezePhones` in `media/local_ugc_explainer/ae/build_v03.jsx`), and end a showcase with its longest clip.
+
+## 11. Other tools: Blender, Cavalry, Affinity (research/platforms)
+- **Porting presets one by one would not scale** → the AE engine's animation calls (SSM.animate, animateBezier,
+  animateStops, animateRaw) are wrapped while each preset runs on a test solid, so every preset becomes data
+  (`portable_presets.json`); each tool only needs an interpreter. 37 of 49 motion presets are fully portable.
+- **AE cannot hold a curve that leaves 0-1 (Pop, Recoil) in two keys**, so the engine splits them into three; Blender
+  and Cavalry take the cubic-bezier directly, so the recipes keep the token name, not AE's keys. Measured against the
+  CSS cubic-bezier, both tools match at 0.000 %.
+- **Blender 5:** actions are layered (`action.fcurves` is gone: `action.layers[0].strips[0].channelbag(slot).fcurves`)
+  and video left `image_settings.file_format` → render PNGs and join them with ffmpeg.
+- **Cavalry:** `setFrame` rounds to whole frames (sampling at fractions looked like a 31 % curve error); y is up and
+  rotation counter-clockwise; opacity is 0-100; a text box is 300 px tall by default and hangs below its pivot, so text
+  sat ~155 px low on its card → `autoWidth` + `autoHeight`, then centre on `getBoundingBox`. Its MCP server (Canva's
+  extension, `localhost:6768/sse`) runs on the free Starter licence and asks for approval in Cavalry the first time;
+  Windows' `Get-NetTCPConnection` did not always list its port while it answered.
+- **Affinity** has an MCP server of its own (Settings › Model Context Protocol, `localhost:6767`), off by default.
+
+## 12. 3D: Blender in the background, anchors, GLB in Advanced 3D (phase 8)
+- **Labels pinned to a bounding-box centre drift** → an asymmetric object that turns moves its bbox centre even when
+  the point you meant does not (5.3 px at 960 wide on our robot head, about 10 px at 1080p) → anchors are fixed points
+  in the object's own space (`origin`, `center`, `top`, `front`… from the rest-pose bounds, or `[x, y, z]`), projected
+  with `world_to_camera_view` every frame. Measured against a rendered marker: 0.02 px mean, 0.06 px max.
+- **A lit marker biased the centroid by 0.4 px** (the key light whitened its top) and a red marker merged with the
+  robot's red antenna tip → markers are unlit magenta spheres (black base, magenta emission), excluded from mattes,
+  the GLB export and the bbox QA. A marker inside a solid object is invisible: test anchors sit in free space.
+- **Blender 5 compositor:** the tree is `scene.compositing_node_group` (a node group with a Group Output socket);
+  File Output wants `format.media_type = "IMAGE"` before `file_format`, items via `file_output_items.new(type, name)`,
+  and a `/` in an item name becomes `_`, so each pass folder gets its own File Output node.
+- **EEVEE has no Object Index pass** → per-object mattes come from Cryptomatte (`CompositorNodeCryptomatteV2`,
+  `matte_id` = comma-separated object names, output "Matte").
+- **GLB in AE (Advanced 3D, `ADBE Calder`)** reads 512 px per glTF metre and re-centres the model on its bounding-box
+  centre → `tools/blender3d.py glb_bounds` reads the GLB's own JSON chunk and `SS3D.model` offsets the layer by that
+  centre, so the model sits origin-true (probe silhouettes within 0.08 px of Blender's).
+- **Position is 3D-spatial even on a 2D layer** → `setSpatialTangentsAtKey` needs three values; `Scale` keys need
+  three values too (`[0,0,100]`, not `[0,0]`).
+- **A label on an object's own far side stayed visible** (the ray test skipped the anchor's own object) → the own
+  object hides its point when the ray crosses it well before the point (1 % of the distance, at least 2 cm); off for
+  `origin`/`center`, which sit inside the mesh. Known answer: a box turning 180° hides its front on 16 of 31 frames.
+- **Right-justified text already hangs left of its origin** → do not move its anchor to the right edge, or it jumps.
+- **The 3D looked flat and CG** (Standard view clipped highlights to white, knife-sharp edges, a holdout floor with no
+  contact shadow) → AgX with "Medium High Contrast", a Bevel modifier on every primitive (2.5 % of the size, 4
+  segments, limit by angle 30°, harden normals; the Bevel shader node does nothing in EEVEE), lights placed relative to
+  the camera's azimuth, and a studio HDRI (Poly Haven CC0 in `research/platforms/assets/hdri`, Blender's bundled `studio.exr` if missing)
+  lighting and reflecting only, the camera seeing the plate colour through a Light Path "Is Camera Ray" mix.
+- **AgX changes data passes too** → every File Output PNG goes through the scene's view transform; mattes and the
+  shadow pass set `format.color_management = "OVERRIDE"` with view "Standard", or a 50 % matte comes out 197.
+  QA renders with magenta markers keep "Standard" (AgX turns the marker white and the centroid test fails).
+- **An EEVEE holdout floor kills the Shadow pass** (all 255 on the floor) → the floor renders as a normal object (a
+  darkened plate tint), is cut out of the beauty by its own Cryptomatte matte (Set Alpha, "Apply Mask"), and its
+  Shadow × AO goes to `shadow/` (white = none); only the key casts shadows (a rim's shadow filled the
+  whole floor). AE makes it a shadow-coloured alpha layer (next bullet). Cycles keeps `is_shadow_catcher`.
+- **A glow baked into the render cannot be tuned** → the Emit pass goes to `emit/` and AE adds it with a Gaussian
+  Blur on an Add layer: the bloom stays editable (or off).
+- **GLB in Advanced 3D keeps only base colour, metal/rough, normal and emissive** (no clearcoat, transmission or
+  subsurface), adding any AE light turns off its default HDRI, and Advanced 3D does not run on Intel Macs with
+  integrated GPUs → for hero shots render in Blender and pin live AE layers; use `add_model` for simple, opaque models.
+- **An environment light in Advanced 3D takes an HDRI by script** → import the `.hdr`, add it to the comp hidden, and set
+  `envLight.lightSource = hdrLayer` (matchName `ADBE Light Env Atom`, "Source"); `SS3D.model` does it with the same
+  studio HDRI Blender reflects (`library/3d.json` `hdri_default`).
+- **A shadow pass on a Multiply layer turned the frame grey with no plate under it** (blend modes need a layer below)
+  → the shadow layer is Invert + Shift Channels (alpha from luminance) + Fill in the Agent's shadow colour: a normal
+  layer that darkens whatever is under it. Mattes are written Raw (coverage); the shadow stays sRGB-encoded, because AE
+  darkens a display-space plate.
+- **The robot in the 3D example was off-model** (a boxy GLB head with a smile, ears and a single antenna) → The Agent is
+  built from its character file (`agent_3d.py`): sprite parts give the proportions, the palette the colours, the
+  emotions the face, so it can never drift from the sheet. Check it side by side with `robot_turnaround` (Figma 05).
+  For cream characters set `"contrast": "punchy"` (the t17 demo does): the default Medium High Contrast washes the
+  cream toward white. The default stays provisional until the owner signs off the look.
+- **A label stayed on the Agent's screen after it turned away** (8 cm own-mesh tolerance in the occlusion ray, deeper
+  than the CRT lip) → the tolerance is `max(6 mm, 0.15 % of the distance)`; and a see-through part (the glass sheet)
+  hid the screen label on 50 frames → objects flagged `mdna_no_occlude` never hide a point.
+- **Pin error on a convex tip read 1.2-1.5 px and the antenna could not be measured** (a marker sphere at the very top
+  of a dome is half buried in it, so its blob centroid shifts up, or it counts as partly hidden) → position QA renders
+  with `"markers_only": true` (only the markers reach the camera) at 2x with 7 mm markers, reported at delivery
+  width (`blender3d.py pin-compare <out> 1280`); visibility is checked apart on a normal markers render.
+- **Turntable labels crossed the body** (a fixed side, then a side from the axis alone put CRT SCREEN over the screen)
+  → `SS3D.pin` `side: "auto"` + `axis` (an anchor on the turning axis) + `clear` (px the label keeps from the axis):
+  the label stays outside the body on its part's side and switches sides only while faded out near the axis;
+  `soften: 3` fades visibility over 7 frames instead of cutting. A loop gets no entrance animation (the seam).
+- **Hero stills** → `"quality": "hero"` (library/3d.json qualities): Cycles on Metal (Mac) or the CPU, never
+  CUDA/OptiX, 192 samples with adaptive sampling and OpenImageDenoise; EEVEE stays the default for motion.

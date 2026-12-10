@@ -1,0 +1,18 @@
+{
+  "out": "../out/t17_demo_labels",
+  "res": [1280, 720], "fps": 30, "frames": [1, 75], "engine": "eevee", "samples": 64, "contrast": "punchy",
+  "rig": "studio", "background": null, "floor": 0, "floor_color": "#0A211F",
+  "objects": [
+    {"name": "Agent", "type": "character", "character": "the-agent", "size": 2.2, "emotion": "neutral", "pose": "tray",
+     "keys": [[1, {"rot": [0, 0, -30]}], [75, {"rot": [0, 0, 8]}]], "ease": "Cruise"}
+  ],
+  "camera": {"fit": true, "azimuth": 28, "tilt": 10, "margin": 0.32, "dof": 4, "focus": "Agent",
+             "move": "reveal", "angle": 25, "amount": 0.2, "ease": "Whip", "start": 1, "frames": 60},
+  "anchors": [{"name": "dome_light", "object": "Agent", "point": "dome_light"},
+              {"name": "antenna", "object": "Agent", "point": "antenna_tip"},
+              {"name": "screen", "object": "Agent", "point": "screen"},
+              {"name": "vents", "object": "Agent", "point": "vents_head"},
+              {"name": "claw", "object": "Agent", "point": "claw_L"},
+              {"name": "pedestal", "object": "Agent", "point": "pedestal"}],
+  "passes": ["masks", "emit"]
+}

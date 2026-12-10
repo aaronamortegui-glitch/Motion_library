@@ -25,6 +25,10 @@
     {
      "kind": "transition",
      "name": "Gradient Wipe"
+    },
+    {
+     "kind": "transition",
+     "name": "Torn Paper"
     }
    ]
   },
@@ -106,6 +110,10 @@
     {
      "kind": "transition",
      "name": "Diamond Reveal"
+    },
+    {
+     "kind": "transition",
+     "name": "Shape Portal"
     }
    ]
   },
@@ -523,28 +531,31 @@
   },
   {
    "category": "Elements",
-   "name": "Palette grid",
-   "desc": "Flat palette plates and rounded cards cut on the beat: oversize word, one word per cut, bento grid, masonry wall, count-up drop.",
+   "name": "Edit devices",
+   "desc": "Cut-driven devices from studio reels: hold-and-swap fields, one-word sentence cards, a logo construction grid.",
    "members": [
     {
      "kind": "element",
-     "name": "bento"
+     "name": "swap_fields"
     },
     {
      "kind": "element",
-     "name": "oversize"
+     "name": "sentence_cards"
     },
     {
      "kind": "element",
-     "name": "word_cuts"
-    },
+     "name": "logo_grid"
+    }
+   ]
+  },
+  {
+   "category": "Elements",
+   "name": "Social cut",
+   "desc": "A finished film boxed into 9:16, 4:5 and 1:1 with captions, chapters and a progress bar.",
+   "members": [
     {
      "kind": "element",
-     "name": "masonry"
-    },
-    {
-     "kind": "element",
-     "name": "count_drop"
+     "name": "social_box"
     }
    ]
   },
@@ -1125,6 +1136,17 @@
    ]
   },
   {
+   "category": "Moves",
+   "name": "Infinite zoom",
+   "desc": "Scenes that zoom into each other and loop.",
+   "members": [
+    {
+     "kind": "move",
+     "name": "Infinite zoom chain"
+    }
+   ]
+  },
+  {
    "category": "Behaviours",
    "name": "Fill",
    "desc": "Bubbles, blob, voronoi cells and growth fill an area.",
@@ -1197,6 +1219,33 @@
     {
      "kind": "behavior",
      "name": "line_boil"
+    }
+   ]
+  },
+  {
+   "category": "Elements",
+   "name": "Palette grid",
+   "desc": "Flat palette plates and rounded cards cut on the beat: oversize word, one word per cut, bento grid, masonry wall, count-up drop.",
+   "members": [
+    {
+     "kind": "element",
+     "name": "bento"
+    },
+    {
+     "kind": "element",
+     "name": "oversize"
+    },
+    {
+     "kind": "element",
+     "name": "word_cuts"
+    },
+    {
+     "kind": "element",
+     "name": "masonry"
+    },
+    {
+     "kind": "element",
+     "name": "count_drop"
     }
    ]
   }

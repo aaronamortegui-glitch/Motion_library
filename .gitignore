@@ -148,3 +148,20 @@ bridge/*.log
 .claude/skills/motion-deck/assets/superside.css
 research/library_guide/_deck_reference.html
 ae/sound/_MCP_TEST_*
+
+# pace_check output next to a render
+_pace/
+
+# Freesound sounds downloaded on this machine (paths and credits; the files live in each project)
+library/freesound.local.json
+credits.json.part
+# production flow: key-beat frames saved by prerender_check (production.json itself is the record and is committed)
+media/*/review/
+media/*/production.json.lock
+media/*/production.json.tmp
+research/platforms/blender/out/
+research/platforms/cavalry/out/
+research/platforms/out/
+research/platforms/blender/fonts/
+research/platforms/blender/bridge/
+research/platforms/cavalry/thumbs_anim/

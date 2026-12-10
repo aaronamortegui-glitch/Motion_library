@@ -19,7 +19,7 @@ gallery first: many pieces on screen, few words.
 | | Made in code | 15 video templates (showreel, SaaS launch, morph UI, infinite zoom, kinetic type, storybook, timeline, data story, particles, shader hero, liquid wipe, logo reveal, install tutorial, pixel character, agent promo) + HyperFrames blocks restyled to our colours and fonts (`research/hyperframes/render_blocks.py`) | `research/video_prompts/`, `research/hyperframes/` | done |
 | | Sound | the sound kit: whoosh, swish, pop, tick, click, hit, riser, sub, chime, shimmer, type, glitch, each playable | `tools/sound/` | done |
 | Workflows | Techniques | 10 techniques, each with a moving example | `library/techniques.json`, `tools/technique_clips.py` | done |
-| | Apps | Figma (storyboard → AE, mark AI, QA), the agent (ask, refine and render, resize, check), the panel (create or modify, curves, prompt library), brands that learn and travel, connecting apps | panel + MCP | done (+ Blender: `research/platforms/blender/robot_scene.py`; a video as reference) · next: Flora and Krea generations (they spend credits: asked first) |
+| | Apps | Figma (storyboard → AE, mark AI, QA), the agent (ask, refine and render, resize, check, gates that hold: `tools/production_clip.py`), the panel (create or modify, curves, prompt library), brands that learn and travel, connecting apps | panel + MCP | done (+ Blender: `research/platforms/blender/robot_scene.py`; a video as reference) · next: Flora and Krea generations (they spend credits: asked first) |
 | Ask | Prompts | the most used orders, each with its reference and example | `library/prompts.json` | done |
 | | Glossary | 36 motion words with live demos | `library/glossary.json` | done |
 | | Use it | panel, agent chat, Claude Code | — | done |
@@ -29,6 +29,9 @@ gallery first: many pieces on screen, few words.
 - **Characters ready to animate** (`tools/character_kit.py`, MCP `add_character`, `lipsync`): a pixel character's layers
   exported from its file; drawn in Figma as editable pixel rectangles; built in After Effects with crisp pixels; its
   mouth keyed from a voice line (word timings or the voice's loudness; Rhubarb shapes A-H, X). No GPU, nothing to install.
+- **Vector characters, a zoom chain and screen replacement** (phase 7): the Characters section switches between The Agent
+  (pixel) and The Agent as a vector rig (`characters/the-agent/examples/vector.webm`, a live AE rig); the Kit shows the infinite zoom chain
+  (3D moves); Techniques shows screen replacement (cut from `media/phase7/screen_replace_demo.mp4`).
 
 ## Rules
 

@@ -21,13 +21,75 @@ Motion DNA is a Swiss army knife: never answer an open request with the same thi
    `read_brief` with the user's words (and `project_dir` when you work in a project). Without the MCP:
    `python tools/intake.py "<words>"` in the repo.
 2. Ask **only** the questions it returns, short and with their options, in the user's language (what it is for and
-   where it runs, what they already have, length, feel, the one line). Skip anything they already told you.
+   where it runs, what they already have, length, feel, the one line). Skip anything they already told you. A whole
+   piece adds a few more in the same message (phase 1 below).
 3. Propose **2-3 routes** in plain words (a template, a technique or a kit piece, each with a style and the character
    if one was asked for), say what each needs, and build the one they choose.
 4. Record it: `read_brief(project_dir=…, chose=[ids])`, so the next brief in that project offers something different.
 5. A **precise order** ("apply Land to the selected layers") comes back as `direct`: just do it.
 Characters live in `library/characters/<slug>/character.json`: paste its `traits` word for word into every brief or
 prompt, respect `never`, and use its emotions, poses and acts by name.
+
+## A whole piece: phases and gates
+For anything longer than a move or two (a spot, a reel, an explainer, a social ad), work in phases and stop at each
+**gate** for the user's OK. The steps above are phase 1 (run phase 0 before asking their questions); *Timing, notes
+and review* below holds in every phase, and CLAUDE.md's *Before every render* closes it.
+0. **Preflight, before any question.** Check what the piece needs and report it in **one list**: connected, missing,
+   and what each missing piece blocks. After Effects (`ae_status`, panel docked), Figma (the storyboard), Flora or Krea
+   (stills, cut-outs, footage), ElevenLabs (VO and music; Krea's `generate_audio` runs it too; sound effects come from
+   `add_sound`), a browser (to watch references). Deferred tools count as connected: load them with ToolSearch before
+   you call one missing. Go on with what works only if the user agrees. The only command to give the user is setup's
+   (`--mcp-user`, above); never hand them build scripts to run in place of a missing connector.
+1. **Brief, asked once.** The questions `read_brief` returns (purpose, assets, length, energy, the line) and, in the
+   same single message, only what a whole piece needs beyond them and is still unknown: fps and extra formats, whether
+   the copy is approved (client work: approved copy only, never invented or "improved"), the brand (`get_brand`; a new
+   client: CONTRIBUTING §10), 1-3 references, and what will be delivered. The route the user chooses is the pitch's base.
+2. **Pitch (gate).** The concept, a scene table (time · on-screen text · visual · VO) and the numbers: the profile from
+   `library/pace_norms.json` (real cuts/min, median shot, picture changes/min), the **sync lock by name** (grid, hit or
+   phrase), VO yes or no (and words/min), the one continuous device that carries the piece, what you take from each
+   reference, and the energy and tones with the style or brand that carry them (`suggest_mix`, `list_packs`). Up to 3
+   open questions. Nothing is built before the OK.
+3. **Sound, then the timing lock.** Music first (its measured drops win), then the VO, then a timing table (phrase →
+   time) that every cut and word reveal lands on. VO, beyond *Sound first* and *Pace from numbers* below: Spanish and
+   Portuguese run 10-15 % longer for the same message; a launch, explainer or manifesto VO covers 50-70 % of the runtime,
+   with 1.5-3 s gaps without voice for picture moments; words land on the word and a key word's picture changes 0.1-0.3 s before it is said (CONTRIBUTING §9 rule 16; `prerender_check` measures it); tighten pauses
+   over 0.6 s to about 0.45 s. After the cost is quoted (CLAUDE.md), two takes with different voices, one steady
+   direction tag per connected read; the user picks; check the transcript against the approved copy.
+4. **Storyboard (gate).** In Figma, in a new section, never over existing work: a header (idea, motion system, cast),
+   one frame per scene at the comp's size (1920×1080 for 16:9, so its coordinates carry into After Effects) showing the
+   real end pose with real copy, fonts and colours, and under it `SCENE 01 · 0:00.0-0:03.0 · NAME`, `VO` with times,
+   `VISUAL`, `MOTION`. Notes are **numbers, not adjectives**: background hex, font PostScript name, size, tracking and
+   colour, positions; for each animated property from → to, start, duration and token curve (`Arrive` on `Land`);
+   stagger, hold, and the transition into the next scene. Add a frame per extra format for the key scenes. Screenshot
+   it, fix alignment and overlaps, then show it to the user. After approval, a structural change in After Effects
+   updates the storyboard too.
+5. **Assets.** Quote USD before generating; versioned names, never overwrite; note source, model or author, prompt and
+   license for each. Anything not there yet is a `PLACEHOLDER · …` precomp (CLAUDE.md, editable by default).
+6. **Build.** One precomp per scene; the storyboard's pixels become fractions of the comp size (never fixed 1920/1080),
+   so `resize_comp` and new formats reflow. The hero acts fully (anticipation, settle, secondary motion); the rest stay
+   alive but quiet (a hold is never static, *Restraint*); the camera moves only when the story moves it. **Never drive
+   the whole frame with the music** (a kick-driven scale pump or snap reframes read as screen shake): beat-reactivity
+   belongs to elements (an accent, a counter, a type hit).
+7. **Mix.** `mix_audio` from data (*Timing* below), music shaped by the edit: quieter intro, full on the first drop.
+8. **Review (gate).** Scene comps on their own first, then the master: `render_frame` at each entrance, the peak of
+   each action and the frame before each cut; `check_layout`; after a preview render `pace_check` and `python
+   tools/motion_qa.py`. Tell the user what to preview (comp names, markers), two or three sentences per area changed.
+9. **Iterate.** Notes by scene and second, **one kind of change per round** (*Notes by scene and second* below); look
+   again, update the storyboard when the structure changed, and save each note as a brand rule (`add_brand_note`; from
+   the panel's Agent, end with `RULE:` lines instead).
+
+**The flow is enforced, not only written** (`tools/production.py`, state in `<project>/production.json`; a case lives in
+`media/<case>/`). Start it with `production_set(project, init={title, brand, profile})` and keep it current:
+`production_set(numbers=…)` with the pitch's numbers, `sync_lock` + `timing_table` after phase 3, `phase=…` as you move.
+After the user says OK at a gate, record it with `approve_phase(gate, by, said=<their words>)`; never call it on your own
+judgement (a gate they choose to skip: the same call with `waive=<their reason>`). While a project is active, `apply_*`,
+`add_*`, `move`, `resize_comp`, `mix_audio`, `render_comp` and `pace_check` answer with a *Production flow* warning when a
+gate is open, the lock is missing or a review round mixes kinds of change: read it to the user, nothing was blocked. In
+phase 9 open each round with `production_set(round="new", kind=…)` and file each note with `add_brand_note(project=…)`
+(or `production_set(note=…)` without a brand). Before calling a render done, `prerender_check(project, comp, comps,
+video | render=true, vo=<mix.json>)` runs CLAUDE.md's whole *Before every render* list and records it; explain what stays
+with `production_set(explain={id: why})`. `production_status` says where the piece stands; `python tools/production.py
+report <case>` is the record for the case study and `HANDOFF.md`.
 
 ## Repo pieces
 | File | What it is |
@@ -98,6 +160,8 @@ Animation Composer's asset packs (≈300 SFX, light leaks, grain, film burns, VH
 2. Pick by category (sfx: whoosh, ui, impact, glitch, slide, sparkle, cartoon, sci-fi, film, riser; overlays: light-leak, grain, film-burn, scratches, vhs, glitch, film-texture). Avoid `loud` SFX for UI sounds, or drop them 12 dB or more; trim `long` ones with `len`.
 3. In AE: `#include "ss_assets.jsx"` → `SSA.sfx(comp, name, t, gainDb, len)` and `SSA.overlay(comp, name, t, blend, opacity)` (blend defaults by family: light leaks/burns screen, grain/film overlay).
 
+4. **Freesound and credits:** `list_assets source=freesound query=…` (CC0 only; `license=by` adds CC-BY, credited for you) → `list_assets preview=<id>` for the user to listen → `add_asset name=freesound:<id>`. No key or offline: the local packs and the sounds downloaded before. The key lives in the OS keychain (`python tools/freesound.py key`, typed by the owner): never ask for it in chat. Every import (packs, Freesound, `import_media` with `credit={model, prompt}`, `add_sound`, `mix_audio`) lands in the project's `credits.json`; run MCP `credits` before delivery.
+
 ## MCP, markers, packs and classics
 - **Sound by default:** when an animation is final, `add_sound` gives it sound effects made in code (Tone.js kit in
   `tools/sound/`, `tools/sound_kit.py`): it reads the comp (cuts, big moves, pops, text, `sfx: <name>` markers) and
@@ -107,6 +171,10 @@ Animation Composer's asset packs (≈300 SFX, light leaks, grain, film burns, VH
   the tokens' ~8 % overshoot), `physics` (matter.js fall / drop_in / burst, baked to keys), `gl_transition` (73 shader
   wipes as luma mattes), `add_fx` (confetti, fireworks, sparks, scribble around a layer, flowfield, gradient, helix3d,
   drop3d), `record_screen` (OBS).
+- **3D:** `render_3d` (a scene JSON: objects, GLB models, a rig from `library/3d.json`, a token camera move, anchors)
+  renders in Blender in the background; `import_3d` brings it into AE with a null per anchor and the matched camera and
+  pins layers to anchors (`pins: [{layer, anchor, dx, dy, scale, mode, behind}]`); `add_model` puts a GLB in Advanced 3D with the
+  same camera moves. Keep labels as live text; check `pin_error_px` when the scene has markers.
 - If the `motion-dna` MCP server is available, use it: `list_presets` / `list_packs` / `list_assets` to choose, `apply_preset` (phase in|out|both, `marker_timing`) / `apply_pack` / `add_asset` to act, `import_media` to bring a file or an https URL (a Krea or Flora generation, a Figma export) into the comp (downloaded into a `generated` folder next to the project, placed at a time, scaled to cover), `render_frame` to look at the result (several times at once; the frames come back as images), `contact_sheet` to judge timing and easing of a whole animation in one grid, `compare_frame` to match a reference image (render | reference | difference), `apply_transition` to link two layers (one leaves as the other arrives), `matte` / `text_behind` for cut-outs and text behind a subject, `check_layout` before calling a build done (overlaps, safe area, size, contrast), `resize_comp` for social resizes (9:16, 1:1, 4:5 or WxH; keys kept, content reframed into the title-safe area, QA run on each), `versions` for one comp per row of data (languages, A/B, offers; texts, footage, colours), `animate_to_audio` to drive a property from the music or voice (level, hits, beats), `list_kit` to see every building block beyond presets with energy and tones, `solid_transition` for flat transitions over a cut or clip-to-clip moves (46 named looks), `add_element` for 27 self-sizing elements (titles, callouts, counters, timers, social, quotes, lists, chat, rating, cinematic titles, glass card, the logo end card…), `add_shape` for animated shapes and Shape-Elements families, `move` for 3D flips/hinges/orbits/fly-ins, `animate_text` for per-unit text animation and typewriters, `add_captions` for word-timed captions, `add_look` for backgrounds and finishing looks, `add_behavior` for behaviours (an algorithm apart from what it draws: bubbles, voronoi, flow, spring, rope, growth… into a shape, background, text matte, element box or transition; `line_boil` makes any layer hand-drawn), `keyframes` to re-time what is there (stagger, mirror an entrance into an exit, sequence, loop, bake, copy animation between layers) and `anchor_point` to move an anchor without moving the layer. `list_resources` lists outside resources (open-source scripts, CC0 VFX, sound effects, royalty-free music) with their license and when to use them; ask the user before downloading any of them. Never save the AE project unless asked.
 - The kit (`library/kit.json`, `library/transitions.json`; `list_kit`) is also browsable in the panel (*Agent › Library › Kit*), `docs/CATALOG.md` and `library/index.html`. Videos made for Motion DNA itself close on our logo: `add_element(kind="end_card")` (technique *Stroke build*; manual in Figma "Motion DNA — Logo & Library"). Keep the logo out of other previews.
 - Marker timing: `SSP.markerTiming(true)` before applying adds layer markers `SS in` / `SS out`; moving them retimes the animation (expression remap, the curve is kept). Off by default for scripted builds.
@@ -128,6 +196,18 @@ Animation Composer's asset packs (≈300 SFX, light leaks, grain, film burns, VH
   spoken phrase and returns the timing table; `audio_markers(layer=<music>, mode="beats", every=2)` gives the beat grid.
   Cuts, word reveals and hero moves land on those markers; `duck=<music>` lowers the music under the voice. Keep a voice
   near 2 to 2.5 words per second and start the first word around 1 s in.
+- **Pick one sync lock and name it in the pitch.** Grid (every shot a whole number of beats; `mode="bars"`), hit (cuts on
+  the strong hits; `mode="cuts"` gives them already 2 frames early: cut before the hit, never after) or phrase (cuts on the
+  voice-over). Put the big moments on the measured `mode="drops"`: generated music rarely drops where the prompt asked;
+  `python tools/audio_markers.py scan <tracks>` picks among candidates by numbers.
+- **Pace from numbers, not adjectives.** Before pitching, read the group that fits in `library/pace_norms.json` (a fast
+  brand reel: 45-75 real cuts/min, median shot 0.5-0.9 s, 120-190 picture changes/min; most reels have no voice-over;
+  a VO film runs 100-165 words/min). A dead hold (nothing moving for 1.5 s or more, the norm's definition) needs something moving inside it; `motion_qa`'s
+  3 s frozen-frame check is the hard floor. After a preview render,
+  `pace_check(video=…, profile=…)` scores it and draws the timeline; fix holds, pace or sync and check again.
+- **Mix last, from data.** `mix_audio(spec=<mix.json>)`: VO phrases, music ducked under them (-12 to -15 dB under dense
+  music), a 0.3-0.5 s music stop before one drop or before the logo, -14 LUFS for a VO film (-10/-11 for a music-only
+  reel), -1 dBTP. Read the "VO over music on speech" line: a median of 10 dB or more.
 - **End poses first.** Agree on the last frame of each scene (Figma storyboard, or `render_frame`) before animating
   the moves between them. Every final pose holds at least 1 s.
 - **Timing on the tokens.** Entrances Arrive or Sweep, exits Glide, micro-moves Tick or Blink, staggers 2 to 4 frames
@@ -139,6 +219,23 @@ Animation Composer's asset packs (≈300 SFX, light leaks, grain, film burns, VH
   `kind="selection"` drags a marquee open; `animate_text(font_swap=True)` swaps display faces per letter and settles on
   the brand font (After Effects 2025+). Two cursors with two names read as people working together; never leave a
   cursor parked on screen.
+
+## The 12 principles, in motion graphics
+Use them to decide how a thing moves and to turn a vague note into a change; the words to say them are in
+`library/glossary.json` (Easing, Movement, Principles).
+1. **Squash & stretch:** an impact deforms a few frames (105/95, volume kept); never on type or a client logo.
+2. **Anticipation:** a 3-5 % move against the main one first (`Wind-up`).
+3. **Staging:** one idea per frame; a frame that needs explaining fails.
+4. **Pose to pose:** the end poses first (*End poses first*), then the moves between them.
+5. **Follow-through & overlap:** parts stop at different times; overshoot (`Pop`) is follow-through for UI.
+6. **Slow in, slow out:** almost everything eased on the token curves: `Land` for entrances, `Settle` for exits,
+   `Launch` only for an exit that chains into the next entrance; `Flat` for opacity and micro-interactions.
+7. **Arcs:** things travel on curves, not on rails.
+8. **Secondary action:** a float, a ripple on a click, a settle; never louder than the hero.
+9. **Timing (weight):** timing tells weight before any effect does (*Weight*; durations in *Timing on the tokens*).
+10. **Exaggeration:** a little past real so it reads small, and stop before it turns theatrical.
+11. **Solid drawing:** one grid, margins, baselines and perspective across every scene and format.
+12. **Appeal** (*Restraint* in the glossary): simple and clear; cut any motion that does not serve the message.
 
 ## Typography
 Use `SSM.font("display" | "ui" | "ui_regular")`: returns Instrument Serif / Inter Tight when installed (files in `assets/fonts/`, OFL), otherwise Georgia / Arial. Never hard-code font names.

@@ -75,18 +75,18 @@ One click gives a whole comp an identity: each layer gets the preset of its role
 | <img src="../library/packs/tech.gif" width="260"><br>**Tech** · `medium`<br><sub>Data, AI, fintech, HUDs: decoding text, line draws and holographic flicker.</sub> | <img src="../library/packs/calm-modern.gif" width="260"><br>**Calm Modern** · `soft`<br><sub>Product and brand pieces: small travel, word-by-word text, quiet exits, no bounce.</sub> | <img src="../library/packs/editorial.gif" width="260"><br>**Editorial** · `medium`<br><sub>Brand systems, tech launches, type-led films: typing, snaps on the action, construction lines, clean ease-outs (Motion Style Map: Editorial).</sub> | <img src="../library/packs/storybook.gif" width="260"><br>**Storybook** · `soft`<br><sub>Warm product launches and character explainers: line-by-line rises, soft 3% overshoots, circular reveals (Motion Style Map: Warm editorial, Character).</sub> |
 | <img src="../library/packs/collage.gif" width="260"><br>**Collage** · `dynamic`<br><sub>Mixed media, cut-outs, archive and texture: whips through layers, hand-made boil on 3s, decoding type (Motion Style Map: Mixed media).</sub> | <img src="../library/packs/pop-grid.gif" width="260"><br>**Pop Grid** · `dynamic`<br><sub>Flat palette plates cut on the beat, rounded cards that shrink from and grow back to full frame, small drops with a nudge of overshoot; no blur, no glow (reference: pop-palette-grid).</sub> |   |   |
 
-## The kit (207 pieces in 53 families)
+## The kit (214 pieces in 56 families)
 
 Built by Claude on the open comp through the MCP server, on the same token curves. One row per family: a still of its first piece and every variant by name (ask for any of them in the chat; `list_kit` shows energy and tones). Moving previews: hover a card in `library/index.html` or open *Agent › Library › Kit* in the panel.
 
-### Solid transitions (34)
+### Solid transitions (36)
 
 | | Family | Variants (ask for them by name) |
 |---|---|---|
-| <img src="../library/gifs/kit-transition/clean-wipe_md.png" width="160"> | **Wipes**<br><sub>Colour layers sweep across the cut.</sub><br><sub>`solid_transition(look="Clean Wipe")`</sub> | `Clean Wipe` · `Diagonal Wipe` · `Vertical Drop` · `Soft Wipe` · `Gradient Wipe` |
+| <img src="../library/gifs/kit-transition/clean-wipe_md.png" width="160"> | **Wipes**<br><sub>Colour layers sweep across the cut.</sub><br><sub>`solid_transition(look="Clean Wipe")`</sub> | `Clean Wipe` · `Diagonal Wipe` · `Vertical Drop` · `Soft Wipe` · `Gradient Wipe` · `Torn Paper` |
 | <img src="../library/gifs/kit-transition/slanted-bars_md.png" width="160"> | **Bands**<br><sub>Bars, blinds, stacks and interleaved strips.</sub><br><sub>`solid_transition(look="Slanted Bars")`</sub> | `Slanted Bars` · `Bar Cascade` · `Venetian Blinds` · `Shutter` · `Color Stack` · `Stack Rise` · `Zipper` · `Comb` |
 | <img src="../library/gifs/kit-transition/center-split_md.png" width="160"> | **Splits**<br><sub>The frame opens from the middle.</sub><br><sub>`solid_transition(look="Center Split")`</sub> | `Center Split` · `Horizon Split` |
-| <img src="../library/gifs/kit-transition/iris-pop_md.png" width="160"> | **Iris and shapes**<br><sub>Circles, rings and diamonds grow from a point.</sub><br><sub>`solid_transition(look="Iris Pop")`</sub> | `Iris Pop` · `Ring Burst` · `Corner Burst` · `Rainbow Rise` · `Diamond Reveal` |
+| <img src="../library/gifs/kit-transition/iris-pop_md.png" width="160"> | **Iris and shapes**<br><sub>Circles, rings and diamonds grow from a point.</sub><br><sub>`solid_transition(look="Iris Pop")`</sub> | `Iris Pop` · `Ring Burst` · `Corner Burst` · `Rainbow Rise` · `Diamond Reveal` · `Shape Portal` |
 | <img src="../library/gifs/kit-transition/pixel-grid_md.png" width="160"> | **Grids and dots**<br><sub>Cells and dots fill the frame in an order.</sub><br><sub>`solid_transition(look="Pixel Grid")`</sub> | `Pixel Grid` · `Grid Scatter` · `Grid Bloom` · `Dot Matrix` |
 | <img src="../library/gifs/kit-transition/fan-sweep_md.png" width="160"> | **Fans**<br><sub>Pie slices sweep round a corner or the centre.</sub><br><sub>`solid_transition(look="Fan Sweep")`</sub> | `Fan Sweep` · `Corner Fan` |
 | <img src="../library/gifs/kit-transition/liquid-wipe_md.png" width="160"> | **Liquid and ink**<br><sub>Living wavy edges and ink blooms.</sub><br><sub>`solid_transition(look="Liquid Wipe")`</sub> | `Liquid Wipe` · `Liquid Rise` · `Ink Drop` · `Ink Corner` |
@@ -103,7 +103,7 @@ Built by Claude on the open comp through the MCP server, on the same token curve
 | <img src="../library/gifs/kit-transition/camera-shake_md.png" width="160"> | **Shake, slices and glitch**<br><sub>Camera shake, sliced frames and an RGB glitch.</sub><br><sub>`solid_transition(look="Camera Shake")`</sub> | `Camera Shake` · `Slice Cut` · `Glitch Cut` |
 | <img src="../library/gifs/kit-gltransition/heartwipe_md.png" width="160"> | **Shader wipes**<br><sub>Shapes, patterns and noise reveal the next shot (gl-transitions shaders as luma mattes; 73 in all with gl_transition).</sub><br><sub>`gl_transition(name="HeartWipe", outgoing="…", incoming="…")`</sub> | `HeartWipe` · `StarWipe` · `FlowerWipe` · `Pinwheel` · `ClockWipe` · `PolkaDotsCurtain` · `Crosshatch` · `WindowBlinds` · `RadialWipe` · `PerlinDissolve` · `DoomMelt` · `UndulatingBurnOut` |
 
-### Elements (35)
+### Elements (39)
 
 | | Family | Variants (ask for them by name) |
 |---|---|---|
@@ -117,6 +117,8 @@ Built by Claude on the open comp through the MCP server, on the same token curve
 | <img src="../library/gifs/kit-element/media_md.png" width="160"> | **Media slot**<br><sub>A rounded slot that fits an image or a clip.</sub><br><sub>`add_element(kind="media", …)`</sub> | `media` |
 | <img src="../library/gifs/kit-element/glass-card_md.png" width="160"> | **Glass card**<br><sub>A smoky frosted card over a moving background.</sub><br><sub>`add_element(kind="glass_card", text=…, sub=…)`</sub> | `glass_card` |
 | <img src="../library/gifs/kit-element/end-card_md.png" width="160"> | **Logo close**<br><sub>Our logo built stroke by stroke (Motion DNA videos only).</sub><br><sub>`add_element(kind="end_card", text="Motion DNA", sub=tagline, style="horizontal"?)`</sub> | `end_card` |
+| <img src="../library/gifs/kit-element/swap-fields_md.png" width="160"> | **Edit devices**<br><sub>Cut-driven devices from studio reels: hold-and-swap fields, one-word sentence cards, a logo construction grid.</sub><br><sub>`add_element(kind="swap_fields", text="DNA", times=<cuts of audio_markers>, fields=[…], flash=true)`</sub> | `swap_fields` · `sentence_cards` · `logo_grid` |
+| <img src="../library/gifs/kit-element/social-box_md.png" width="160"> | **Social cut**<br><sub>A finished film boxed into 9:16, 4:5 and 1:1 with captions, chapters and a progress bar.</sub><br><sub>`resize_comp(mode="boxed", sizes=["9:16", "4:5", "1:1"], words=[[s, e, "word"], …], marks=[[t, "LABEL"], …])`</sub> | `social_box` |
 | <img src="../library/gifs/kit-element/bento_md.png" width="160"> | **Palette grid**<br><sub>Flat palette plates and rounded cards cut on the beat: oversize word, one word per cut, bento grid, masonry wall, count-up drop.</sub><br><sub>`add_element(kind="bento", items=[layers…], palette=[…], out=4)`</sub> | `bento` · `oversize` · `word_cuts` · `masonry` · `count_drop` |
 
 ### Shapes (42)
@@ -158,7 +160,7 @@ Built by Claude on the open comp through the MCP server, on the same token curve
 | <img src="../library/gifs/kit-text/words-decode_md.png" width="160"> | **Typing**<br><sub>Decode, a typewriter with its cursor and a font swap.</sub><br><sub>`animate_text(unit="words", channels=["decode","fade"], mode="flicker")`</sub> | `Words Decode` · `Typewriter Cursor` · `Font Swap` |
 | <img src="../library/gifs/kit-text/captions_md.png" width="160"> | **Captions**<br><sub>Word-timed captions: highlight, karaoke, build, pop.</sub><br><sub>`add_captions(words_path=…, style="highlight")`</sub> | `Captions` |
 
-### Moves (25)
+### Moves (26)
 
 | | Family | Variants (ask for them by name) |
 |---|---|---|
@@ -167,6 +169,7 @@ Built by Claude on the open comp through the MCP server, on the same token curve
 | <img src="../library/gifs/kit-move/grow-edge_md.png" width="160"> | **Grow and squash**<br><sub>Grow from an edge, squash and stretch.</sub><br><sub>`move(move="grow_edge", layers=[…])`</sub> | `grow_edge` · `squash` |
 | <img src="../library/gifs/kit-spring/react-spring-default_md.png" width="160"> | **Springs and eases**<br><sub>Real springs, wobble, elastic and bounce from react-spring and anime.js, on any keyed move (apply_spring).</sub><br><sub>`apply_spring(name="react-spring default", layers=[…])`</sub> | `react-spring default` · `react-spring gentle` · `react-spring wobbly` · `react-spring stiff` · `react-spring slow` · `react-spring molasses` · `anime spring default` · `anime spring bounce 0 · 500 ms` · `anime spring bounce 0.25 · 600 ms` · `anime spring bounce 0.5 · 628 ms` · `anime spring bounce 0.7 · 800 ms` · `anime outBack` · `anime outElastic` · `anime outBounce` · `anime outExpo` · `anime inOutCirc` |
 | <img src="../library/gifs/kit-webfx/helix-3d_md.png" width="160"> | **3D scenes**<br><sub>Rendered 3D with alpha: the DNA helix or a product turntable (three.js), shapes that rain and pile up (Rapier).</sub><br><sub>`add_fx(kind="helix 3d", …)`</sub> | `helix 3d` · `drop 3d` |
+| <img src="../library/gifs/kit-move/infinite-zoom-chain_md.png" width="160"> | **Infinite zoom**<br><sub>Scenes that zoom into each other and loop.</sub><br><sub>`zoom_chain(comp="…", labels=["Idea", "Sketch", "Build", "Ship"])`</sub> | `Infinite zoom chain` |
 
 ### Behaviours (12)
 

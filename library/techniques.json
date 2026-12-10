@@ -92,6 +92,21 @@
    "image": "techniques/sound-pass.png"
   },
   {
+   "name": "Screen replacement",
+   "what": "A live comp pinned onto a screen inside footage (a phone, a laptop, a monitor, a billboard; shot or generated), in perspective, with the hands and heads that cross it kept in front and the glass's reflection kept on top. The corners come from a planar track re-found on the screen's colour every frame, so a hand over an edge does not drag it; the content stays an editable comp.",
+   "how": "MCP screen_replace (clip or layer; corners on frame 0 when the screen is not a flat green or blue). tools/screen_track.py tracks the corners (KLT + RANSAC homography, each edge re-fitted on the key; 0.42 px mean error on a known-answer clip); SSCR.screenPin in tools/ss_craft.jsx builds four editable corner nulls, a Corner Pin read from them with Bleed (edges pushed out at right angles), the plate keyed with Keylight inside the screen quad and laid over the content so blurred fingers blend with it (or a person matte file), and the reflection layer. Generate screens green or blue when you can.",
+   "ask": "Put this UI comp on the phone screen in the clip, hands in front.",
+   "image": "techniques/screen-replacement.png"
+  },
+  {
+   "name": "3D with live labels",
+   "what": "A 3D object or model in the shot (Blender render or a GLB in After Effects' Advanced 3D) with labels, dots and text that stay pinned to points on it as it turns and the camera moves. Labels stay live AE text, fade out when their part turns away and keep outside the body on a turntable; the floor shadow and the glow are their own editable layers. Pin precision measured on a 7 s turntable of The Agent (6 labels, 1,089 frames with the point in sight): 0.003 px mean, 0.006 px p95, 0.011 px max at 1280 px, and the Visible flag matches the render on all 1,260 label-frames; a per-part bounding-box anchor (MotionMaxxing X's way, offset calibrated on the first frame) drifts 6.45 px mean, 33.4 px p95, 99.6 px max and would show a label on a hidden part on 171 frames. Hero stills render in Cycles (quality hero: Metal or CPU, OpenImageDenoise).",
+   "how": "python tools/blender3d.py render scene.json (Blender in the background: look-dev rig, materials, token camera move, AgX look, beauty + floor shadow + emit + per-object mattes + anchors.json), then tools/ss_3d.jsx SS3D.importRender + SS3D.pin (2D nulls and the matched 3D camera; side auto + clear + soften for turntables). Measure with blender3d.py pin-compare and pin-visibility on markers renders (research/platforms/blender/tests/t19_turntable_pos.json). For a GLB without Blender: SS3D.model (Advanced 3D, same camera moves).",
+   "ask": "Render The Agent on a seamless 360 turntable in Blender and pin labels to its dome light, antenna, CRT screen, vents, claw hand and pedestal, fading out when a part turns away.",
+   "image": "techniques/3d-with-live-labels.png",
+   "tool": "render_3d"
+  },
+  {
    "name": "Palette strobe",
    "what": "Plate and type colours step through a fixed palette on a frame count (5 frames a colour), then land on the base colour: a brand open that shows the whole palette in a second.",
    "how": "SSE.oversize(comp, word, {palette: [base, …], hold: 5}) in tools/ss_elements.jsx (Hold frames and Strobe on its controller).",

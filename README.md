@@ -27,6 +27,10 @@ animate keeps a profile that **learns from each review**, and everything it make
 
 ## What's new
 
+- **3D with live labels (phase 8):** `render_3d` renders a scene in Blender in the background (look-dev rigs and materials from `library/3d.json`, a camera move on our token curves; beauty, depth and per-object mattes with alpha) and writes each anchor's screen position per frame; `import_3d` brings it into AE with a null per anchor and the matched 3D camera, and pins live text to the object (0.02 px mean error in rendered frames, hidden when it goes behind); `add_model` puts a GLB in AE's Advanced 3D with the same camera moves. Technique *3D with live labels*, `docs/examples/3d-live-labels.gif`.
+
+![3D with live labels](docs/examples/3d-live-labels.gif)
+
 - **Two external motion skill sets reviewed item by item (both MIT), rebuilt in our words and tokens:** Stageshow's UI-demo rules (story, framing, spacing, bento, leader lines) in `docs/LEARNINGS.md` §10, its cursor timing in `library/cursor_model.json`, and a motion checker for renders, `tools/motion_qa.py` (one-frame pops, frozen holds, loop seam, poster frame); from claude-animation-skills, four 9:16 templates (**t23** hop steps, **t24** map route, **t25** exploded view, **t26** a number riding a line's tip) and the reel rules; captions get `max_words` and never end on a small word; `snap.py --safe` draws the reel safe area. Every item and its fate: `library/external_skills.json`. Plus **t22**, a square pixel GIF where The Agent eats a repo.
 - **A brand sizzle grows the library (Pop palette grid):** from a frame-by-frame analysis of a personal-care brand sizzle (`library/references/pop-palette-grid.json`), six techniques built as kit pieces on our tokens: *Palette strobe* (`oversize`), *Frame to card grid* (`bento`), *Masonry scroll wall* (`masonry`), *Word per cut* (`word_cuts`), *Count-up product drop* (`count_drop`) and *Pattern repeat drift* (`add_look` `repeat`); three moves (`Card Expand`, `Card Shrink`, `Turntable`) and the style **Pop Grid**. Palette pieces take every brand colour (`palette`, or `brand`).
 - **From the MotionMaxxing review (MIT), rebuilt on our tokens:** a named collaborator cursor that clicks on arcs and a selection marquee (`add_element` `cursor`, `selection`), a per-letter font swap on one layer (`animate_text` `font_swap`), `audio_markers` (beat grid, hits, voice phrases with a timing table, music ducking; ffmpeg + numpy only), two glossary groups (*Principles*, *Interface & sound*) and five prompts, all playing in the library guide.
@@ -37,7 +41,15 @@ animate keeps a profile that **learns from each review**, and everything it make
   *Ask* (31 prompts, a 36-word glossary with live demos). Every piece plays an example from our own material.
 - **Characters that talk:** a pixel character from its file, drawn in Figma as editable pixel art (motion-adn ›
   11 · Characters), built in After Effects with crisp pixels (`add_character`) and lipsynced to any voice line
-  (`lipsync`: word timings to mouth shapes A-H). `python tools/character_kit.py`; no GPU, nothing to install.
+  (`lipsync`: word timings to mouth shapes A-H, fitted to the voice and scored). `python tools/character_kit.py`; no GPU, nothing to install.
+  The same Agent is also a live vector rig (`add_character style=vector`, `tools/ss_mascot.jsx`), drawn from the same
+  part list as the pixel sprite so it stays on model: move its null and it rolls on its base (the hubs turn by the
+  distance travelled, so it never skids: its QA measures 0 px), leans into the move and settles; poses, emotions and
+  visemes are the file's, the face only on its screen.
+- **Craft:** an infinite zoom chain built natively (`zoom_chain`: every scene an editable comp, a PORTAL guide inside
+  aims the dive, the last scene opens into the first so it loops) and screen replacement inside footage
+  (`screen_replace`: `tools/screen_track.py` tracks the corners in perspective, 0.42 px mean error on a known-answer
+  clip, `tools/test_screen_track.py`; a native occluder matte keeps hands in front). `tools/ss_craft.jsx`.
 - **Sound by default:** every finished animation gets its sound effects, made in code with
   [Tone.js](https://github.com/Tonejs/Tone.js), so they are ours to ship. `add_sound` reads the comp and gives each
   visible action its sound, few and exact: a whoosh on cuts and big moves, a swish, a pop, a soft tick for text, or what a
@@ -298,12 +310,17 @@ Open the repo (or a brand or project folder) in Claude Code and approve the `mot
 | Browse | `list_presets` · `list_packs` · `list_tags` · `suggest_mix` · `match_reference` · `list_brands` · `get_brand` · `list_assets` · `list_resources` (outside scripts, VFX, SFX and music, license checked) |
 | Act in After Effects | `apply_preset` · `apply_pack` · `apply_brand` (`existing` = modify / replace) · `apply_transition` · `add_asset` · `import_media` (a file or an https URL, e.g. a Krea/Flora generation: downloaded, imported, placed) · `remove_animation` |
 | Build what AC packs ship (by behavior, on our tokens) | `solid_transition` (46 named looks: solid/mask wipes, iris, fan, dots, liquid, ink, bubbles, shatter, flash, glitch, twirl, slices…) · `add_element` (29 self-sizing kinds: titles, callouts, counters, timers, social, quotes, lists, chat, rating, cinematic, glass card, collaborator cursor, selection marquee, our logo end card…) · `add_shape` (39 animated shapes, lines, impacts, fireworks, glitter…) · `move` (3D flip, hinge, orbit, fly…) · `animate_text` (per char/word/line, decode, mask, typewriter) · `add_captions` · `add_look` (backgrounds incl. plexus, blobs, mesh and frosted glass, tones, grain, letterbox, particles, long shadow, glitch) · `add_behavior` (9 behaviours by family, each drawn into shapes, backgrounds, text mattes, element boxes or transitions: bubbles, blob, voronoi, grow, flow, flock, spring, rope, and the hand-drawn `line_boil`) · `list_kit` |
-| Deliver | `resize_comp` (social resizes 9:16 · 1:1 · 4:5 or any WxH: every keyframe kept, content reframed inside the title-safe area, then the layout QA on each) · `versions` (one comp per row of data: texts, footage and colours swapped; language versions with right-to-left scripts, A/B and offer swaps; `sizes` resizes each) · `render_comp` |
+| Film as data | `build_film` (one JSON per film: timing on spoken words, beats and bars; positions as fractions of each format's content zone; copy and legal by region; brand colours and fonts by role. It lints offline, then builds one editable comp per format × region from the kit; a review note is a data edit, and the next build rebuilds only the elements whose data changed, keeping layers added by hand. Schema and example: `library/films/`) |
+| Deliver | `resize_comp` (social resizes 9:16 · 1:1 · 4:5 or any WxH: every keyframe kept, content reframed inside the title-safe area, then the layout QA on each) · `render_comp` · `versions` (one comp per row of data: texts, footage and colours swapped; language versions with right-to-left scripts, A/B and offer swaps; `sizes` resizes each) |
 | Open-source engines ([list](docs/OPEN_SOURCE.md)) | `add_sound` (sound effects made in code from what moves on screen, by default) · `apply_spring` (react-spring and anime.js springs and eases) · `physics` (matter.js: fall, drop_in, burst, baked to keys) · `gl_transition` (74 shader transitions as luma mattes) · `add_fx` (confetti, fireworks, sparks, scribble, flowfield, gradient, helix3d, drop3d) · `record_screen` (OBS) |
+| 3D | `render_3d` (Blender in the background: look-dev rig, materials, a token camera move; beauty, depth and per-object mattes with alpha, and `anchors.json`: each anchor's screen position per frame, depth, occlusion) · `import_3d` (the render into AE: 2D nulls per anchor, the matched 3D camera, mattes; `pins` puts layers on anchors, editable, hidden behind the object) · `add_model` (a GLB in AE's Advanced 3D, placed origin-true, with the same camera moves) |
 | Edit keyframes | `keyframes` (reverse, mirror_out, stagger, shift, to_playhead, sequence, distribute, loop, bake, stretch, copy_to) · `anchor_point` |
-| Run techniques | `matte` (a cut-out on the local GPU) · `text_behind` · `audio_markers` (beats, hits or the phrases of a voice-over as markers, the timing table, the music ducked under the voice) · `animate_to_audio` (a property follows the loudness, or punches on each hit or beat and settles back) |
+| Run techniques | `screen_replace` (a live comp pinned onto a screen inside footage: corners tracked in perspective, hands kept in front, the glass on top) · `zoom_chain` (scenes that zoom into each other natively and loop) · `matte` (a cut-out on the local GPU) · `text_behind` · `audio_markers` (beats, bars, drops, hits, the hit-locked cut list 2 frames early, or the phrases of a voice-over as markers, the timing table, the music ducked under the voice) · `mix_audio` (the soundtrack from one mix.json: VO phrases, ducking, bar repeats, music stops, SFX, mastered to a LUFS target under -1 dBTP, stems in the comp) · `animate_to_audio` (a property follows the loudness, or punches on each hit or beat and settles back) |
 | AI video marked in Figma | `flora_mark` (Figma layers named `AI · …` become placeholders marked for AI video; the mark lives in the layer, with the Flora label colour) · `flora_queue` (the marked layers of the comp). Nothing is sent to Flora from the marks yet |
-| Learn and check | `add_brand_note` · `ae_status` · `list_layers` · `render_frame` (one or several frames, back as images) · `contact_sheet` (a whole animation in one labelled grid) · `compare_frame` (render vs a reference image, with a difference map) · `check_layout` |
+| Credits and licenses | `credits` (the project's `credits.json`, written by every tool that brings outside material in: check the licenses against the use — NonCommercial in client work, unknown licenses, CC-BY with no author, footage in the AE project with no entry — and print the end credits; `add` for what was made elsewhere) · Freesound inside `list_assets source=freesound` / `add_asset name=freesound:<id>` (CC0 by default, key in the OS keychain: `python tools/freesound.py key`) |
+| Run a whole piece | `production_status` (phase, gates with who approved and their words, the brief's numbers, the sync lock, the review round) · `production_set` · `approve_phase` (only with the user's words) · `prerender_check` (CLAUDE.md's pre-render list as one command, recorded). While a production is active, the build, mix and render tools warn when a gate was skipped or a round mixes kinds of change; nothing is blocked |
+| Learn and check | `add_brand_note` (`project=`: also into the production's review round) · `ae_status` · `list_layers` · `render_frame` (`analyze`: content bounds, empty margins, black bars, coverage and elements cut by the frame edge, as numbers) · `check_layout` · `pace_check` (a render's cut rate, shot length, picture changes, dead holds, freezes, hit lock and loudness scored against 74 measured reels, `library/pace_norms.json`; `words` + `keys`: rule 16, each key word's picture leads the spoken word by 0.1-0.3 s) · `contact_sheet` (a whole animation in one labelled grid) · `compare_frame` (render vs a reference image, with a difference map) |
+| Project upkeep and handoff | `project_dump` (comps, layers, effects with matchNames, keyframe counts, expressions with their errors, footage, as JSON; `compare_to` diffs two dumps) · `fonts` (missing fonts, replace one font everywhere, keyframes included, with a report) · `project_tidy` (unused and duplicate footage, empty folders: dry run first) · `list_effects` (installed effects with matchNames, or `.ffx` presets on disk) · `apply_ffx` · `essential_graphics` (add properties to the Essential Graphics panel, export a MOGRT for Premiere) · `job_result` (an answer that came back after its timeout) |
 
 `resize_comp` on a Motion DNA comp: the 16:9 source and the 9:16, 1:1 and 4:5 it made in one call, every keyframe kept
 (rendered with `render_comp`, put side by side with `tools/resize_demo_sheet.py`):
@@ -322,6 +339,8 @@ LLM reads `library/INDEX.txt` and runs `.jsx` jobs with `bash tools/bridge.sh`.
 **Background resources for Claude** (not in the panel):
 - `library/resources.json` catalogs 180 outside scripts, expression libraries, VFX, sound effects and music. Each entry has its license checked, whether it needs credit, and whether it can live in the repo.
 - `python tools/fetch_free_assets.py` downloads the free CC0 packs (fire, smoke and explosion sequences, particles, SFX, jingles, music tracks) into `assets.free/`.
+- `tools/freesound.py` searches Freesound (CC0, or CC-BY with its credit; never NonCommercial), previews and downloads into the project; `python tools/freesound.py key` stores the owner's API key in the OS keychain. Without a key everything falls back to the local packs.
+- `tools/credits.py` keeps `credits.json` next to each project: `check` (licenses against the use, exit 1 on a conflict), `text` (end credits, Title · Author · Source · License), `add`, `list`.
 - `vendor/` holds small open-source code (json2, eKeys, aefunctions) with its licenses.
 - Behavior maps: [Animation Composer](docs/animation-composer-map.md) and [paid AE tools vs open source](docs/ae-tools-map.md).
 
@@ -418,15 +437,17 @@ movement uses the token curves (acceleration and deceleration, overshoot when th
 
 | Category | Ask for… | Tool |
 |---|---|---|
-| **Solid transitions** (34 looks; colour layers and masks, one controller) | `Clean Wipe`, `Diagonal Wipe`, `Vertical Drop`, `Color Stack`, `Stack Rise`, `Slanted Bars`, `Bar Cascade`, `Venetian Blinds`, `Shutter`, `Center Split`, `Horizon Split`, `Zipper`, `Comb`, `Iris Pop`, `Ring Burst`, `Diamond Reveal`, `Pixel Grid`, `Grid Scatter`, `Grid Bloom`, `Soft Wipe`, `Corner Burst`, `Rainbow Rise`, `Dot Matrix`, `Fan Sweep`, `Corner Fan`, `Gradient Wipe`, `Liquid Wipe`, `Liquid Rise`, `Ink Drop`, `Ink Corner`, `Bubble Wipe`, `Bubble Rise`, `Shatter`, `Shard Sweep` | `solid_transition` |
+| **Solid transitions** (36 looks; colour layers and masks, one controller) | `Clean Wipe`, `Diagonal Wipe`, `Vertical Drop`, `Color Stack`, `Stack Rise`, `Slanted Bars`, `Bar Cascade`, `Venetian Blinds`, `Shutter`, `Center Split`, `Horizon Split`, `Zipper`, `Comb`, `Iris Pop`, `Ring Burst`, `Diamond Reveal`, `Pixel Grid`, `Grid Scatter`, `Grid Bloom`, `Soft Wipe`, `Corner Burst`, `Rainbow Rise`, `Dot Matrix`, `Fan Sweep`, `Corner Fan`, `Gradient Wipe`, `Liquid Wipe`, `Liquid Rise`, `Ink Drop`, `Ink Corner`, `Bubble Wipe`, `Bubble Rise`, `Shatter`, `Shard Sweep`, `Shape Portal` (the next scene grows inside any shape or logo outline), `Torn Paper` (a ragged sheet on twos) | `solid_transition` |
 | **Clip transitions** (12; shot to shot) | `Zoom Through`, `Spin Through`, `Stretch Slide`, `Whip Slide`, `Vertical Whip`, `Flash Cut`, `Dip to Black`, `Camera Shake`, `Twirl Zoom`, `Slice Cut`, `Glitch Cut`, `Camera Roll` | `solid_transition` |
-| **Elements** (self-sizing graphics) | `label`, `lower_third`, `title`, `underline`, `highlight`, `callout`, `counter`, `timer`, `price_tag`, `handle`, `bubble`, `sticker`, `quote`, `list`, `progress`, `button`, `cursor`, `selection`, `kinetic`, `tiles`, `text_box`, `media`, `scale_title`, `cinematic`, `chat`, `rating`, `ring`, `glass_card`, `end_card` (our logo close) · **palette grid** `oversize` (palette strobe), `word_cuts`, `bento` (frame to card grid), `masonry`, `count_drop` | `add_element` |
+| **Elements** (self-sizing graphics) | `label`, `lower_third`, `title`, `underline`, `highlight`, `callout`, `counter`, `timer`, `price_tag`, `handle`, `bubble`, `sticker`, `quote`, `list`, `progress`, `button`, `cursor`, `selection`, `kinetic`, `tiles`, `text_box`, `media`, `scale_title`, `cinematic`, `chat`, `rating`, `ring`, `glass_card`, `end_card` (our logo close); edit devices fed with the cuts of `audio_markers`: `swap_fields` (hold-and-swap), `sentence_cards` (one word per shot), `logo_grid` (construction grid), `oversize`, `word_cuts`, `bento`, `masonry`, `count_drop` | `add_element` |
+| **Social cut** | `social_box`: a finished film boxed into 9:16 / 4:5 / 1:1 with karaoke captions, chapters, a progress bar and the safe zones | `resize_comp(mode="boxed")` |
 | **Shapes** (draw on, hold, leave) | `circle`, `ring`, `square`, `frame`, `triangle`, `diamond`, `pentagon`, `hexagon`, `star`, `sparkle`, `badge`, `heart`, `shield`, `cross`, `plus`, `check`, `line`, `wave`, `zigzag`, `arrow`, `curved_arrow`, `chevrons`, `brackets`, `spiral`, `infinity`, `brush`, `speed_lines`, `burst`, `impact`, `rings`, `loader`, `dots`, `pops`, `shape_row`, `fireworks`, `glitter`, `swoosh`, `confetti`, `blob` | `add_shape` |
 | **Backgrounds** (looping, brand colours) | `stripes`, `dots`, `grid`, `gradient`, `liquid`, `topo`, `network`, `blobs`, `mesh`, `glass`, `repeat` (a product or word tiled on a diagonal) | `add_look` |
 | **Behaviours** (the algorithm apart from what it draws; by family) | **fill** `bubbles` (metaballs that merge), `blob`, `voronoi` (cells, shards), `grow` (vines) · **swarm** `flow` (noise flow field), `flock` · **physics** `spring` (jelly box), `rope` (verlet) · **modifier** `line_boil` (hand-drawn tremble on 3s, any layer; the Collage style applies it). Targets: `shape`, `background`, `text` / `mask`, `box` (an element's box), `transition`, `layer` | `add_behavior` |
 | **Looks** (finishing layers) | `tritone`, `duotone`, `vignette`, `grain`, `scanlines`, `letterbox`, `dust`, `embers`, `snow`, `long_shadow`, `glitch` | `add_look` |
 | **Text engine** (per char, word or line) | `Chars Pop Rise`, `Words Decode`, `Lines Mask Rise`, `Chars 3D Flip`, `Chars Wiggly Scale`, `Words Tracking Blur`, `Chars Skew Slide`, `Words Colour Pop`, `Typewriter Cursor`, `Font Swap`, `Captions`; channels fade, rise, drop, slide, scale, rotate, 3D, skew, tracking, blur, decode, colour | `animate_text`, `add_captions` |
 | **Moves** (2D/3D entrances and exits) | `flip`, `hinge`, `orbit`, `fly`, `tumble`, `grow_edge`, `squash` | `move` |
+| **Infinite zoom** (scenes that zoom into each other and loop) | `Infinite zoom chain` | `zoom_chain` |
 | **Shader transitions** (12 here, 73 with `gl_transition`; gl-transitions shaders as luma mattes, clip to clip) | `HeartWipe`, `StarWipe`, `FlowerWipe`, `Pinwheel`, `ClockWipe`, `PolkaDotsCurtain`, `Crosshatch`, `WindowBlinds`, `RadialWipe`, `PerlinDissolve`, `DoomMelt`, `UndulatingBurnOut` | `gl_transition` |
 | **Springs and eases** (react-spring 10, anime.js 4; beyond the tokens' ~8 % overshoot) | `react-spring default`, `react-spring gentle`, `react-spring wobbly`, `react-spring stiff`, `react-spring slow`, `react-spring molasses`, `anime spring default`, `anime spring bounce 0 · 500 ms`, `anime spring bounce 0.25 · 600 ms`, `anime spring bounce 0.5 · 628 ms`, `anime spring bounce 0.7 · 800 ms`, `anime outBack`, `anime outElastic`, `anime outBounce`, `anime outExpo`, `anime inOutCirc` | `apply_spring` |
 | **Physics** (matter.js, baked to keys) | `fall`, `drop in`, `burst` | `physics` |
@@ -615,6 +636,28 @@ Renders go to `research/video_prompts/renders/` (git-ignored). `snap.py` checks 
 `fetch_sources.py` downloads the third-party prompts and remakes locally, and `compare.py` puts our render next to the
 remake of the same prompt, recoloured to our palette, to judge form and detail. What works, what does not yet (audio
 and beat maps, slow motion blur) and the next steps: [REPORT.md](research/video_prompts/REPORT.md).
+
+## Cavalry and Blender (beta)
+
+Motion DNA also works in **Cavalry** (2D motion graphics, free Starter licence) and **Blender** (3D, and 2D through a
+camera): the same presets with the exact token curves, 15 kit pieces (blur, wipes, iris, skew, line draw, text by
+letter or word, typewriter, loops, counter, bars transition), styles by role and Figma frames, each with a panel inside
+the app (Behaviors, Curves, Figma, like the After Effects panel) and a live link for Claude. It is a beta on the branch
+`platforms-beta`, kept apart from the After Effects plugin until it is approved.
+
+| | Cavalry | Blender |
+|---|---|---|
+| Install | `python research/platforms/cavalry/install.py` | `python research/platforms/blender/install.py` |
+| Open the panel | Window › Scripts › Motion DNA | 3D Viewport › **N** › Motion DNA |
+| Claude's live link | Canva's Cavalry MCP | `motion-dna-blender` MCP (the add-on listens while Blender is open) |
+| Figma | Claude prepares the frame in a folder; **Figma › Import frame › Animate by role** | the same |
+
+**The proof:** the same Figma frame and choreography rendered in After Effects, Cavalry and Blender match frame by frame (letters, blur, wipes, the "MOTION DNA" wordmark).
+
+Neither tool has a Figma link of its own, so Claude reads the frame, exports what needs pixels and writes a manifest
+with each layer's role; the panel rebuilds it in place with live text. Step by step for each tool, what each can and
+cannot do (techniques included) and troubleshooting:
+**[research/platforms/README.md](research/platforms/README.md)**.
 
 ## For contributors
 

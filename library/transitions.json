@@ -1093,6 +1093,53 @@
     "Surge",
     "Launch"
    ]
+  },
+  {
+   "name": "Shape Portal",
+   "type": "iris",
+   "options": {
+    "shape": true,
+    "edge": 4,
+    "ease_in": "Surge"
+   },
+   "dur": "Sweep",
+   "energy": [
+    3,
+    4
+   ],
+   "tones": [
+    "modern",
+    "bold",
+    "cinematic"
+   ],
+   "curves": [
+    "Surge"
+   ],
+   "use": "The next scene grows inside a shape (a logo outline, a product mark; default an arch) with a thin edge line, and owns the frame at the cut."
+  },
+  {
+   "name": "Torn Paper",
+   "type": "wipe",
+   "options": {
+    "torn": true,
+    "steps": 12,
+    "ease_in": "Surge"
+   },
+   "dur": "Glide",
+   "energy": [
+    3,
+    4
+   ],
+   "tones": [
+    "handmade",
+    "playful",
+    "editorial",
+    "retro"
+   ],
+   "curves": [
+    "Surge"
+   ],
+   "use": "A sheet with a ragged, white-fibred edge slides in over about a third of a second (Glide) on twos, the next scene printed on it."
   }
  ]
 }

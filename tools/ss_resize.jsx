@@ -10,7 +10,7 @@
 //        it fits (never above the source size) and gets its own "SS fit · <layer>" null that places it in the title-safe area
 //        (a 16:9 title stays legible in 9:16); groups that would overlap are stacked in reading order; fit — the whole layout is scaled as one block into the title-safe area, and a
 //        text that would still rest outside it gets its own fit null.
-// Usage: #include "ss_presets.jsx" then #include "ss_resize.jsx"
+// Usage: #include "ss_presets.jsx" then #include "ss_resize.jsx" (boxed captions: also #include "ss_text.jsx")
 //        SSRZ.resize(comp, ["9:16", "1:1", "4:5", "1200x628"], {})  ->  [{comp, name, w, h, scale, bg, content, texts, fixed}]
 // Options: mode (reflow | fit), safe (title-safe insets as fractions [top, right, bottom, left]; default per size, see SAFE),
 //          suffix (name part after the size)
@@ -260,8 +260,145 @@ var SSRZ = (function () {
         return { comp: c, name: c.name, w: nw, h: nh, mode: mode, scale: s, cover: cover, bg: bgs.length, content: tops.length, groups: groups, fixed: fixed, safe: safe };
     }
 
+    // ---------------------------------------------------------------- boxed social cut
+    // A finished film plays as a rounded "screen" (shadow, live comp) inside a branded 9:16 / 4:5 / 1:1 comp: karaoke
+    // captions above it (lit word by word from word times), a chapter label below it (from marks or the film's comp
+    // markers), a progress bar, inside the platform safe zones (9:16 keeps the top 14 % and bottom 20 % clear, other
+    // sizes 6 %). Caption and info zones are reserved first, the screen fills what is left. One controller null
+    // ("SC · boxed") holds BG, Text, Highlight, Radius. Options: words ([[start, end, "word"], ...] in film time), marks
+    // ([[t, "LABEL"], ...]), colors [bg, text, highlight], fonts {title, text}, captionSize, safeTop, safeBottom, glow.
+    function hex(h) { h = String(h).replace("#", ""); return [parseInt(h.substr(0, 2), 16) / 255, parseInt(h.substr(2, 2), 16) / 255, parseInt(h.substr(4, 2), 16) / 255]; }
+    function bfont(list) {
+        var bad = {}; try { var m = app.fonts.missingOrSubstitutedFonts; for (var j = 0; j < m.length; j++) bad[m[j].postScriptName] = 1; } catch (e) {}
+        for (var i = 0; i < list.length; i++) { var ok = false; try { ok = app.fonts.getFontsByPostScriptName(list[i]).length > 0; } catch (e2) {} if (ok && !bad[list[i]]) return list[i]; }
+        return "ArialMT";
+    }
+    function ctl(L, type, name, v) { var fx = L.property("ADBE Effect Parade").addProperty(type); fx.name = name; if (v !== undefined) fx.property(1).setValue(v); return fx; }
+    function roundRect(w, h, r) {   // a rounded rectangle Shape in layer pixels (top-left 0,0)
+        var k = r * 0.5523, s = new Shape();
+        s.vertices = [[r, 0], [w - r, 0], [w, r], [w, h - r], [w - r, h], [r, h], [0, h - r], [0, r]];
+        s.inTangents = [[-k, 0], [0, 0], [0, -k], [0, 0], [k, 0], [0, 0], [0, k], [0, 0]];
+        s.outTangents = [[0, 0], [k, 0], [0, 0], [0, k], [0, 0], [-k, 0], [0, 0], [0, -k]];
+        s.closed = true; return s;
+    }
+    function textLayer(c, str, fontPS, size, just) {
+        var L = c.layers.addText(str), p = L.property("ADBE Text Properties").property("ADBE Text Document"), d = p.value;
+        d.resetCharStyle(); d.font = fontPS; d.fontSize = size; d.applyFill = true; d.fillColor = [1, 1, 1]; d.applyStroke = false;
+        d.justification = just || ParagraphJustification.CENTER_JUSTIFY; d.leading = Math.round(size * 1.18); p.setValue(d);
+        return L;
+    }
+    function colorAnimator(L, name, colorExpr, amountExpr) {
+        var A = L.property("ADBE Text Properties").property("ADBE Text Animators").addProperty("ADBE Text Animator"); A.name = name;
+        A.property("ADBE Text Animator Properties").addProperty("ADBE Text Fill Color");
+        A = L.property("ADBE Text Properties").property("ADBE Text Animators").property(name);
+        A.property("ADBE Text Animator Properties").property("ADBE Text Fill Color").expression = colorExpr;
+        if (amountExpr) {
+            var sel = A.property("ADBE Text Selectors").addProperty("ADBE Text Expressible Selector");
+            sel = A.property("ADBE Text Selectors").property(1);
+            try { sel.property("ADBE Text Range Type2").setValue(3); } catch (e) {}   // based on words
+            sel.property("ADBE Text Expressible Amount").expression = amountExpr;
+        } else A.property("ADBE Text Selectors").addProperty("ADBE Text Selector");
+    }
+    function boxedOne(src, sz, o) {
+        var W = sz.w, H = sz.h, tall = H / W > 1.3, fps = src.frameRate;
+        var c = app.project.items.addComp(uniqueName(src.name + " \u00B7 " + sz.key + " boxed"), W, H, 1, src.duration, fps);
+        c.parentFolder = src.parentFolder;
+        var cols = o.colors || [], fo = o.fonts || {};
+        var K = c.layers.addNull(); K.name = "SC \u00B7 boxed"; K.enabled = false; K.label = 11;
+        ctl(K, "ADBE Color Control", "BG", hex(cols[0] || "#0A211F")); ctl(K, "ADBE Color Control", "Text", hex(cols[1] || "#F7F9F2"));
+        ctl(K, "ADBE Color Control", "Highlight", hex(cols[2] || "#D8FF85"));
+        var KN = 'thisComp.layer("SC \u00B7 boxed")';
+        var top = H * (o.safeTop === undefined ? (tall ? 0.14 : 0.06) : o.safeTop), bot = H * (1 - (o.safeBottom === undefined ? (tall ? 0.20 : 0.06) : o.safeBottom));
+        var side = W * 0.06, capSize = o.captionSize || Math.round(W * (tall ? 0.058 : 0.046)), lines = tall ? 2 : 1;
+        var hasWords = o.words && o.words.length;
+        var capZone = hasWords ? Math.round(capSize * 1.18 * lines + capSize * 0.7) : 0, infoZone = Math.round(capSize * 1.9);
+        var aw = W - 2 * side, ah = bot - top - capZone - infoZone, s = Math.min(aw / src.width, ah / src.height);
+        var sw = src.width * s, sh = src.height * s, cy = top + capZone + ah / 2, sx0 = W / 2 - sw / 2, sy0 = cy - sh / 2, sy1 = cy + sh / 2;
+        var radius = o.radius || Math.round(Math.min(sw, sh) * 0.045);
+        ctl(K, "ADBE Slider Control", "Radius", radius);
+        var BG = c.layers.addSolid([1, 1, 1], "BG", W, H, 1, c.duration);
+        BG.property("ADBE Effect Parade").addProperty("ADBE Fill").property("ADBE Fill-0002").expression = KN + '.effect("BG")("Color")';
+        var layers = [BG];
+        if (o.glow !== false) {   // a soft glow of the highlight colour behind the screen (a radial ramp in Add mode, never a blurred shape)
+            var G = c.layers.addSolid([0, 0, 0], "Glow", W, H, 1, c.duration), rp = G.property("ADBE Effect Parade").addProperty("ADBE Ramp");
+            rp = G.property("ADBE Effect Parade").property(1);
+            rp.property(1).setValue([W / 2, cy]); rp.property(3).setValue([W / 2, cy + Math.max(sw, sh) * 0.9]); rp.property(5).setValue(2);
+            rp.property(2).expression = KN + '.effect("Highlight")("Color")'; rp.property(4).setValue([0, 0, 0]);
+            G.blendingMode = BlendingMode.ADD; G.property("ADBE Transform Group").property("ADBE Opacity").setValue(16);
+            G.moveBefore(BG); layers.push(G);
+        }
+        // the screen: the film itself (live), cover-fitted, rounded, with a shadow
+        var S = c.layers.add(src); S.name = "Screen \u00B7 " + src.name;
+        S.property("ADBE Transform Group").property("ADBE Scale").setValue([s * 100, s * 100]); S.property("ADBE Transform Group").property("ADBE Position").setValue([W / 2, cy]);
+        var m = S.property("ADBE Mask Parade").addProperty("ADBE Mask Atom");
+        m.property("ADBE Mask Shape").expression = 'var r = ' + KN + '.effect("Radius")("Slider") / ' + s.toFixed(6) + ', w = ' + src.width + ', h = ' + src.height + ', k = r * 0.5523;\n' +
+            'createPath([[r, 0], [w - r, 0], [w, r], [w, h - r], [w - r, h], [r, h], [0, h - r], [0, r]],\n' +
+            '  [[-k, 0], [0, 0], [0, -k], [0, 0], [k, 0], [0, 0], [0, k], [0, 0]], [[0, 0], [k, 0], [0, 0], [0, k], [0, 0], [-k, 0], [0, 0], [0, -k]], true);';
+        var ds = S.property("ADBE Effect Parade").addProperty("ADBE Drop Shadow");
+        ds.property("ADBE Drop Shadow-0002").setValue(115); ds.property("ADBE Drop Shadow-0003").setValue(180);
+        ds.property("ADBE Drop Shadow-0004").setValue(Math.round(18 / s)); ds.property("ADBE Drop Shadow-0005").setValue(Math.round(60 / s));
+        layers.push(S);
+        // karaoke captions above the screen: the shared caption builder (SSTX.captions, tools/ss_text.jsx), lit word by
+        // word, two lines in tall frames before shrinking, growing upward from just above the screen
+        var capFont = bfont([].concat(fo.title || [], ["InterTight-Bold", "Arial-BoldMT"])), nCap = 0;
+        if (hasWords) {
+            if (typeof SSTX === "undefined") throw new Error("boxed captions need tools/ss_text.jsx (#include it before ss_resize.jsx)");
+            var ws = [];
+            for (var i = 0; i < o.words.length; i++) { var w = o.words[i]; if (w && w.length >= 3) ws.push({ s: Number(w[0]), e: Number(w[1]), w: String(w[2]) }); }
+            var made = SSTX.captions(c, ws, { style: "karaoke", size: capSize, font: capFont, position: [W / 2, sy0 - capSize * 0.45], width: aw,
+                lines: lines, anchor: "bottom", punct: true, pause: 0.45, maxWords: 6, maxChars: 99, lead: 0.12, enter: true, layers: true,
+                colorExpr: { text: KN + '.effect("Text")("Color")', accent: KN + '.effect("Highlight")("Color")' } });
+            for (var mc = 0; mc < made.length; mc++) { made[mc].name = made[mc].name.replace(/^CAP · /, "Caption "); layers.push(made[mc]); }
+            nCap = made.length;
+        }
+        // chapter label from marks (or the film's comp markers) under the screen, with a small bump on each change
+        var marks = o.marks || [];
+        if (!marks.length) for (var mi = 1; mi <= src.markerProperty.numKeys; mi++) marks.push([src.markerProperty.keyTime(mi), src.markerProperty.keyValue(mi).comment || ("Part " + mi)]);
+        if (marks.length) {
+            var mm = []; for (var q = 0; q < marks.length; q++) mm.push("[" + Number(marks[q][0]).toFixed(3) + ", " + '"' + String(marks[q][1]).toUpperCase().replace(/[\\"]/g, "") + '"' + "]");
+            var CH = textLayer(c, String(marks[0][1]).toUpperCase(), bfont([].concat(fo.text || [], ["InterTight-SemiBold", "InterTight-Bold", "Arial-BoldMT"])), Math.max(32, Math.round(capSize * 0.5)), ParagraphJustification.LEFT_JUSTIFY);
+            CH.name = "Chapter";
+            var td = CH.property("ADBE Text Properties").property("ADBE Text Document"), d2 = td.value; d2.tracking = 90; td.setValue(d2);
+            var MK = 'var m = [' + mm.join(", ") + '], k = 0; for (var i = 0; i < m.length; i++) if (time >= m[i][0]) k = i;\n';
+            td.expression = MK + 'm[k][1];';
+            colorAnimator(CH, "Base", KN + '.effect("Highlight")("Color")', null);
+            var CT = CH.property("ADBE Transform Group");
+            CT.property("ADBE Anchor Point").expression = 'var r = sourceRectAtTime(time, false); [r.left, r.top + r.height / 2];';
+            CT.property("ADBE Position").setValue([sx0, sy1 + infoZone * 0.4]);
+            CT.property("ADBE Scale").expression = MK + 'var d = time - m[k][0], b = d >= 0 && d < 0.3 ? 10 * Math.sin(d / 0.3 * Math.PI) : 0; [100 + b, 100 + b];';
+            layers.push(CH);
+        }
+        // progress bar: a track and the played part, under the screen
+        var B = c.layers.addShape(); B.name = "Progress";
+        B.property("ADBE Transform Group").property("ADBE Anchor Point").setValue([0, 0]); B.property("ADBE Transform Group").property("ADBE Position").setValue([0, 0]);
+        var bh = Math.max(4, Math.round(capSize * 0.12)), by = sy1 + infoZone * 0.82;
+        var parts = [["track", 'var w = ' + sw.toFixed(1) + '; [w, ' + bh + '];', 'var w = ' + sw.toFixed(1) + '; [' + sx0.toFixed(1) + ' + w / 2, ' + by.toFixed(1) + '];', "Text", 25],
+                     ["played", 'var w = ' + sw.toFixed(1) + ' * Math.min(time / thisComp.duration, 1); [w, ' + bh + '];', 'var w = ' + sw.toFixed(1) + ' * Math.min(time / thisComp.duration, 1); [' + sx0.toFixed(1) + ' + w / 2, ' + by.toFixed(1) + '];', "Highlight", 100]];
+        for (var pi = 0; pi < parts.length; pi++) {
+            var g = B.property("ADBE Root Vectors Group").addProperty("ADBE Vector Group"); g.name = parts[pi][0];
+            var rc = g.property("ADBE Vectors Group").addProperty("ADBE Vector Shape - Rect");
+            rc.property("ADBE Vector Rect Size").expression = parts[pi][1]; rc.property("ADBE Vector Rect Position").expression = parts[pi][2]; rc.property("ADBE Vector Rect Roundness").setValue(bh);
+            var fl = g.property("ADBE Vectors Group").addProperty("ADBE Vector Graphic - Fill");
+            fl.property("ADBE Vector Fill Color").expression = KN + '.effect("' + parts[pi][3] + '")("Color")'; fl.property("ADBE Vector Fill Opacity").setValue(parts[pi][4]);
+        }
+        layers.push(B);
+        BG.moveToEnd(); K.moveToBeginning();
+        return { comp: c, name: c.name, w: W, h: H, screen: [Math.round(sw), Math.round(sh)], captions: nCap, chapters: marks.length, safe: [Math.round(top), Math.round(bot)] };
+    }
+
     return {
         PRESETS: PRESETS, SAFE: SAFE,
+        boxed: function (src, sizes, o) {
+            o = o || {};
+            if (!(src instanceof CompItem)) throw new Error("Not a comp");
+            var list = sizes && sizes.length ? sizes : ["9:16", "4:5", "1:1"], out = [];
+            for (var i = 0; i < list.length; i++) out.push(boxedOne(src, parse(list[i]), o));
+            return out;
+        },
+        describeBoxed: function (r) {
+            return r.name + " (" + r.w + "x" + r.h + ", boxed): screen " + r.screen[0] + "x" + r.screen[1] + ", " + r.captions + " caption phrase(s), " +
+                r.chapters + " chapter mark(s), safe zone y " + r.safe[0] + "-" + r.safe[1];
+        },
         resize: function (src, sizes, o) {
             o = o || {};
             if (!(src instanceof CompItem)) throw new Error("Not a comp");

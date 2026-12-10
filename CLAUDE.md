@@ -51,6 +51,11 @@ Install everything, library included — the panel reads the library from the re
 - **Open-source sources only with permissive licenses** (MIT, BSD, Apache-2.0, CC0) and with the exact version and license recorded next to the data (see `library/css_presets.json`). If a project changed license, use the last permissive release and say so.
 - **Real people** appear only with their consent; check likeness with `tools/face_check.py` before spending on video. Brands, prices and names on screen are fictional.
 - **Every clip with a real person gets the face refinement pass** before it goes into an edit: `python tools/faceswap_refine.py media/faceswap/jobs.json` (MiniMax H3 head inpainting with the real photo; wardrobe, background and camera stay). Add a job per new clip, then run `face_check.py` on the result. Generated video drifts from the real face; this pass is not optional.
+- **Our look in every example.** Every example, preview, demo or sample (kit pieces, techniques, guide entries, test
+  films, 3D) uses Motion DNA's own graphic line: tokens, fonts and colours from `tokens/` and the brand profile. When a
+  character applies, it is our robot, The Agent, built exactly from `library/characters/the-agent/character.json`
+  (check it against its sheet). Ideas taken from other kits are rebuilt in our look; never carry over their styling,
+  mascots or sample content.
 - **Editable by default.** What you make for After Effects is built from native, editable layers (text, shapes,
   solids, precomps, 3D layers and a camera, keyframes on the library's curves), never delivered as one rendered MP4,
   unless the user asks for a render or a piece cannot be built in AE (shaders, particles, physics: render only that
@@ -65,19 +70,26 @@ Install everything, library included — the panel reads the library from the re
 
 ## Before every render (video edits)
 Every item below cost a review round once; check them all, then render (details: CONTRIBUTING §9, rules 16-24).
+One command runs items 1-4 and records each result in the piece's `production.json`: MCP `prerender_check` (or
+`python tools/production.py check <case> --ae --comp "<comp>" --video <render> --vo <mix.json>`); SKIP means it could not
+run, never that it passed. The pitch, storyboard and review gates are recorded there too (`approve_phase`, the user's
+words only); the build, mix and render tools warn when one was skipped.
 1. `tools/qa_hidden.jsx` (`QA_HIDDEN("<comp>")` via `run_jsx`): no overlay under an opaque full-frame plate, no
    footage that ends before its layer (the plate "goes dark"), no disabled or zero-opacity overlay left by mistake.
    Explain each remaining line (e.g. a word behind a cut-out is meant to be covered).
 2. `check_layout` on the edit and every scene comp: fix every warning or say why it stays.
 3. `render_frame` the key beats and **look** at them: supers, UI blocks, callouts, overlays that cross a cut.
    After the render, `python tools/motion_qa.py <render> [--loop]`: no one-frame pops, no frozen hold over 3 s, a loop
-   that closes; it also proposes the poster frame.
+   that closes; it also proposes the poster frame. Then `pace_check` (MCP, or `python tools/pace_check.py <render>
+   --profile <kind>`): pace, dead holds, freezes and sync against the measured reels; explain every number out of range.
 4. Measure each voice line (ebur128) and level them to within ~1.5 LU; then normalise the master (~−14 LUFS) and run
-   `blackdetect -vf blackdetect=d=0.04` on the result (one black frame counts).
+   `blackdetect -vf blackdetect=d=0.04` on the result (one black frame counts; at 30 fps a frame is 0.033 s, so
+   `prerender_check` holds the window under one frame).
 7. Composition: each frame's content is one stack centred in the band between the top label and the subtitles,
    with fixed gaps; connector lines only in the gutters, 40 px clear of every element; backgrounds (grid, glows)
    full-frame under a moving camera layer, never inside it (LEARNINGS §5, *Composition and connector lines*).
 6. Nested comps run on their own clock: when a cursor drives something inside a panel comp, key it on the nested time.
+7. Outside material: MCP `credits` (check) is clean (no NonCommercial in client work, no unknown license, no footage without an entry) and its end credits are in the deliverable when a license requires them.
 5. New problem found in review? Add it to `docs/LEARNINGS.md` (symptom → cause → fix) and, if it is a rule, here too.
 
 ## Where things go
@@ -92,8 +104,10 @@ Every item below cost a review round once; check them all, then render (details:
 | A new MCP tool | `tools/mcp/ss_motion_mcp.py` (`TOOLS_DEF`), documented in README |
 | A new curve or duration | `tokens/superside_motion_tokens.json` (bezier + AE influence/speed) |
 | A test video / case study | `media/<case>/` (specs + final assets), `docs/case-studies/<case>.md` (from `_TEMPLATE.md`), GIFs in `docs/examples/`, a section at the end of `README.md` |
-| A handoff of a video project (so someone else, or Claude, can resume) | `tools/collect_project.jsx` into a git-ignored `media/<case>/handoff_<v>/` with `HANDOFF.md` (context, build chain, QA, pitfalls) and a `CLAUDE.md` pointing to it |
+| A film driven by data (copy, legal, timing on words and bars, every format and region) | a film JSON (`library/films/film.schema.json`; example `library/films/example_launch.json`; a project's own in `media/<case>/film.json`), checked with `python tools/film.py check` and built with MCP `build_film`; a review note is a data edit there and a rebuild |
+| A handoff of a video project (so someone else, or Claude, can resume) | `tools/collect_project.jsx` into a git-ignored `media/<case>/handoff_<v>/` with `HANDOFF.md` (context, build chain, QA, pitfalls; `python tools/production.py report <case>` is its gates, rounds and QA record) and a `CLAUDE.md` pointing to it |
 | A reference analysis | `library/references/<slug>.json`, then CONTRIBUTING §8 (match, create the gaps, add a style) |
+| Outside material in a project (a sound, a stock clip, a generation, a VO made elsewhere) | the project's `credits.json` (written by `add_asset`, `import_media` with `credit`, `add_sound`, `mix_audio`…; by hand with MCP `credits` action `add`); run `credits` check before delivery |
 | A review note while working for a brand | the brand's own folder (`library/brands.local/<slug>/` or the folder it was created in, never the repo) via `tools/brand.py note` or MCP `add_brand_note` (CONTRIBUTING §10) |
 | Tags for a new preset, curve or technique | `tools/tag_library.py` → `python tools/tag_library.py` (writes `library/tags.json`) |
 | Something you learned | `docs/LEARNINGS.md`, in the matching section, as *symptom → cause → fix* |

@@ -181,7 +181,10 @@ These came out of reviewing the Motion DNA promo; `tools/check_layout.jsx` check
     solid colour, one technique per beat.
 
 16. **Supers land on the word.** Each word of a spoken super enters when it is said (whisper word times), big
-    (150 px+), one or two lines, stacked bottom-left; never a full sentence typed in at once.
+    (150 px+), one or two lines, stacked bottom-left; never a full sentence typed in at once. **Key words lead:** the
+    picture a key word belongs to changes 0.1-0.3 s before the word is said (MotionMaxxing's timing; adopted 2026-12-10).
+    `prerender_check` measures it when the production has the VO's word times and its key words
+    (`production_set(keyword_lead={words, keys})`; `pace_check --words --keys` on its own); a piece without voice skips it.
 17. **Text that explains a UI is a block, not a caption:** kicker 32 px, a two-line headline 86-136 px, a two-line sub
     40-44 px, left-aligned in its own column, entering with energy (`Words Slam`); move the UI aside to make the room.
 18. **Plates must outlast their layer.** Check `startTime + duration × stretch ≥ outPoint` for every footage layer,
@@ -217,8 +220,26 @@ live in `library/brands.local/<slug>/` (git-ignored) or in a folder the user cho
    or `add_brand_note`. One instruction anyone can follow without the context, plus why. A note that is true for every
    brand also goes into §9 (and `tools/check_layout.jsx` when it can be checked). In the panel's Agent, review notes come
    back as proposals (`RULE: category | rule | why`) and the user picks brand, project or general.
+   Inside a production (`<project>/production.json`, `tools/production.py`), pass the project (`add_brand_note(project=
+   <case or folder>)`, `python tools/production.py note <case> "…" --brand <slug>`): the rule also lands in the open
+   review round, which keeps **one kind of change per round** (the rule categories are the round kinds) and warns when a
+   note of another kind arrives. The round's notes, the gates' OKs and the pre-render checklist go into the case study and
+   `HANDOFF.md` with `python tools/production.py report <case>`.
 4. Add the project to its `projects` list, and re-run `python tools/build_library_html.py` so `INDEX.txt` lists it.
 Brands are independent: never copy one brand's rules into another without being asked.
+
+**A client with no brand kit at hand** (recipe from MotionMaxxing X, 2026-11-03):
+- Get the files a past project was briefed with (logos, guideline decks, the original video, legal documents) and its
+  past deliveries through your studio's own tools; the connector steps are a local note,
+  `library/brands.local/_studio_client_recipe.md`, kept out of the repo. Ask once, then download them into the brand's
+  folder as soon as you get the links: signed links expire.
+- Sample the colours from the logo files and from frames of the client's past videos, and note where each hex came from
+  in the profile. The typeface is usually in no file: say so, and put a stand-in in `identity.fonts` labelled as one
+  (a rule: "stand-in for <the real face> until it is installed"), approved by the user. Never substitute silently.
+- A past project's brief is a ready test brief: its copy is approved client copy, and its feedback thread is real
+  client feedback: save each note as a rule before round 1.
+- Read the legal file for **every region**: regional lines differ in more than a phone number. Keep the legal line as
+  one text layer, so a regional version is a duplicate comp with that layer swapped.
 
 ## 11. Feed the plugin: the route for every new piece
 
@@ -278,6 +299,12 @@ and why (`docs/animation-composer-map.md` or the behaviour's `avoid`).
 ### Step 5 · Expose it to Claude
 Add it to the MCP tool that builds it (`tools/mcp/ss_motion_mcp.py`: the enum and the description in `TOOLS_DEF`) and a call
 in `tools/test_mcp.py`. A new tool goes in `TOOLS_DEF` and the README tools table.
+
+**Films pick it up by themselves.** A film JSON (`build_film`) reads the kit's names from `library/kit.json` and
+`library/transitions.json`, so a new element, shape, transition or look is usable in films as soon as it is registered.
+Only a new *kind of thing* a film places (beyond bg, text, element, shape, transition, look, media, captions, audio)
+becomes a new film element type: a builder in `B` of `tools/ss_film.jsx`, its case in `resolve_element` of
+`tools/film.py`, the type in `library/films/film.schema.json`, and a known-answer case in `tools/test_film.py`.
 
 ### Step 6 · Preview it
 `NAMES="<name>" python tools/kit_gifs.py all` builds its preview comp through the same MCP call, renders it and writes

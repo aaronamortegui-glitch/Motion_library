@@ -143,6 +143,8 @@ TECH = {
     "Word per cut": ([3, 4], ["bold", "playful", "colorful"], ["palette"]),
     "Count-up product drop": ([3, 4], ["playful", "bold", "colorful"], ["product cut-out"]),
     "Pattern repeat drift": ([2, 3], ["playful", "colorful", "bold"], []),
+    "Screen replacement": ([2, 4], ["technical", "modern", "cinematic"], ["footage", "tracks"]),
+    "3D with live labels": ([2, 4], ["technical", "modern", "cinematic"], ["a 3D model (GLB) or Blender"]),
 }
 
 CHANNELS = [("opacity", r"fade|opacity"), ("position", r"position"), ("scale", r"scale|zoom|squash"), ("rotation", r"rotat|spin"),

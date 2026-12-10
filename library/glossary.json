@@ -55,7 +55,8 @@
       {"term": "Staging", "means": "One idea per frame, so the eye knows where to look.", "say": "Stage it: only the price comes forward, dim the rest.", "demo": "staging"},
       {"term": "Pose to pose", "means": "Design the end frames first, then the moves between them.", "say": "Show me the end pose of each scene before you animate.", "demo": "pose"},
       {"term": "Exaggeration", "means": "Push the key move a little past real so it reads small, and stop before it turns theatrical.", "say": "Push the pop a bit more, then settle.", "demo": "exaggerate"},
-      {"term": "Weight", "means": "Timing tells how heavy a thing is: light things move fast and land soft, heavy ones take longer and settle.", "say": "Make the card feel heavier: slower in, firmer landing.", "demo": "weight"}
+      {"term": "Weight", "means": "Timing tells how heavy a thing is: light things move fast and land soft, heavy ones take longer and settle.", "say": "Make the card feel heavier: slower in, firmer landing.", "demo": "weight"},
+      {"term": "Solid drawing", "means": "One grid, the same margins, baselines and perspective in every scene and format, so it reads as one system.", "say": "Put every scene on the same grid and baseline.", "demo": "solid"}
     ]},
     {"name": "Interface & sound", "photo": "packs/stills/tech.jpg", "terms": [
       {"term": "Font swap", "means": "Letters flick through display faces and settle on the brand font, one after another.", "say": "Swap fonts on the wordmark, then let it settle left to right.", "demo": "fontswap"},

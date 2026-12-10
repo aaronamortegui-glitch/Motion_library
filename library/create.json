@@ -130,6 +130,14 @@
    "order": "Make a Storybook explainer piece in the open comp from the video-templates skill, template t06_storybook_explainer, rebuilt as editable After Effects layers (text, shapes, precomps, keyframes on our curves); render only what After Effects cannot build, with alpha. Use the comp's text and images and the project brief. Any picture you do not have becomes a 'PLACEHOLDER · <what goes here>' precomp at its final size that I can replace later."
   },
   {
+   "name": "The Agent rolls and talks",
+   "sub": "Character · vector rig",
+   "desc": "The same character as a live vector rig in After Effects, drawn from its file: it rolls on its base without skidding, leans into the move, gestures, changes mood and lipsyncs on its screen.",
+   "thumb": "library/characters/the-agent/examples/vector.jpg",
+   "img": "library/characters/the-agent/examples/vector.webm",
+   "order": "Add The Agent as a vector rig to the open comp: it rolls in, waves and says the voice line I give you (MCP add_character slug=the-agent style=vector, perform, audio). If I have not given you the line or an audio file, ask me for it first."
+  },
+  {
    "name": "Showreel on the beat",
    "sub": "Made in code · 16:9",
    "desc": "Make a {duration}s motion-design showreel at {bpm} BPM: 6-7 scenes, each one formal idea (bars sweeping, a breathing dot grid, a kinetic word swap, one shape morphing, a particle burst settling into a ring, a chart drawi…",
@@ -331,6 +339,7 @@
   }
  ],
  "technique_clips": [
+  "3d-with-live-labels",
   "count-up-product-drop",
   "cut-on-the-voice",
   "frame-to-card-grid",
@@ -341,6 +350,7 @@
   "palette-strobe",
   "pattern-repeat-drift",
   "roto-breakdown",
+  "screen-replacement",
   "shape-wipe-transitions",
   "sound-pass",
   "speed-ramps",

@@ -17,9 +17,14 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import ss_ae_ops  # noqa: E402  project-level AE operations (KumoAE / MotionMaxxing ideas)
+import ss_production  # noqa: E402  production flow: gates, rounds, pre-render checklist (tools/production.py)
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 TOOLS = ROOT / "tools"
-INBOX, OUTBOX = ROOT / "bridge" / "inbox", ROOT / "bridge" / "outbox"
+BRIDGE = pathlib.Path(os.environ["MDNA_BRIDGE"]) if os.environ.get("MDNA_BRIDGE") else ROOT / "bridge"   # a worktree: point at the clone AE polls
+INBOX, OUTBOX = BRIDGE / "inbox", BRIDGE / "outbox"
 IS_MAC = sys.platform == "darwin"
 AE_YEAR = re.compile(r"Adobe After Effects (20\d\d)")
 
@@ -103,6 +108,8 @@ def ensure_bridge():
         marker.unlink(missing_ok=True)
         raise RuntimeError("After Effects is not running. Open it (with the Motion DNA panel docked the bridge starts by itself).")
     if not marker.exists():
+        if os.environ.get("MDNA_BRIDGE"):   # this clone's bridge would watch its own folder, not MDNA_BRIDGE
+            raise RuntimeError(f"No bridge answers in {BRIDGE}: dock the Motion DNA panel in After Effects (it serves that clone's bridge)")
         start_bridge_script((TOOLS / "ss_bridge.jsx").as_posix())
         for _ in range(60):
             if marker.exists():
@@ -179,8 +186,12 @@ def run_jsx(body, timeout=180, includes=("ss_presets.jsx", "ss_assets.jsx")):
     INBOX.mkdir(parents=True, exist_ok=True)
     name = f"{time.time_ns()}_mcp"
     job = TOOLS / f"_mcp_{name}.jsx"
+    started = OUTBOX / f"{name}.started"   # the job's first act: tells a timed-out job that AE began from one it never ran
+    late = False
     head = "".join(f'#include "{i}"\n' for i in includes)
-    job.write_text(head + "(function () {\n" + body + "\n})();\n", encoding="utf-8")
+    job.write_text(head + f'try {{ var mdnaS = new File({json.dumps(started.as_posix())}); mdnaS.open("w"); mdnaS.close(); }} catch (mdnaE) {{}}\n'
+                   "(function () {\n" + body + "\n})();\n", encoding="utf-8")
+    stub = INBOX / f"{name}.jsx"
     try:
         part = INBOX / f"{name}.part"   # renamed into place: the bridge only picks up whole .jsx requests
         part.write_text(f'$.evalFile(new File("{job.as_posix()}"));\n', encoding="utf-8")
@@ -188,13 +199,27 @@ def run_jsx(body, timeout=180, includes=("ss_presets.jsx", "ss_assets.jsx")):
         out = OUTBOX / f"{name}.txt"
         if not wait_answer(out, timeout):
             ANSWERED["at"] = 0.0   # check the process again next time
+            if started.exists():   # AE is running it: keep it, job_result reads the answer when it comes
+                late = True
+                (OUTBOX / f"{name}.late").write_text(time.strftime("%Y-%m-%d %H:%M:%S"), encoding="utf-8")
+                what = (f"AE started the job and is still running it (job_id {name}): read its answer later with "
+                        "job_result; do not send the same change again before that, or it is applied twice.")
+            else:   # never started: take it off the queue so it cannot run later (a retry would apply it twice)
+                stub.unlink(missing_ok=True)
+                time.sleep(0.5)   # AE may have picked it up between the check and the removal
+                late = started.exists() or out.exists()
+                what = ("AE picked the job up as it timed out (job_id " + name + "): read its answer later with job_result; do not "
+                        "send the same change again before that." if late else
+                        "The job never started and was taken off the queue: nothing changed, it is safe to try again.")
+                if late:
+                    (OUTBOX / f"{name}.late").write_text(time.strftime("%Y-%m-%d %H:%M:%S"), encoding="utf-8")
             raise RuntimeError(open_dialogs() + " "
-                               f"No answer from After Effects in {timeout}s. Something in AE is blocking scripts: its Home "
+                               f"No answer from After Effects in {timeout}s. {what} Something in AE is blocking scripts: its Home "
                                "screen (close it or open a project), a dialog or a render. On a new AE version, also tick "
                                "Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network.")
         ANSWERED["at"] = time.time()
-        size = -1   # the file appears when AE opens it: read it once its size stops changing
-        for _ in range(40):
+        size = -1   # the file appears when AE opens it: read it once its size stops changing (a busy AE can take seconds to write it)
+        for _ in range(1000):
             now = out.stat().st_size
             if now and now == size:
                 break
@@ -206,7 +231,9 @@ def run_jsx(body, timeout=180, includes=("ss_presets.jsx", "ss_assets.jsx")):
             raise RuntimeError(text.strip())
         return rest.strip()
     finally:
-        job.unlink(missing_ok=True)
+        if not late:   # a job AE started but did not finish in time stays until job_result reads its answer (ss_ae_ops.py)
+            job.unlink(missing_ok=True)
+            started.unlink(missing_ok=True)
 
 
 def js(s):
@@ -282,9 +309,11 @@ def t_get_brand(slug):
     return _brand.digest(slug)
 
 
-def t_add_brand_note(slug, rule, category="layout", why="", project="", by=""):
-    r = _brand.note(slug, rule, category, why, project, by)
-    return f"saved rule {r['id']} ({r['category']}) in {_brand.path(slug).as_posix()}: {r['rule']}"
+def t_add_brand_note(slug, rule, category=None, why="", project="", by=""):
+    # no category given: read it from the note's words (the review round needs the kind right), else layout as before
+    r = _brand.note(slug, rule, category or ss_production.PF.guess_kind(rule) or "layout", why, project, by)
+    return f"saved rule {r['id']} ({r['category']}) in {_brand.path(slug).as_posix()}: {r['rule']}" + \
+        ss_production.note_hook(slug, rule, category or ss_production.PF.guess_kind(rule), project, by)   # also into the production's open review round
 
 
 def t_apply_brand(slug, comp=None, layers=None, phase="both", marker_timing=True, duration=1.0, intensity=1.0, existing="modify"):
@@ -302,7 +331,8 @@ return "{b['name']}: style " + {js(f['style'])} + " with curve " + {js(f.get('cu
 
 
 def t_solid_transition(look=None, type=None, at_s=None, comp=None, colors=None, brand=None, dur=None, duration=None, ease_in=None, ease_out=None,
-                       count=None, angle=None, stagger=None, order=None, cols=None, outgoing=None, incoming=None, energy=None, tone=None):
+                       count=None, angle=None, stagger=None, order=None, cols=None, outgoing=None, incoming=None, energy=None, tone=None,
+                       shape=None, edge=None, steps=None, position=None, rot=None, torn=None):
     """Flat 2D transition from solids and masks (tools/ss_transitions.jsx). No look/type: list the named looks."""
     lib = json.loads((ROOT / "library" / "transitions.json").read_text(encoding="utf-8"))["transitions"]
     if not look and not type:
@@ -312,16 +342,19 @@ def t_solid_transition(look=None, type=None, at_s=None, comp=None, colors=None, 
     if not colors and brand:
         colors = [v for v in (_brand.load(brand).get("identity", {}).get("colors") or {}).values() if str(v).startswith("#")][:3] or None
     o = {k: v for k, v in dict(colors=colors, dur=dur, duration=duration, ease_in=ease_in, ease_out=ease_out, count=count, angle=angle, stagger=stagger, order=order,
-                               cols=cols, outgoing=outgoing, incoming=incoming).items() if v is not None}
+                               cols=cols, outgoing=outgoing, incoming=incoming, shape=shape, edge=edge, steps=steps, position=position, rot=rot, torn=torn).items() if v is not None}
     at = "c.time" if at_s is None else str(float(at_s))
     call = f"SST.recipe(c, {js(look)}, {at}, {js(o)})" if look else f"SST.add(c, {js(type)}, {at}, {js(o)})"
     return run_jsx(COMP_JS + f"""var c = findComp({js(comp)});
 app.beginUndoGroup("Motion DNA solid transition");
 var ctrl; try {{ ctrl = {call}; }} finally {{ app.endUndoGroup(); }}
 if (typeof ctrl === "string") return ctrl + " (clip to clip: both layers are trimmed at the cut and keyed with token curves)";
+if (/^TR . (portal|Shape Portal|torn|Torn)/.test(ctrl.name))
+  return ctrl.name + ": grows from " + ctrl.inPoint.toFixed(2) + " s and owns the frame at " + {at} + " s (Progress 100). Edit Color 1-2 on the controller; " +
+    "portal: Ease In (token curve), Edge and End scale; torn paper: the Progress keys (eased on the token curve) and Steps fps.";
 return ctrl.name + ": covers the frame at " + {at} + " s (Progress 50), from " + ctrl.inPoint.toFixed(2) + " to " + ctrl.outPoint.toFixed(2) +
   " s. Edit Direction, Stagger, Ease In / Ease Out (token curves) and Color 1-3 on the controller.";""", includes=("ss_presets.jsx", "ss_behaviors.jsx", "ss_looks.jsx", "ss_transitions.jsx")) + \
-        ("" if outgoing or incoming else "\nPlace it on a cut: the clip below should change at that time (or pass outgoing/incoming to trim them).")
+        ("" if outgoing or incoming or shape or torn or (look or "").lower() in ("shape portal", "torn paper") else "\nPlace it on a cut: the clip below should change at that time (or pass outgoing/incoming to trim them).")
 
 
 def _brand_colors(brand):
@@ -332,7 +365,7 @@ def _brand_colors(brand):
 def t_add_element(kind, text=None, sub=None, layer=None, point=None, comp=None, t=None, out=None, colors=None, brand=None,
                   size=None, position=None, padding=None, radius=None, text_preset=None, items=None, value=None, start=None,
                   style=None, mode=None, outline=None, slot=None, click=None, pressed=None, prefix=None, suffix=None, decimals=None, width=None, pressed_box=None, logo=None,
-                  palette=None, hold=None, swap=None, beat=None, speed=None, count=None, ink=None, strobe=None):
+                  palette=None, hold=None, swap=None, beat=None, speed=None, count=None, ink=None, strobe=None, times=None, fields=None, flash=None, lead=None, pairs=None, italic=None, end=None, extend=None, stroke=None):
     """Self-sizing graphic elements (tools/ss_elements.jsx): label, lower_third, title, underline, highlight, callout."""
     cols = {}
     if colors:
@@ -357,7 +390,17 @@ def t_add_element(kind, text=None, sub=None, layer=None, point=None, comp=None, 
     if at: o_js = js(o)[:-1] + (", " if o else "") + '"t": c.time}'
     else: o_js = js(o)
     end_o = js(dict(o, t=t, text=text or "Motion DNA", **({"tagline": sub} if sub else {}), **({"layout": "horizontal"} if style == "horizontal" else {}))) if t is not None else js(dict(o, text=text or "Motion DNA", **({"tagline": sub} if sub else {}), **({"layout": "horizontal"} if style == "horizontal" else {})))[:-1] + ', "t": c.time}'
-    calls = {"label": f"SSE.label(c, {js(text)}, {o_js})", "lower_third": f"SSE.lowerThird(c, {js(text)}, {js(sub)}, {o_js})",
+    if kind in ("swap_fields", "sentence_cards", "logo_grid"):   # edit devices: times as options (the cuts / bars of audio_markers)
+        ed = {k: v for k, v in dict(t=t, out=out, colors=cols or None, size=size, position=position, fields=fields, flash=flash, lead=lead, pairs=pairs,
+                                    italic=italic, end=end, extend=extend, stroke=stroke, hold=hold, style=style, fonts=o.get("fonts"),
+                                    text=text if kind == "swap_fields" else None, layer=layer if kind == "swap_fields" else None).items() if v is not None}
+        if kind == "sentence_cards" and not items:
+            items = (text or "Motion with its own DNA").split()
+        o_js = js(ed) if t is not None or times else js(ed)[:-1] + (", " if ed else "") + '"t": c.time}'
+    calls = {"label": f"SSE.label(c, {js(text)}, {o_js})",
+             "swap_fields": f"SSE.swapFields(c, {js(times or [])}, {o_js})",
+             "sentence_cards": f"SSE.sentenceCards(c, {js(items or [])}, {js(times or [])}, {o_js})",
+             "logo_grid": f"SSE.logoGrid(c, {js(layer)}, {o_js})", "lower_third": f"SSE.lowerThird(c, {js(text)}, {js(sub)}, {o_js})",
              "title": f"SSE.title(c, {js(text)}, {js(sub)}, {o_js})", "underline": f"SSE.underline(c, {js(layer)}, {o_js})",
              "highlight": f"SSE.highlight(c, {js(layer)}, {o_js})", "callout": f"SSE.callout(c, {js(text)}, {js(point or [0, 0])}, {o_js})",
              "counter": f"SSE.counter(c, {js(start or 0)}, {js(value if value is not None else 100)}, {o_js})", "timer": f"SSE.timer(c, {js(value or 0)}, {o_js})",
@@ -381,10 +424,13 @@ def t_add_element(kind, text=None, sub=None, layer=None, point=None, comp=None, 
         return kind + " needs layer: the name of an existing text layer"
     if kind == "callout" and not point:
         return "callout needs point: [x, y] in comp pixels"
+    knobs = {"swap_fields": "Field 1-n colours, Flash %, Flash, Box/Text colours, Reveal; move its markers to retime the swaps",
+             "sentence_cards": "Field n / Word n colours, Fit %; move the layers to retime the cards",
+             "logo_grid": "Stroke, Guides %, Reveal, Box/Accent colours"}.get(kind, "Reveal, Padding X/Y, Radius, Gap, Box/Accent/Text colours")
     return run_jsx(COMP_JS + f"""var c = findComp({js(comp)});
 app.beginUndoGroup("Motion DNA element: {kind}");
 var ctrl; try {{ ctrl = {calls[kind]}; }} finally {{ app.endUndoGroup(); }}
-return ctrl.name + " built (" + ctrl.inPoint.toFixed(2) + "-" + ctrl.outPoint.toFixed(2) + " s). Restyle it on the controller: Reveal, Padding X/Y, Radius, Gap, Box/Accent/Text colours.";""",
+return ctrl.name + " built (" + ctrl.inPoint.toFixed(2) + "-" + ctrl.outPoint.toFixed(2) + " s). Restyle it on the controller: {knobs}.";""",
                    includes=("ss_presets.jsx", "ss_shapes.jsx", "ss_behaviors.jsx", "ss_looks.jsx", "ss_elements.jsx")) + "\nCheck it with render_frame and check_layout (text must not touch other objects)."
 
 
@@ -629,7 +675,102 @@ def t_suggest_mix(role="enter", target="title", tones=None, energy=None, avoid=N
     return "\n".join(lines) if moves else "No preset for that role/target: it is a gap (create it, see CONTRIBUTING.md §8)."
 
 
-def t_list_assets(type=None, category=None, query=None, limit=60):
+def _project_folder():
+    """The folder of the open .aep (where downloads, sound/ and credits.json go), else renders/ for an unsaved project."""
+    try:
+        aep = run_jsx("return app.project.file ? app.project.file.parent.fsName : '';", includes=()).strip()
+    except RuntimeError:
+        aep = ""
+    return pathlib.Path(aep) if aep else ROOT / "renders"
+
+
+def _credit(entry, folder=None):
+    """Records outside material in the project's credits.json (tools/credits.py). Never breaks the tool that called it."""
+    try:
+        import credits
+        if callable(entry):
+            entry = entry()
+        folder = pathlib.Path(folder) if folder else _project_folder()
+        e = credits.add(folder, entry)
+        L = credits.LICENSES[e["license"]]
+        warn = (" · ✗ NonCommercial: not for client work" if L.get("nc") else " · ✗ license unknown: record it before delivery" if e["license"] == "unknown"
+                else " · credit required (in the end credits)" if L.get("credit") else "")
+        return f"\ncredit: {e.get('title') or e.get('file') or e.get('id')} · {e.get('source', '?')} · {e['license']}{warn} → {credits.path_of(folder).as_posix()}"
+    except Exception as ex:   # noqa: BLE001  a credit must never undo the import
+        return f"\n(credits.json not updated: {ex})"
+
+
+def _derived_credit(src, dst, via):
+    """A file made from another (a matte, a cut-out) carries the license of its source: a matte of a NonCommercial clip is
+    still NonCommercial. The source's recorded entry wins over what its path tells."""
+    import credits
+    folder = _project_folder()
+    s = str(pathlib.Path(src).resolve()).lower()
+    rec = next((e for e in credits.load(folder)["items"] if e.get("file") and
+                str((pathlib.Path(e["file"]) if pathlib.Path(e["file"]).is_absolute() else folder / e["file"]).resolve()).lower() == s), None)
+    base = rec or credits.classify(src)
+    keep = {k: base[k] for k in ("license", "license_url", "author", "url", "model") if base.get(k)}
+    return {**keep, "kind": "video", "file": str(dst), "source": f"{via} of {pathlib.Path(src).name} ({base.get('source', '?')})",
+            "title": pathlib.Path(dst).stem, "via": via}
+
+
+def _asset_line(name):
+    f = ROOT / "library" / "ASSETS.local.txt"
+    if f.exists():
+        for line in f.read_text(encoding="utf-8").splitlines():
+            c = line.split("|")
+            if len(c) >= 3 and not line.startswith("#") and c[2] == name:
+                return c
+    return None
+
+
+def _asset_credit(name, type):
+    """The credit of a local pack asset: a free pack's LICENSE.txt (CC0), else a licensed Animation Composer pack."""
+    import credits
+    c = _asset_line(name)
+    flags, rel_path = (c[6].split(",") if c and len(c) > 6 else []), (c[7] if c and len(c) > 7 else "")
+    kind = {"music": "music", "vfx": "vfx", "overlay": "overlay"}.get(type, "sfx")
+    if "cc0" in flags:
+        e = credits.classify(ROOT / rel_path) if rel_path else {}
+        if credits.norm_license(e.get("license")) == "unknown" or e.get("source") in (None, "", "Motion DNA", "local file"):
+            pack = rel_path.split("/")[1] if rel_path.count("/") >= 1 else "free pack"
+            e = {"source": f"{pack} (assets.free)", "license": "CC0"}
+        return {**e, "id": f"pack:{name}", "kind": kind, "title": name, "file": "", "via": "add_asset"}
+    return {"id": f"pack:{name}", "kind": kind, "title": name, "source": "Animation Composer asset pack", "license": "single-user", "via": "add_asset"}
+
+
+def t_list_assets(type=None, category=None, query=None, limit=60, source="local", license="cc0", min_s=None, max_s=None, preview=None):
+    if preview is not None:   # one Freesound sound's preview MP3, saved on this machine for the user to listen to
+        import freesound
+        try:
+            int(str(preview).split(":")[-1])
+        except ValueError:
+            return f"preview takes a Freesound id (a number, or freesound:<id>), not {preview!r}"
+        try:
+            return f"preview of freesound:{int(str(preview).split(':')[-1])} saved at {freesound.preview(str(preview).split(':')[-1]).as_posix()} (open it to listen)"
+        except freesound.NoKey:
+            return "No Freesound key on this machine (the owner saves it with: python tools/freesound.py key). Use the local packs: list_assets without source."
+        except Exception as e:   # noqa: BLE001  offline, or Freesound down
+            return f"preview failed ({e}): offline? the local packs still work (list_assets without source)."
+    if source in ("freesound", "all"):
+        import freesound
+        head = ""
+        try:
+            rows, count = freesound.search(query or category or type or "whoosh", license, min_s or 0, max_s or (300 if type == "music" else 30), min(int(limit), 50))
+            fs = [freesound.line(r) for r in rows]
+            head = (f"Freesound ({'CC0' if license == 'cc0' else 'CC0 + CC-BY, credit written for you'}; NonCommercial never shown): {len(rows)} of {count}\n"
+                    + ("\n".join(fs) or "no match") + "\nPlace one with add_asset name='freesound:<id>' (downloads into the project, credits.json updated); listen first with list_assets preview=<id>.")
+        except freesound.NoKey:
+            head = "No Freesound key on this machine (the owner saves it once with: python tools/freesound.py key; never paste it in chat). Showing local packs instead."
+        except Exception as e:   # noqa: BLE001  offline, timeout, Freesound down: fall back, never fail
+            head = f"Freesound unreachable ({e}). Showing local packs instead."
+        done = [freesound.line(r) + " (downloaded)" for r in freesound.local_matches(query or "")]
+        if done:
+            head += "\nDownloaded before (work offline):\n" + "\n".join(done[:limit])
+        if source == "freesound" and not head.startswith(("No Freesound", "Freesound unreachable")):
+            return head
+        rest = t_list_assets(type, category, query, limit)
+        return head + "\n\nLocal packs:\n" + rest
     f = ROOT / "library" / "ASSETS.local.txt"
     if not f.exists():
         return "No local asset index. Run: python tools/index_assets.py"
@@ -773,11 +914,39 @@ def _pack_modifiers(pack):
     return []
 
 
-def t_add_asset(name, type="sfx", time_s=None, gain_db=-9, opacity=70, comp=None, blend=None, scale=None):
+def t_add_asset(name, type="sfx", time_s=None, gain_db=-9, opacity=70, comp=None, blend=None, scale=None, license="by"):
     at = "c.time" if time_s is None else str(float(time_s))
+    if str(name).lower().startswith("freesound:"):
+        return _add_freesound(str(name).split(":", 1)[1].strip(), type, at, gain_db, comp, license)
     call = {"sfx": f"SSA.sfx(c, {js(name)}, {at}, {float(gain_db)})", "music": f"SSA.sfx(c, {js(name)}, {at}, {float(gain_db)})",
             "vfx": f"SSA.vfx(c, {js(name)}, {at}, {js(blend)}, {js(scale)})"}.get(type, f"SSA.overlay(c, {js(name)}, {at}, {js(blend)}, {float(opacity)})")
-    return run_jsx(COMP_JS + f"""var c = findComp({js(comp)}); app.beginUndoGroup("SS asset (MCP)"); var L = {call}; app.endUndoGroup(); return "added " + L.name + " at " + {at};""")
+    res = run_jsx(COMP_JS + f"""var c = findComp({js(comp)}); app.beginUndoGroup("SS asset (MCP)"); var L = {call}; app.endUndoGroup(); return "added " + L.name + " at " + {at};""")
+    return res + _credit(lambda: _asset_credit(name, type))
+
+
+def _add_freesound(sid, type, at, gain_db, comp, license):
+    """A Freesound sound into the project's folder (sound/freesound), credited, then placed as an audio layer."""
+    import freesound
+    folder = _project_folder()
+    try:
+        path, e = freesound.get(sid, folder, license=license, kind="music" if type == "music" else "sfx")
+    except freesound.NoKey as ex:
+        return f"{ex}. The owner saves the key once with: python tools/freesound.py key (never in chat). Meanwhile pick a local sound: list_assets query=…"
+    except Exception as ex:   # noqa: BLE001
+        return f"Freesound: {ex}. The local packs still work: list_assets query=…"
+    import credits
+    L = credits.LICENSES[credits.norm_license(e["license"])]
+    res = run_jsx(COMP_JS + f"""var c = findComp({js(comp)}), f = new File({js(pathlib.Path(path).as_posix())}), it = null;
+for (var i = 1; i <= app.project.numItems; i++) {{ var P = app.project.item(i); if (P instanceof FootageItem && P.file && P.file.fsName === f.fsName) {{ it = P; break; }} }}
+app.beginUndoGroup("Motion DNA Freesound (MCP)");
+try {{ if (!it) it = app.project.importFile(new ImportOptions(f));
+  var L = c.layers.add(it); L.name = "SFX · " + {js(e.get("title", sid))}; L.startTime = {at};
+  L.property("ADBE Audio Group").property("ADBE Audio Levels").setValue([{float(gain_db)}, {float(gain_db)}]);
+}} finally {{ app.endUndoGroup(); }}
+return "added " + L.name + " at " + L.startTime.toFixed(2) + " s (layer " + L.index + ")";""", includes=())
+    return (res + f"\nfile {pathlib.Path(path).as_posix()} · freesound:{sid} by {e.get('author')} · {e['license']}"
+            + (" · credit required: it is in credits.json and in the end credits (credits action=text)" if L.get("credit") else " · no credit required (recorded anyway)")
+            + (f"\n(credits.json not updated: {e['credit_error']})" if e.get("credit_error") else f"\ncredit → {(folder / 'credits.json').as_posix()}"))
 
 
 def t_show_in_panel(kind, name):
@@ -844,8 +1013,11 @@ def _stamp():
     return time.strftime("%Y%m%d-%H%M%S") + f"_{int(time.time() * 1000) % 1000:03d}"
 
 
-def t_render_frame(time_s=None, comp=None, times=None, max_width=960):
-    """One or more frames of a comp, saved as PNG and returned as images. max_width caps the longest side (0 = full size)."""
+def t_render_frame(time_s=None, comp=None, times=None, max_width=960, analyze=False):
+    """One or more frames of a comp, saved as PNG and returned as images. max_width caps the longest side (0 = full size).
+    analyze=True renders at full size and adds numbers per frame (ss_ae_ops.analyze_png)."""
+    if analyze:
+        max_width = 0
     VIEW_DIR.mkdir(parents=True, exist_ok=True)
     ts = [float(t) for t in times] if times else [None if time_s is None else float(time_s)]
     stamp = _stamp()
@@ -863,7 +1035,11 @@ for (var i = 0; i < ts.length; i++) {{ var t = ts[i] === null ? c.time : Math.mi
 return c.name + " · " + c.width + "x" + c.height + (k === 1 ? "" : " shown at " + v.width + "x" + v.height) + " · " + o.join(", ");""", includes=())
     _wait_files(outs)
     _clean_temp()
-    return _images(res + "\n" + "\n".join(f"Saved {o}" for o in outs), outs)
+    text = res + "\n" + "\n".join(f"Saved {o}" for o in outs)
+    if analyze:   # numbers for off-frame elements, empty margins and black bars
+        v = [float(x) for x in run_jsx(COMP_JS + f"""var c = findComp({js(comp)}); return c.width + "," + c.height + "," + c.bgColor.join(",");""", includes=()).split(",")]
+        text += "".join("\n" + ss_ae_ops.analyze_png(o, bg=v[2:5], comp_size=v[:2]) for o in outs)
+    return _images(text, outs)
 
 
 def t_contact_sheet(comp=None, frames=9, start_s=None, end_s=None, cols=None, cell_width=480, times=None):
@@ -954,6 +1130,88 @@ app.scheduleTask("app.project.renderQueue.render()", 200, false); return f.fsNam
     return f"Render queued; still writing {target} (AE shows 'Not Responding' while it renders)"
 
 
+def t_pace_check(video=None, comp=None, group="all", profile=None, strip=None, hold=1.5, stopmotion=False, words=None, keys=None, lead=None):
+    """Pace and motion of a render scored against real reels (tools/pace_check.py, library/pace_norms.json)."""
+    import pace_check as pc
+    if not video:
+        r = t_render_comp(comp)
+        if not r.startswith("Rendered "):
+            return r
+        video = r[len("Rendered "):]
+    res = pc.check(video, group, profile, hold, stopmotion, [float(t) for t in (strip or [])])
+    txt = pc.report(res)
+    if words and keys:   # rule 16: the picture a key word belongs to changes 0.1-0.3 s before it is said
+        lead = lead or [0.1, 0.3]
+        if len(lead) != 2 or lead[0] > lead[1]:
+            return txt + "\nkey-word lead not measured: lead must be [lo, hi] seconds, lo <= hi"
+        lo, hi = lead
+        wl = _words(None, words) if isinstance(words, str) else _words(words)
+        rows = pc.keyword_lead([{"w": w, "s": s, "e": e} for s, e, w in wl], keys, res["cut_times"] + res["change_times"], lo, hi)
+        txt += "\n" + pc.lead_report(rows, lo, hi)
+    return txt + "\nLook at timeline.png (and strips.png) before deciding what to change."
+
+
+def t_mix_audio(spec, comp=None, place=True):
+    """Mix from a mix.json (tools/audio_mix.py), then put the stems in the comp as three audio layers."""
+    import audio_mix as amx
+    rep = amx.mix(spec)
+    txt = amx.report(rep)
+    try:
+        cred = _mix_credits(json.loads(pathlib.Path(spec).read_text(encoding="utf-8")), pathlib.Path(spec).resolve().parent,
+                            [(k, (pathlib.Path(rep["out"]) / (k + ".wav")).as_posix()) for k in ("vo", "music", "sfx") if (pathlib.Path(rep["out"]) / (k + ".wav")).exists()])
+    except Exception as ex:   # noqa: BLE001  credits never block the mix
+        cred = f"\n(credits.json not updated: {ex})"
+    if not place:
+        return txt + cred
+    files = [(k, (pathlib.Path(rep["out"]) / (k + ".wav")).as_posix()) for k in ("vo", "music", "sfx")
+             if (pathlib.Path(rep["out"]) / (k + ".wav")).exists()]
+    spec_d = json.loads(pathlib.Path(spec).read_text(encoding="utf-8")); base = pathlib.Path(spec).resolve().parent
+    srcs = [str((base / v["file"]).resolve()).lower() for v in spec_d.get("vo", []) + ([spec_d["music"]] if spec_d.get("music") else []) if v.get("file")]
+    res = run_jsx(COMP_JS + f"""var c = findComp({js(comp)}), F = {js(files)}, SRC = {js(srcs)}, n = 0, muted = 0;
+function same(f, p) {{ return f && f.fsName.toLowerCase() === p.toLowerCase(); }}
+app.beginUndoGroup("Motion DNA mix");
+try {{
+  for (var i = c.numLayers; i >= 1; i--) {{
+    var Ly = c.layer(i);
+    if (/^Motion DNA mix · /.test(Ly.name)) {{ var old = Ly.source; Ly.remove(); if (old && old.usedIn.length === 0) old.remove(); continue; }}
+    var f = Ly.source && Ly.source.file;   // the raw VO and music now play inside the stems: mute them, keep them
+    if (f && Ly.hasAudio && Ly.audioEnabled) for (var s = 0; s < SRC.length; s++) if (same(f, SRC[s])) {{ Ly.audioEnabled = false; muted++; break; }}
+  }}
+  for (var j = 0; j < F.length; j++) {{
+    var it = null, nf = new File(F[j][1]);
+    for (var k = 1; k <= app.project.numItems; k++) {{ var P = app.project.item(k); if (P instanceof FootageItem && same(P.file, nf.fsName)) {{ it = P; break; }} }}
+    if (it) it.replace(nf); else it = app.project.importFile(new ImportOptions(nf));   // replace() re-reads a re-mixed file
+    var L = c.layers.add(it); L.name = "Motion DNA mix · " + F[j][0]; L.startTime = 0; L.moveToEnd(); n++;
+  }}
+}} finally {{ app.endUndoGroup(); }}
+return n + " stem layers in " + c.name + (muted ? " (" + muted + " source layers muted)" : "");""", includes=())
+    return txt + "\n" + res + cred
+
+
+def _mix_credits(spec_d, base, stems):
+    """credits.json entries for a mix: each input keeps what it already had (or what its path tells), stems are ours."""
+    import credits
+    folder = _project_folder(); data = credits.load(folder); out = ""
+    known = {str((folder / e["file"]).resolve()).lower() if not pathlib.Path(e["file"]).is_absolute() else str(pathlib.Path(e["file"]).resolve()).lower()
+             for e in data["items"] if e.get("file")}
+    inputs = [("vo", v) for v in spec_d.get("vo", [])] + ([("music", spec_d["music"])] if spec_d.get("music") else []) + [("sfx", v) for v in spec_d.get("sfx", [])]
+    import audio_mix as amx
+    for kind, v in inputs:
+        if not isinstance(v, dict) or not (v.get("file") or (kind == "sfx" and v.get("name"))):
+            continue
+        try:
+            fp = pathlib.Path(amx.resolve(v.get("file") or v["name"], str(base), spec_d.get("sfx_dirs", ["sfx"]) if kind == "sfx" else [])).resolve()
+        except ValueError:
+            continue
+        if str(fp).lower() in known:
+            continue
+        known.add(str(fp).lower())
+        out += _credit({**credits.classify(fp), "kind": kind, "file": str(fp), "via": "mix_audio"}, folder)
+    for k, f in stems:
+        out += _credit({"kind": "sound", "file": f, "source": "Motion DNA mix (stems of the credited sources)", "license": "own", "via": "mix_audio"}, folder)
+    return out
+
+
 def t_apply_transition(preset, outgoing, incoming, comp=None, at_s=None, duration=1.0, intensity=1.0):
     return run_jsx(COMP_JS + f"""var c = findComp({js(comp)}), A = findLayers(c, [{js(outgoing)}])[0], B = findLayers(c, [{js(incoming)}])[0];
 {tune_js(duration, intensity)}
@@ -982,6 +1240,7 @@ def t_matte(source, out=None, size="1920x1080", fps=24, import_to_comp=None):
 var L = c.layers.add(it); L.name = {js(src.stem + (" cutout" if still else " matte"))};
 var s = Math.min(c.width / it.width, c.height / it.height) * 100; L.property("ADBE Transform Group").property("ADBE Scale").setValue([s, s, 100]);
 return "imported as layer " + L.index + " (" + L.name + ") in " + c.name;""")
+        msg += _credit(lambda: _derived_credit(src, dst, "matte"))
     return msg
 
 
@@ -1001,17 +1260,24 @@ return L.source.file.fsName.split("\\\\").join("/") + "|" + L.startTime + "|" + 
         spans = am.phrases(y, threshold_db=threshold_db)
     elif mode == "hits":
         spans = [[t, t] for t in am.hits(y, limit=limit)]
+    elif mode == "cuts":
+        fps = float(run_jsx(COMP_JS + f"return findComp({js(comp)}).frameRate;", includes=()) or 30)
+        spans = [[t, t] for t in am.cuts(y, fps=fps, lead=2, limit=limit)]
+    elif mode == "bars":
+        bpm, b = am.bars(y); spans = [[t, t] for t in b]
+    elif mode == "drops":
+        d = am.drops(y); bpm = d["bpm"]; spans = [[x["t"], x["t"]] for x in d["drops"]]
     else:
         bpm, b = am.beats(y); spans = [[t, t] for t in b[::max(1, int(every))]]
     spans = [[start + a * k, start + e * k] for a, e in spans]
     spans = [sp for sp in spans if tin - 0.001 <= sp[0] <= tout][:max(1, int(limit)) if mode != "beats" else 2000]
     if not spans:
         return f"No {mode} found in {layer} (try another mode, or threshold_db for a quiet voice)"
-    label = {"beats": "beat", "hits": "hit", "phrases": "phrase"}.get(mode, mode)
+    label = {"beats": "beat", "hits": "hit", "phrases": "phrase", "cuts": "cut", "bars": "bar", "drops": "drop"}.get(mode, mode)
     res = run_jsx(COMP_JS + f"""var c = findComp({js(comp)}), L = findLayers(c, [{js(layer)}])[0], S = {js(spans)}, M = L.property("ADBE Marker");
 app.beginUndoGroup("Motion DNA audio markers");
 try {{
-  if ({js(bool(replace))}) for (var i = M.numKeys; i >= 1; i--) if (/^(beat|hit|phrase) /.test(M.keyValue(i).comment)) M.removeKey(i);
+  if ({js(bool(replace))}) for (var i = M.numKeys; i >= 1; i--) if (/^(beat|bar|drop|hit|cut|phrase) /.test(M.keyValue(i).comment)) M.removeKey(i);   // as before: replace clears every timing marker
   for (var j = 0; j < S.length; j++) {{ var mv = new MarkerValue({js(label)} + " " + (j + 1)); if (S[j][1] > S[j][0]) mv.duration = S[j][1] - S[j][0]; M.setValueAtTime(S[j][0], mv); }}
   var msg = S.length + " {label} markers on " + L.name;
   var D = {js(duck or "")};
@@ -1192,9 +1458,43 @@ return done.join("\\n");""", includes=())
     return f"{pathlib.Path(path).name} → {what}, {property} {rest} → {peak}\n{res}\nLook at it with contact_sheet (around a few {'hits' if mode != 'level' else 'loud passages'})."
 
 
-def t_resize_comp(comp=None, sizes=None, mode=None, safe=None, suffix=None, check=True):
+def _words(words=None, words_path=None):
+    """Word times as [[start, end, word], ...] from a list ([s, e, w] or {w, s, e}) or a words JSON file."""
+    if words_path:
+        d = json.loads(pathlib.Path(words_path).read_text(encoding="utf-8"))
+        words = d.get("words", d.get("segments", d)) if isinstance(d, dict) else d
+    out = []
+    for w in words or []:
+        if isinstance(w, dict):
+            out.append([float(w.get("s", w.get("start", 0))), float(w.get("e", w.get("end", 0))), str(w.get("w", w.get("word", w.get("text", ""))))])
+        else:
+            out.append([float(w[0]), float(w[1]), str(w[2])])
+    return out
+
+
+def _boxed(comp, sizes, words, words_path, marks, colors, brand, caption_size, glow, check):
+    """The boxed social cut (tools/ss_resize.jsx SSRZ.boxed)."""
+    o = {k: v for k, v in dict(words=_words(words, words_path) or None, marks=marks, captionSize=caption_size, glow=glow,
+                               colors=colors or ([c for c in _brand_colors(brand)][:3] if brand else None)).items() if v is not None}
+    if brand and not colors:
+        f = _brand.load(brand).get("identity", {}).get("fonts") or {}
+        fonts = {k: [f[k]] for k in ("title", "text") if f.get(k)}
+        if fonts: o["fonts"] = fonts
+    res = run_jsx(COMP_JS + f"""var c = findComp({js(comp)}), r;
+app.beginUndoGroup("Motion DNA: boxed social cut");
+try {{ r = SSRZ.boxed(c, {js(sizes or [])}, {js(o)}); }} finally {{ app.endUndoGroup(); }}
+var lines = []; for (var i = 0; i < r.length; i++) lines.push(SSRZ.describeBoxed(r[i]));
+return lines.join("\\n");""", includes=("ss_presets.jsx", "ss_text.jsx", "ss_resize.jsx"))
+    return res + "\nEverything stays live: the screen is the film's own comp; restyle BG / Text / Highlight / Radius on 'SC · boxed'. Look at each size with render_frame" + \
+        (" and run check_layout on it." if check else ".")
+
+
+def t_resize_comp(comp=None, sizes=None, mode=None, safe=None, suffix=None, check=True, words=None, words_path=None, marks=None, colors=None, brand=None,
+                  caption_size=None, glow=None):
     """Social resizes (tools/ss_resize.jsx): duplicates the comp per size, keeps every keyframe, reframes on rig nulls, then
-    runs the layout QA on each new comp."""
+    runs the layout QA on each new comp. mode boxed: the boxed social cut (SSRZ.boxed)."""
+    if mode == "boxed":
+        return _boxed(comp, sizes, words, words_path, marks, colors, brand, caption_size, glow, check)
     o = {k: v for k, v in dict(mode=mode, safe=safe, suffix=suffix).items() if v is not None}
     res = run_jsx(COMP_JS + f"""var c = findComp({js(comp)}), r;
 app.beginUndoGroup("Motion DNA: social resizes");
@@ -1208,6 +1508,78 @@ return names.join("|") + "\\n" + c.name + " (" + c.width + "x" + c.height + ") -
     if check:
         text += "\n" + t_check_layout(names.split("|"))
     return text + "\nLook at each size with render_frame(comp=...)."
+
+
+FILM_INCLUDES = ("ss_presets.jsx", "ss_shapes.jsx", "ss_behaviors.jsx", "ss_looks.jsx", "ss_elements.jsx", "ss_transitions.jsx", "ss_text.jsx", "ss_film.jsx")
+
+
+def t_build_film(film, formats=None, regions=None, full=False, check=True, dry_run=False, slice=6):
+    """Film as data (tools/film.py + tools/ss_film.jsx): lint the film JSON, then build or update one comp per format x
+    region. Only elements whose resolved data changed are rebuilt; layers added by hand stay."""
+    import film as _film
+    path = pathlib.Path(film)
+    if not path.is_absolute():
+        path = ROOT / path
+    if not path.exists():
+        return f"film not found: {path}"
+    try:
+        spec = _film.load(path)
+        variants = _film.check(spec, formats, regions)
+    except (_film.FilmError, ValueError, OSError) as e:
+        return f"film not readable: {e}"
+    out, comps = [], []
+    for f, r, plan in variants:
+        name = plan["comp"]["name"]
+        errs = [i for i in plan["issues"] if i[0] == "error"]
+        warns = [i for i in plan["issues"] if i[0] == "warning"]
+        head = f"{name} ({plan['comp']['w']}x{plan['comp']['h']}, {len(plan['elements'])} elements)"
+        lines = [f"  {lvl}: {eid}: {msg}" for lvl, eid, msg in errs + warns]
+        if errs:
+            out.append(head + ": NOT BUILT, fix the film first\n" + "\n".join(lines))
+            continue
+        if dry_run:
+            out.append(head + ": plan OK" + ("\n" + "\n".join(lines) if lines else ""))
+            continue
+        pj = js(plan)
+        built, res = [], None
+        try:
+            res = json.loads(run_jsx(f"""app.beginUndoGroup("Motion DNA film: setup");
+var r; try {{ r = SSF.setup({pj}, {js({"full": bool(full)})}); }} finally {{ app.endUndoGroup(); }}
+return SSF.enc(r);""", includes=FILM_INCLUDES))
+            todo, step = res["build"], max(1, int(slice))
+            for i in range(0, len(todo), step):
+                built += json.loads(run_jsx(f"""app.beginUndoGroup("Motion DNA film: build");
+var r; try {{ r = SSF.build({pj}, {js(todo[i:i + step])}); }} finally {{ app.endUndoGroup(); }}
+return SSF.enc(r);""", includes=FILM_INCLUDES, timeout=240))
+            fin = json.loads(run_jsx(f"""app.beginUndoGroup("Motion DNA film: markers");
+var r; try {{ r = SSF.finish({pj}); }} finally {{ app.endUndoGroup(); }}
+return SSF.enc(r);""", includes=FILM_INCLUDES))
+        except (RuntimeError, ValueError, KeyError) as e:   # what was built stays registered: the next build_film resumes there
+            msg = str(e).strip()
+            if "No answer from After Effects" in msg:
+                why = ("A build job timed out; After Effects may still be finishing it. Wait, then run build_film again "
+                       "(lower slice for heavy elements): finished elements are kept, nothing is built twice.")
+            elif isinstance(e, RuntimeError):
+                why = "Fix that element in the film and run build_film again: what is built stays."
+            else:
+                why = "After Effects answered something unreadable; run build_film again: what is built stays."
+            out.append(f"{head}: STOPPED. Built {', '.join(built) or 'nothing'} before: {msg[:600]}\n{why}")
+            continue
+        verb = "created" if res["made"] else ("rebuilt in full" if res["full"] else "updated")
+        txt = (f"{head}: {verb}. Built {len(built)}: {', '.join(built) or 'nothing'}. Kept {len(res['kept'])}"
+               + (f". Removed {', '.join(res['removed'])}" if res["removed"] else "") + ".")
+        if fin["placeholders"]:
+            txt += "\n  placeholders to replace: " + ", ".join(fin["placeholders"])
+        txt += "".join("\n  zone: " + w for w in fin["warnings"])
+        if lines:
+            txt += "\n" + "\n".join(lines)
+        out.append(txt)
+        comps.append(name)
+    if check and comps:
+        out.append(t_check_layout(comps))
+    if comps:
+        out.append("Look at each format with render_frame(comp=...). A review note is a data edit in the film JSON and build_film again.")
+    return "\n".join(out)
 
 
 MEDIA_EXT = {".mp4", ".mov", ".m4v", ".webm", ".avi", ".mxf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".gif", ".psd", ".ai", ".pdf",
@@ -1284,18 +1656,17 @@ def _download(url, folder, name):
     return path
 
 
-def t_import_media(source, comp=None, time_s=None, dest=None, name=None, fit=True, layer=True):
-    """Brings generated or local media into AE: an https URL (Krea, Flora, Figma exports…) is downloaded first."""
+def t_import_media(source, comp=None, time_s=None, dest=None, name=None, fit=True, layer=True, credit=None):
+    """Brings generated or local media into AE: an https URL (Krea, Flora, Figma exports…) is downloaded first.
+    Every import gets its entry in the project's credits.json: what the URL or file tells (generator, ComfyUI prompt and
+    model, a free pack's license) merged with `credit` (source, model, prompt, author, license, title, url, kind)."""
     src = str(source).strip()
+    project = _project_folder()
     if src.lower().startswith(("http://", "https://")):
         if dest:
             folder = pathlib.Path(dest).expanduser().resolve()
         else:   # next to the open AE project, else renders/generated (git-ignored)
-            try:
-                aep = run_jsx("return app.project.file ? app.project.file.parent.fsName : '';", includes=())
-            except RuntimeError:
-                aep = ""
-            folder = (pathlib.Path(aep) if aep else ROOT / "renders") / "generated"
+            folder = project / "generated"
         folder.mkdir(parents=True, exist_ok=True)
         try:
             path = _download(src, folder, name)
@@ -1321,7 +1692,25 @@ var L = c.layers.add(it); L.startTime = {at};
 if ({'true' if fit else 'false'} && it.width && it.height) {{ var s = Math.max(c.width / it.width, c.height / it.height) * 100; L.property("ADBE Transform Group").property("ADBE Scale").setValue([s, s, 100]); }}
 return "imported " + it.name + " as layer " + L.index + " in " + c.name + " at " + L.startTime.toFixed(2) + " s";
 }} finally {{ app.endUndoGroup(); }}"""
-    return ("saved " if src.lower().startswith("http") else "file ") + path.as_posix() + "\n" + run_jsx(COMP_JS + body, includes=())
+    res = ("saved " if src.lower().startswith("http") else "file ") + path.as_posix() + "\n" + run_jsx(COMP_JS + body, includes=())
+    return res + _credit(lambda: _import_credit(src, path, credit), project)
+
+
+def _import_credit(src, path, credit):
+    import credits
+    web = src if src.lower().startswith("http") else None
+    auto = credits.classify(path, web)
+    if web:
+        auto["url"] = auto.get("url") or web
+    kind = {".wav": "sound", ".mp3": "sound", ".aif": "sound", ".aiff": "sound", ".m4a": "sound", ".mov": "video", ".mp4": "video",
+            ".webm": "video"}.get(path.suffix.lower(), "image")
+    if credit is not None and not isinstance(credit, dict):
+        credit = {"source": str(credit)}   # credit="Flora" means the source
+    given = {k: v for k, v in dict(credit or {}).items() if k in ("source", "model", "prompt", "author", "license", "title", "url", "kind", "id") and v}
+    e = {"kind": kind, **auto, **given, "file": str(path), "via": "import_media"}
+    if e.get("url"):   # signed CDN links expire and carry tokens: keep the address only
+        e["url"] = str(e["url"]).split("?")[0].split("#")[0]
+    return e
 
 
 def t_apply_spring(name=None, layers=None, comp=None, props=None):
@@ -1412,7 +1801,9 @@ try {{
   if (typeof B.setTrackMatte === "function") {{ B.setTrackMatte(M, TrackMatteType.LUMA); M.enabled = false; }}
   else B.trackMatteType = TrackMatteType.LUMA;
 }} finally {{ app.endUndoGroup(); }}
-return "{hit[0]['name']} ({hit[0]['license']}, by {hit[0].get('author', '?')}) from " + A.name + " to " + B.name + " at " + at.toFixed(2) + " s over " + d + " s on " + {js(ease)} + ": luma matte layer " + M.name;""", includes=())
+return "{hit[0]['name']} ({hit[0]['license']}, by {hit[0].get('author', '?')}) from " + A.name + " to " + B.name + " at " + at.toFixed(2) + " s over " + d + " s on " + {js(ease)} + ": luma matte layer " + M.name;""", includes=()) + \
+        _credit({"id": f"gl-transitions:{hit[0]['name']}", "kind": "code", "source": "gl-transitions", "title": hit[0]["name"], "author": hit[0].get("author", ""),
+                 "license": hit[0].get("license", ""), "url": "https://github.com/gl-transitions/gl-transitions", "via": "gl_transition"})
 
 
 def t_add_fx(kind=None, comp=None, at_s=None, duration=None, target=None, opts=None, colors=None, brand=None):
@@ -1446,7 +1837,86 @@ app.beginUndoGroup("Motion DNA fx (MCP): {fx['name']}");
 try {{ var it = app.project.importFile(new ImportOptions(new File({js(pathlib.Path(mov).as_posix())}))), L = c.layers.add(it);
   L.name = "FX · {fx['name']}" + ({js(target)} ? " · " + {js(target)} : ""); L.startTime = {t}; {place} {blend}
 }} finally {{ app.endUndoGroup(); }}
-return L.name + " at " + {t}.toFixed(2) + " s for {dur} s ({fx['lib']}), layer " + L.index;""", includes=()) + f"\nRendered {mov}. Look at it with render_frame; add_sound gives it its sound."
+return L.name + " at " + {t}.toFixed(2) + " s for {dur} s ({fx['lib']}), layer " + L.index;""", includes=()) + f"\nRendered {mov}. Look at it with render_frame; add_sound gives it its sound." + \
+        _credit(lambda: _fx_credit(fx, page))
+
+
+def _fx_credit(fx, page):
+    try:
+        libs = json.loads((ROOT / "tools" / "web_fx" / "libs.json").read_text(encoding="utf-8"))["libs"]
+    except (OSError, ValueError, KeyError):
+        libs = []
+    lib = next((x for x in libs if page in x.get("pages", [])), {})
+    return {"id": f"web_fx:{fx['name']}", "kind": "code", "source": lib.get("name") or fx["lib"], "title": fx["name"],
+            "license": lib.get("license", "unknown"), "url": lib.get("repo", ""), "author": (lib.get("repo", "").split("/")[3:4] or [""])[0], "via": "add_fx"}
+
+
+def _blender3d():
+    sys.path.insert(0, str(ROOT / "tools")); import blender3d
+    return blender3d
+
+
+def t_render_3d(spec=None, spec_path=None, name=None, frames=None, still=None):
+    """Phase 8: a 3D scene rendered by Blender in the background (research/platforms/blender/mdna_3d.py)."""
+    lib = json.loads((ROOT / "library" / "3d.json").read_text(encoding="utf-8"))
+    if not spec and not spec_path:
+        return ("Look-dev presets (library/3d.json):\nrigs: " + "; ".join(f"{k} ({v['use']})" for k, v in lib["rigs"].items()) +
+                "\nmaterials: " + "; ".join(f"{k} ({v['use']})" for k, v in lib["materials"].items()) +
+                "\ncamera moves: " + "; ".join(f"{k} ({v['use']}, ease {v.get('ease')})" for k, v in lib["camera_moves"].items()) +
+                "\nanchor points: " + ", ".join(lib["anchor_points"]) + " or [x, y, z] in the object's own units (before size/scale; a GLB: the model's units). A point on the object's far side is hidden when the object turns in front of it (self_occlude, off for origin/center)." +
+                "\nSpec format: the docstring of research/platforms/blender/mdna_3d.py.")
+    b3 = _blender3d()
+    if spec:
+        slug = re.sub(r"[^a-z0-9]+", "-", (name or spec.get("name") or "shot").lower()).strip("-") or "shot"
+        d = ROOT / "renders" / "3d" / slug
+        d.mkdir(parents=True, exist_ok=True)
+        spec = dict(spec); spec.setdefault("out", ".")
+        spec_path = d / "scene.json"
+        spec_path.write_text(json.dumps(spec, indent=1), encoding="utf-8")
+    r = b3.render(spec_path, frames, still)
+    msg = (f"Rendered {r['frames']} frame(s) in {r['seconds']} s into {r['out']}\nanchors: {', '.join(r['anchors']) or 'none'}\n"
+           f"passes: {json.dumps(r['passes'])}\nNext: import_3d dir={json.dumps(r['out'])} (footage, anchor nulls, the matched camera, mattes) "
+           "and pins for the live layers.")
+    sp = json.loads(pathlib.Path(spec_path).read_text(encoding="utf-8"))
+    if sp.get("markers") and still is None:
+        pe = b3.pin_error(r["out"])["anchors"]
+        msg += "\npin error against the markers (px): " + "; ".join(f"{k} max {v['max_px']} mean {v['mean_px']}" for k, v in pe.items())
+    return msg
+
+
+def t_import_3d(dir, comp=None, name=None, start=0, camera=True, pins=None, shadow=None, glow=None, shadow_color=None):
+    """Phase 8: a Blender 3D render into the comp with its anchors (2D and 3D nulls), matched camera and mattes; pins live layers."""
+    d = pathlib.Path(dir)
+    if not (d / "anchors.json").exists():
+        raise RuntimeError(f"No anchors.json in {d}: render it first with render_3d")
+    shot = name or d.name
+    body = COMP_JS + f"""var c = findComp({js(comp)});
+var R = SS3D.importRender(c, {js(d.resolve().as_posix())}, {js(dict({"name": shot, "start": float(start or 0), "camera": bool(camera)}, **{k: v for k, v in (("shadow", shadow), ("glow", glow), ("shadow_color", shadow_color)) if v is not None}))});
+var out = [R.layers.length + " layers for " + {js(shot)} + " (" + R.frames + " frames at " + R.fps + " fps" + (R.camera ? ", matched camera" : "") + ")"];
+var P = {js(pins or [])};
+for (var i = 0; i < P.length; i++) out.push(SS3D.pin(c, P[i].layer, {js(shot)}, P[i].anchor, P[i]));
+return out.join("\\n");"""
+    return run_jsx(body, includes=("ss_3d.jsx",)) + ("\nPin more layers with import_3d pins (or SS3D.pin in run_jsx); each pin is an expression with an "
+                                                     "\"Pin offset\" effect to drag. Look at it with render_frame.")
+
+
+def t_add_model(path, comp=None, name=None, move="static", ease=None, frames=None, start=0, angle=None, amount=None, distance=6,
+                height=1, azimuth=0, lens=50, target=None, scale_pct=None, env=True, camera=True, hdri=None):
+    """Phase 8: a GLB in After Effects' Advanced 3D renderer with a camera rig on a token curve."""
+    p = pathlib.Path(path)
+    if not p.exists():
+        raise RuntimeError(f"No file {p}")
+    o = {"name": name or p.stem, "move": move, "start": float(start or 0), "distance": distance, "height": height, "azimuth": azimuth,
+         "lens": lens, "env": bool(env), "camera": bool(camera)}
+    for k, v in (("ease", ease), ("frames", frames), ("angle", angle), ("amount", amount), ("target", target), ("scale_pct", scale_pct), ("hdri", hdri)):
+        if v is not None:
+            o[k] = v
+    if p.suffix.lower() == ".glb":
+        o["center"] = _blender3d().glb_center_blender(p)   # AE centres a model on its bounding box: put its origin back
+    body = COMP_JS + f"""var c = findComp({js(comp)});
+var R = SS3D.model(c, {js(p.resolve().as_posix())}, {js(o)});
+return R.layers.join(", ") + " · renderer " + R.renderer + " · model scale " + R.scale_pct.toFixed(3) + " %";"""
+    return run_jsx(body, includes=("ss_3d.jsx",)) + "\nThe comp now uses the Advanced 3D renderer (layer motion blur is off there). Look at it with render_frame."
 
 
 def t_record_screen(action="status", scene=None, comp=None, time_s=None):
@@ -1462,18 +1932,60 @@ def t_record_screen(action="status", scene=None, comp=None, time_s=None):
     return out
 
 
-def t_add_character(slug="the-agent", emotion="neutral", audio=None, text="", scale=6):
-    """A pixel character built in After Effects from its file (tools/character_kit.py): one body layer per emotion,
-    mouth layers keyed to a voice line when audio is given (lipsync)."""
+def t_add_character(slug="the-agent", emotion="neutral", audio=None, text="", scale=6, style=None, perform=None, comp=None, x=None, y=None, at_s=0.0):
+    """A character built in After Effects from its file (tools/character_kit.py): a pixel character as one body layer
+    per emotion and mouth layers, or (style vector) the same character as a live shape-layer rig that rolls, gestures and talks."""
     sys.path.insert(0, str(ROOT / "tools")); import character_kit
-    return character_kit.ae(slug, emotion, audio, text, scale)
+    return character_kit.ae(slug, emotion, audio, text, scale, style=style, perform=perform, comp=comp, x=x, y=y, at=at_s or 0.0)
 
 
-def t_lipsync(audio, text="", slug="the-agent"):
-    """Mouth shapes over time for a voice line (Rhubarb set A-H, X at rest) from its word timings; returns the keys."""
+def t_lipsync(audio, text="", slug="the-agent", score=True):
+    """Mouth shapes over time for a voice line (Rhubarb set A-H, X at rest) from its word timings, fitted to the voice
+    and scored (correlation, lag, mouth shut while loud, flutter); returns the keys and the score."""
     sys.path.insert(0, str(ROOT / "tools")); import character_kit
-    v = character_kit.lipsync(pathlib.Path(audio).resolve(), text)
-    return f"{len(v)} mouth keys: " + " ".join(f"{k['t']:.2f}:{k['v']}" for k in v[:40]) + (" …" if len(v) > 40 else "")
+    a = pathlib.Path(audio).resolve(); v = character_kit.lipsync(a, text); head = ""
+    if score:
+        v, b, f = character_kit.fit(v, a)
+        head = (f"score raw: corr {b['corr']}, lag {b['best_lag_frames']:+d} f, shut while loud {b['shut_while_loud']:.0%}, flutter {b['flutter']:.0%}"
+                f" -> fitted: corr {f['corr']}, lag {f['best_lag_frames']:+d} f, shut while loud {f['shut_while_loud']:.0%}, flutter {f['flutter']:.0%}\n")
+    return head + f"{len(v)} mouth keys: " + " ".join(f"{k['t']:.2f}:{k['v']}" for k in v[:40]) + (" …" if len(v) > 40 else "")
+
+
+def t_zoom_chain(comp=None, scenes=4, comps=None, labels=None, colors=None, hold=0.6, dive=1.2, round=0.35, creep=0.06, ease="Cruise", name="ZOOM", at_s=0.0):
+    """An infinite zoom chain built natively (tools/ss_craft.jsx SSCR.zoomChain): scenes that zoom into each other through
+    live PORTAL guides, the last opening into the first so it loops."""
+    o = {"scenes": scenes, "comps": comps, "labels": labels, "colors": colors, "hold": hold, "dive": dive, "round": round,
+         "creep": creep, "ease": ease, "name": name, "t": at_s or 0}
+    return run_jsx(COMP_JS + f"""var c = findComp({js(comp)}); app.beginUndoGroup("Motion DNA zoom chain");
+try {{ var r = SSCR.zoomChain(c, {json.dumps({k: v for k, v in o.items() if v is not None})});
+var n = []; for (var i = 0; i < r.scenes.length; i++) n.push(r.scenes[i].name);
+return c.name + ": zoom chain of " + r.scenes.length + " scenes, loops every " + r.loop.toFixed(2) + " s. Scenes (edit them; move or scale each PORTAL guide inside to aim the dive): " + n.join(", ") + ". Camera null: " + r.camera.name + " (Depth, Roundness, Loop).";
+}} finally {{ app.endUndoGroup(); }}""", includes=("ss_presets.jsx", "ss_craft.jsx")) + "\nCheck it with render_frame; a render should pass python tools/motion_qa.py <render> --loop."
+
+
+def t_screen_replace(clip=None, comp=None, layer=None, corners=None, key="auto", content=None, matte=None, tolerance=12, bleed=6, reflection=30, name="SCREEN"):
+    """Screen replacement inside footage: tracks the screen's four corners (tools/screen_track.py, perspective, re-found
+    on the key) and pins a live comp into it, what crosses the screen kept in front (tools/ss_craft.jsx SSCR.screenPin)."""
+    if layer and not clip:   # the clip is a layer already in the comp
+        clip = run_jsx(COMP_JS + f"""var c = findComp({js(comp)}), L = c.layer({js(layer)}); if (!L || !L.source || !L.source.file) throw new Error("No footage layer " + {js(layer)});
+return L.source.file.fsName;""", includes=())
+    if not clip: return "Give clip (a video file) or layer (a footage layer in the comp)."
+    src = pathlib.Path(str(clip).strip()).resolve()
+    if not src.exists(): return f"No clip at {src}"
+    out = ROOT / "research/mcp" / f"screen_{src.stem}.json"; out.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [sys.executable, str(ROOT / "tools/screen_track.py"), str(src), str(out), "--key", str(key)]
+    cmd += (["--corners", ",".join(str(float(v)) for v in corners)] if corners else ["--auto"])
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
+    if r.returncode or not out.exists(): return "screen_track failed: " + (r.stderr or r.stdout)[-800:]
+    o = {"content": content, "matte": matte, "tolerance": tolerance, "bleed": bleed, "reflection": reflection, "name": name}
+    msg = run_jsx(COMP_JS + f"""var c = findComp({js(comp)}), L = {js(layer)} ? c.layer({js(layer)}) : null, file = new File({js(src.as_posix())});
+if (!L) {{ var it = null; for (var i = 1; i <= app.project.numItems; i++) {{ var q = app.project.item(i); if (q instanceof FootageItem && q.file && q.file.fsName === file.fsName) it = q; }}
+  if (!it) it = app.project.importFile(new ImportOptions(file)); L = c.layers.add(it); }}
+app.beginUndoGroup("Motion DNA screen replace");
+try {{ var pin = SSCR.screenPin(c, L, {js(out.as_posix())}, {json.dumps({k: v for k, v in o.items() if v is not None})}), P = pin.controller.name;
+return c.name + ": screen pinned on " + L.name + " (controller " + P + ": Bleed, Reflection, Feather, Brightness; corner nulls " + P + " · UL/UR/LL/LR are editable keys).";
+}} finally {{ app.endUndoGroup(); }}""", includes=("ss_presets.jsx", "ss_craft.jsx"))
+    return r.stdout.strip().splitlines()[-1] + "\n" + msg + "\nCheck the frames where something crosses the screen with render_frame."
 
 
 def t_add_sound(cues=None, comp=None, auto=True, bed=None, gain_db=0, density="few", replace=True):
@@ -1500,8 +2012,37 @@ try {{
 }} finally {{ app.endUndoGroup(); }}
 return "layer " + L.index;""", includes=())
     lines = [f"{c['t']:.2f} s  {c['sfx']}" + (f" (take {c['take'] + 1})" if c.get("take") else "") + (f"  · {c['why']}" if c.get("why") else "") for c in track]
+    cred = _credit({"kind": "sound", "file": str(wav), "source": "Motion DNA sound kit (made in code, Tone.js MIT)", "license": "own",
+                    "title": wav.stem, "via": "add_sound"}, out_dir.parent)
     return (f"Motion DNA sound in {name}: {len(track)} cues" + (f" + a {bed.get('mood', 'pulse')} bed" if bed else "") + f", {res}, {wav.as_posix()}\n" + "\n".join(lines) +
-            "\nTo change it, call add_sound again with cues (edit this list), or put a layer or comp marker 'sfx: hit' on a moment.")
+            "\nTo change it, call add_sound again with cues (edit this list), or put a layer or comp marker 'sfx: hit' on a moment." + cred)
+
+
+def t_credits(action="check", use="commercial", entry=None, project_dir=None, all=True):
+    """credits.json of the open project: check licenses against the use (and every footage file in the AE project), print
+    the end credits, list, or add an entry by hand (a VO or a track made outside Motion DNA)."""
+    import credits
+    folder = pathlib.Path(project_dir) if project_dir else _project_folder()
+    if action == "add":
+        if not entry or not (entry.get("file") or entry.get("title")):
+            return "give entry {file or title, source, license, author, model, prompt, url, kind}"
+        base = credits.classify(entry["file"]) if entry.get("file") else {}
+        return _credit({**base, **entry, "via": "credits add", "license_by_hand": bool(entry.get("license"))}, folder).strip()
+    if action == "list":
+        items = credits.load(folder)["items"]
+        return "\n".join(f"{e.get('license', '?'):<11} {e.get('source', '?')} · {e.get('title') or e.get('file') or e.get('id')}" for e in items) or f"no credits.json entries in {folder.as_posix()}"
+    if action == "text":
+        return credits.text(folder, bool(all))
+    files = []
+    if not project_dir:   # footage the AE project uses: catches material brought in by hand, by run_jsx or before this phase
+        try:
+            raw = run_jsx("""var out = []; for (var i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i);
+  if (it instanceof FootageItem && it.file && it.usedIn.length) out.push(it.file.fsName); } return out.join("\\n");""", includes=())
+            files = [x for x in raw.splitlines() if x.strip()]
+        except RuntimeError:
+            files = []
+    txt, bad = credits.report(folder, use, files, bool(all))
+    return txt + ("\n\nNOT READY: fix the ✗ lines (replace the material or record its license) before delivery." if bad else "")
 
 
 FLORA_JS = f'if (typeof mdna_flora_list !== "function") $.evalFile(new File({json.dumps((ROOT / "panel/host/host.jsx").as_posix())}));\n'
@@ -1534,8 +2075,10 @@ TOOLS_DEF = [
     ("suggest_mix", t_suggest_mix, "Ranked move x curve x duration combinations for a layer (role: enter/exit/emphasis/loop/transition, target: title/text/shape/icon/logo/ui/media/footage/background) and a feel (tones, energy 1-5, avoid). Each line says how to apply it.",
      {"role": {"type": "string"}, "target": {"type": "string"}, "tones": {"type": "array", "items": {"type": "string"}}, "energy": {"type": "integer"},
       "avoid": {"type": "array", "items": {"type": "string"}}, "limit": {"type": "integer"}}),
-    ("list_assets", t_list_assets, "List the assets on this machine: licensed packs (never in the repo) and the free CC0 packs in assets.free/ (flag cc0): SFX, music, overlays, VFX image sequences (fire, smoke, explosions) and particle textures, with category, seconds, loudness and flags.",
-     {"type": {"type": "string", "description": "sfx | music | overlay | vfx | texture"}, "category": {"type": "string"}, "query": {"type": "string"}, "limit": {"type": "integer"}}),
+    ("list_assets", t_list_assets, "List the assets on this machine: licensed packs (never in the repo) and the free CC0 packs in assets.free/ (flag cc0): SFX, music, overlays, VFX image sequences (fire, smoke, explosions) and particle textures, with category, seconds, loudness and flags. source='freesound' (or 'all') also searches Freesound online, CC0 only by default (license='by' adds CC-BY, whose credit is written for you; NonCommercial is never offered), with seconds, author and a preview link; preview=<id> saves one preview MP3 for the user to hear. Without the owner's Freesound key (kept in the OS keychain) or offline it falls back to the local packs and the Freesound sounds downloaded before.",
+     {"type": {"type": "string", "description": "sfx | music | overlay | vfx | texture"}, "category": {"type": "string"}, "query": {"type": "string"}, "limit": {"type": "integer"},
+      "source": {"type": "string", "enum": ["local", "freesound", "all"]}, "license": {"type": "string", "enum": ["cc0", "by"]},
+      "min_s": {"type": "number"}, "max_s": {"type": "number"}, "preview": {"type": "string", "description": "a Freesound id: save its preview MP3"}}),
     ("list_resources", t_list_resources, "Catalog of outside resources Claude may use, each with its license checked: AE scripts and expression libraries, easing math, render automation, VFX footage (fire, smoke, explosions), motion graphics, textures, icons, sound effects, royalty-free music and local generators. Says whether credit is needed, whether it can live in the repo or stays local, how to get it and when to use it. Nothing here is downloaded by itself: ask the user before downloading.",
      {"category": {"type": "string", "description": "ae_script | expression_lib | easing_math | render_automation | import_export | shape_tools | audio_tools | vfx_footage | motion_graphics | textures | illustration_icons | sfx | music | generator"},
       "query": {"type": "string"}, "commercial_only": {"type": "boolean", "description": "default true"}, "no_attribution": {"type": "boolean"},
@@ -1545,14 +2088,16 @@ TOOLS_DEF = [
      {"preset": {"type": "string"}, "layers": {"type": "array", "items": {"type": "string"}}, "comp": {"type": "string"},
       "phase": {"type": "string", "enum": ["in", "out", "both"]}, "stagger_frames": {"type": "number"}, "marker_timing": {"type": "boolean"},
       "duration": {"type": "number"}, "intensity": {"type": "number"}, "direction": {"type": "string"}, "ease": {"type": "string"}, "existing": {"type": "string", "enum": ["modify", "replace"]}}, ["preset"]),
-    ("solid_transition", t_solid_transition, "Flat 2D transition built from solids and masks (like Animation Composer's Flat 2D transitions): coloured pieces cover the frame at the cut and uncover it after, driven by one editable controller (Progress, Direction, Stagger, Ease In / Ease Out token curves, Color 1-3). Timing and curves are Motion DNA tokens: dur = duration token (Tick … Stage), ease_in / ease_out = curve tokens (Surge, Pop, Whip, Land…). Call with no look/type to list the named looks (filter by energy 1-5 or tone); look = a named look, or type = wipe | bars | blinds | split | interleave | stack | iris | diamond | grid (solid pieces over a cut), or zoom | spin | stretch | slide (clip to clip: the outgoing and incoming layers move themselves; both names required). Colours: a hex list, or brand = slug to use the brand's colours. at_s = the cut (default playhead); outgoing/incoming = layer names to trim at the cut.",
+    ("solid_transition", t_solid_transition, "Flat 2D transition built from solids and masks (like Animation Composer's Flat 2D transitions): coloured pieces cover the frame at the cut and uncover it after, driven by one editable controller (Progress, Direction, Stagger, Ease In / Ease Out token curves, Color 1-3). Timing and curves are Motion DNA tokens: dur = duration token (Tick … Stage), ease_in / ease_out = curve tokens (Surge, Pop, Whip, Land…). Call with no look/type to list the named looks (filter by energy 1-5 or tone); look = a named look, or type = wipe | bars | blinds | split | interleave | stack | iris | diamond | grid (solid pieces over a cut), or zoom | spin | stretch | slide (clip to clip: the outgoing and incoming layers move themselves; both names required), iris with shape = any shape layer (a logo outline; look Shape Portal uses a default arch) is the shape portal: the incoming layer grows inside it, a thin edge line (edge px, Color 1) rides it and it owns the frame at at_s; wipe with torn = true (look Torn Paper) is a ragged, white-fibred paper sheet sliding in over 4/12 s on twos (steps = fps, 0 smooth; angle = direction) with the incoming layer printed on it, or a Color 1 sheet. Colours: a hex list, or brand = slug to use the brand's colours. at_s = the cut (default playhead); outgoing/incoming = layer names to trim at the cut.",
      {"look": {"type": "string"}, "type": {"type": "string", "enum": ["wipe", "bars", "blinds", "split", "interleave", "stack", "iris", "diamond", "grid", "dots", "fan", "liquid", "ink", "zoom", "spin", "stretch", "slide", "flash", "dip", "shake", "twirl", "slices", "glitch"]},
       "at_s": {"type": "number"}, "comp": {"type": "string"}, "colors": {"type": "array", "items": {"type": "string"}}, "brand": {"type": "string"},
       "dur": {"type": "string", "description": "duration token: Tick, Blink, Glide, Arrive, Sweep, Stage"}, "duration": {"type": "number", "description": "seconds, overrides dur"},
       "ease_in": {"type": "string", "description": "curve token while covering"}, "ease_out": {"type": "string", "description": "curve token while uncovering"},
       "count": {"type": "integer"}, "angle": {"type": "number"}, "stagger": {"type": "number"},
       "order": {"type": "string", "enum": ["index", "reverse", "center", "edges", "random", "diagonal"]},
-      "cols": {"type": "integer"}, "outgoing": {"type": "string"}, "incoming": {"type": "string"}, "energy": {"type": "integer"}, "tone": {"type": "string"}}),
+      "cols": {"type": "integer"}, "outgoing": {"type": "string"}, "incoming": {"type": "string"}, "energy": {"type": "integer"}, "tone": {"type": "string"},
+      "shape": {"type": "string", "description": "iris: the shape layer the next scene grows inside (shape portal; its fills open it)"}, "edge": {"type": "number", "description": "shape portal: edge line width (px)"}, "torn": {"type": "boolean", "description": "wipe: a torn-paper sheet instead of a flat bar"},
+      "steps": {"type": "number", "description": "torn wipe: stepped motion fps (12 = on twos; 0 = smooth)"}, "position": {"type": "array", "items": {"type": "number"}}, "rot": {"type": "number"}}),
     ("list_kit", t_list_kit, "List the building blocks beyond presets, each with energy, tones, use and the call to make: element (self-sizing titles, callouts, counters, social…), shape (primitives, lines, impacts, fireworks, glitter…), move (2D/3D entrances), text (per-unit text animation, typewriter, captions), look (finishing looks), background, behavior, transition (solid and clip), gltransition (shader wipes, gl_transition), spring (react-spring / anime.js, apply_spring), physics (matter.js), webfx (web libraries: confetti, sparks, scribble, 3D…, add_fx). Filter by kind, energy 1-5, tone or a word.",
      {"kind": {"type": "string", "enum": ["element", "shape", "move", "text", "look", "background", "behavior", "transition", "gltransition", "spring", "physics", "webfx"]}, "energy": {"type": "integer"}, "tone": {"type": "string"}, "query": {"type": "string"}}),
     ("add_shape", t_add_shape, "Animated shape on its own layer, keyed with token curves (Reveal, Size, Stroke, Color 1/2 on the layer): primitives (circle, ring, square, frame, triangle, diamond, pentagon, hexagon, star, sparkle, badge, heart, shield), lines (line, wave, zigzag, arrow, curved_arrow, chevrons, brackets, spiral, infinity, brush, speed_lines), marks (cross, plus, check, dots, loader, rings) and Shape-Elements families (burst, impact with spread/mirror, pops, shape_row, fireworks, glitter, swoosh, confetti), blob (liquid shape that keeps breathing); lines draw on and, with out or hold, travel off. anim: draw | pop | spin | burst | pulse; loop keeps it moving.",
@@ -1586,17 +2131,22 @@ TOOLS_DEF = [
       "style": {"type": "string", "enum": ["highlight", "karaoke", "build", "pop", "word"]}, "size": {"type": "number"}, "position": {"type": "array", "items": {"type": "number"}},
       "colors": {"type": "array", "items": {"type": "string"}}, "brand": {"type": "string"}, "box": {"type": "boolean"}, "stroke": {"type": "boolean"}, "max_chars": {"type": "integer"},
       "max_words": {"type": "integer", "description": "at most this many words per caption (reels: 1-3); a caption never ends on a small word like the, a, de, la"}}),
-    ("add_element", t_add_element, "Semi-finished graphic element that sizes itself to its text (like Animation Composer's titles, callouts, social and counters): label (chip), lower_third (text = name, sub = role), title (text + sub, accent rule), underline / highlight (layer = an existing text layer), callout (point = [x, y]), counter (start → value, prefix/suffix/decimals), timer (value = countdown s, 0 counts up), price_tag (text = price, sub = label), handle (@name pill), bubble, chat (typing dots then text), sticker (tilted outlined word), quote (text, sub = author), text_box (text = title, sub = body), list (items), progress / ring (value %), rating (value of 5), button (text, pressed, click time; a cursor clicks; pressed_box Box on light scenes), kinetic (items = lines), tiles (letters on 3D tiles), media (slot [w, h] + optional layer to fit), scale_title (mode push|drop), cinematic (style neon|blur|kerning), glass_card (text, sub: a smoky frosted pane that blurs what is behind it; size [w, h]), end_card (the Motion DNA logo close, as in the logo manual: the helix mark grows up its diagonal with overshoot, the arrow kicks, MOTION / DNA rise into place below it; style horizontal for the side-by-side lockup; text = wordmark, sub = tagline, size = mark height; close every Motion DNA demo with it), cursor (text = the collaborator's name: a design-tool cursor with a name tag enters from the edge, travels on arcs to each items point, clicks there with a ripple, trails when fast and leaves), selection (text = frame name, slot = [w, h] at position: a cursor drags a selection marquee open from its corner, handles pop, the tag and the live size show; sub = the size line), oversize (text: a word far too big to fit pans across while plate and type strobe through the palette every hold frames, then pulls out to the whole word on the base colour; strobe false = pan only), word_cuts (items = words: one word per beat, each centred on a new flat palette plate), bento (frame to card grid: the base plate shrinks into the hero card, tiles pop in around it, swap colours on the beat; at out the grid folds and the hero grows back to full frame; items = layers to fit in the tiles), masonry (a wall of rounded cards scrolling in columns, neighbours in opposite directions, loops), count_drop (layer = a product, or a placeholder card: it drops in, becomes two, then value copies on the beat, then the plate behind cuts through the palette). outline = true draws boxes as outlines. list_kit shows them all with energy and tones. One controller per element (Reveal, Padding, Radius, Gap, Box/Accent/Text colours). Colours: [box, accent, text] hex, or brand = slug (its colours and fonts). t = in (s, default playhead), out = exit (s, optional).",
+    ("add_element", t_add_element, "Semi-finished graphic element that sizes itself to its text (like Animation Composer's titles, callouts, social and counters): label (chip), lower_third (text = name, sub = role), title (text + sub, accent rule), underline / highlight (layer = an existing text layer), callout (point = [x, y]), counter (start → value, prefix/suffix/decimals), timer (value = countdown s, 0 counts up), price_tag (text = price, sub = label), handle (@name pill), bubble, chat (typing dots then text), sticker (tilted outlined word), quote (text, sub = author), text_box (text = title, sub = body), list (items), progress / ring (value %), rating (value of 5), button (text, pressed, click time; a cursor clicks; pressed_box Box on light scenes), kinetic (items = lines), tiles (letters on 3D tiles), media (slot [w, h] + optional layer to fit), scale_title (mode push|drop), cinematic (style neon|blur|kerning), glass_card (text, sub: a smoky frosted pane that blurs what is behind it; size [w, h]), end_card (the Motion DNA logo close, as in the logo manual: the helix mark grows up its diagonal with overshoot, the arrow kicks, MOTION / DNA rise into place below it; style horizontal for the side-by-side lockup; text = wordmark, sub = tagline, size = mark height; close every Motion DNA demo with it), cursor (text = the collaborator's name: a design-tool cursor with a name tag enters from the edge, travels on arcs to each items point, clicks there with a ripple, trails when fast and leaves), selection (text = frame name, slot = [w, h] at position: a cursor drags a selection marquee open from its corner, handles pop, the tag and the live size show; sub = the size line), oversize (text: a word far too big to fit pans across while plate and type strobe through the palette every hold frames, then pulls out to the whole word on the base colour; strobe false = pan only), word_cuts (items = words: one word per beat, each centred on a new flat palette plate), bento (frame to card grid: the base plate shrinks into the hero card, tiles pop in around it, swap colours on the beat; at out the grid folds and the hero grows back to full frame; items = layers to fit in the tiles), masonry (a wall of rounded cards scrolling in columns, neighbours in opposite directions, loops), count_drop (layer = a product, or a placeholder card: it drops in, becomes two, then value copies on the beat, then the plate behind cuts through the palette). Edit devices (feed times the cuts or bars of audio_markers; lead = frames earlier): swap_fields (hold-and-swap: a full-frame field changes colour on every time while a held word stays; text = the word, or layer = a logo/icon layer to hold; fields = hex list; flash = true adds a 1-frame flash per swap, capped at 40 % on light fields; one marker per swap on the controller, move them to retime), sentence_cards (one word per shot on its own field: items = words (or text = the sentence), times = one per word, pairs = [[field, word], …] hex, italic = indexes of the serif-italic accent words, fitted to 86 % of the width, slam 112→100 % in 4 frames), logo_grid (layer = the logo; without it a 'PLACEHOLDER · logo' precomp stands in: construction guides and circles draw on with trim paths, then the logo wipes in (style pop: pops), the guides fade; extend = px past the logo, 0 = full frame; stroke; hold). outline = true draws boxes as outlines. list_kit shows them all with energy and tones. One controller per element (Reveal, Padding, Radius, Gap, Box/Accent/Text colours). Colours: [box, accent, text] hex, or brand = slug (its colours and fonts). t = in (s, default playhead), out = exit (s, optional).",
      {"kind": {"type": "string", "enum": ["label", "lower_third", "title", "underline", "highlight", "callout", "counter", "timer", "price_tag", "handle", "bubble", "sticker",
                                           "quote", "list", "progress", "button", "kinetic", "tiles", "text_box", "media", "scale_title", "cinematic", "chat", "rating", "ring", "glass_card", "end_card", "cursor", "selection",
-                                          "oversize", "word_cuts", "bento", "masonry", "count_drop"]},
+                                          "swap_fields", "sentence_cards", "logo_grid", "oversize", "word_cuts", "bento", "masonry", "count_drop"]},
       "palette": {"type": "array", "items": {"type": "string"}, "description": "oversize / word_cuts / bento / masonry / count_drop: every colour, base first (default: colors, else all the brand's colours)"},
-      "hold": {"type": "number", "description": "frames per colour or word (oversize 5, word_cuts 15, count_drop 10)"}, "swap": {"type": "number", "description": "bento: s between tile colour swaps (0 = never)"},
+      "hold": {"type": "number", "description": "frames per colour or word (oversize 5, word_cuts 15, count_drop 10); logo_grid: s the finished logo holds"}, "swap": {"type": "number", "description": "bento: s between tile colour swaps (0 = never)"},
       "beat": {"type": "number", "description": "count_drop: s between copies"}, "speed": {"type": "number", "description": "masonry: px/s"}, "count": {"type": "integer", "description": "masonry: columns"},
       "ink": {"type": "string", "description": "oversize / word_cuts: type colour on the plates"}, "strobe": {"type": "boolean", "description": "oversize: false = pan without the colour strobe"},
       "items": {"type": "array", "description": "list / kinetic: strings; word_cuts: the words; bento: layer names to fit into the tiles; count_drop: a different product layer per step; cursor: click points [[x, y], …]"}, "value": {"type": "number"}, "start": {"type": "number"}, "style": {"type": "string"}, "mode": {"type": "string"},
       "outline": {"type": "boolean"}, "slot": {"type": "array", "items": {"type": "number"}}, "click": {"type": "number"}, "pressed": {"type": "string"}, "prefix": {"type": "string"},
-      "suffix": {"type": "string"}, "decimals": {"type": "integer"}, "width": {"type": "number"}, "text": {"type": "string"}, "sub": {"type": "string"}, "pressed_box": {"type": "string", "enum": ["Text", "Box"]}, "logo": {"type": "string", "description": "end_card: a mark JSON from tools/logo_to_shape.py + tools/logo_strokes.py (default: the Motion DNA mark)"},
+      "suffix": {"type": "string"}, "decimals": {"type": "integer"}, "width": {"type": "number"}, "text": {"type": "string"}, "sub": {"type": "string"}, "pressed_box": {"type": "string", "enum": ["Text", "Box"]},
+      "times": {"type": "array", "items": {"type": "number"}, "description": "swap_fields / sentence_cards: swap or shot times (s), e.g. the cuts of audio_markers"},
+      "fields": {"type": "array", "items": {"type": "string"}, "description": "swap_fields: field colours (hex, cycled)"}, "flash": {"type": "boolean"},
+      "lead": {"type": "number", "description": "frames to shift every time earlier"}, "pairs": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}, "description": "sentence_cards: [[field, word], …] hex"},
+      "italic": {"type": "array", "items": {"type": "integer"}, "description": "sentence_cards: indexes of the serif-italic accent words"}, "end": {"type": "number"},
+      "extend": {"type": "number"}, "stroke": {"type": "number"}, "logo": {"type": "string", "description": "end_card: a mark JSON from tools/logo_to_shape.py + tools/logo_strokes.py (default: the Motion DNA mark)"},
       "layer": {"type": "string"}, "point": {"type": "array", "items": {"type": "number"}}, "comp": {"type": "string"}, "t": {"type": "number"}, "out": {"type": "number"},
       "colors": {"type": "array", "items": {"type": "string"}}, "brand": {"type": "string"}, "size": {"type": "number"},
       "position": {"type": "array", "items": {"type": "number"}}, "padding": {"type": "array", "items": {"type": "number"}}, "radius": {"type": "number"},
@@ -1612,9 +2162,10 @@ TOOLS_DEF = [
     ("apply_pack", t_apply_pack, "Apply a style pack to a whole comp (or the named layers): titles, text, shapes, media and logo each get the pack's preset, staggered.",
      {"pack": {"type": "string"}, "comp": {"type": "string"}, "layers": {"type": "array", "items": {"type": "string"}},
       "phase": {"type": "string", "enum": ["in", "out", "both"]}, "marker_timing": {"type": "boolean"}, "duration": {"type": "number"}, "intensity": {"type": "number"}, "existing": {"type": "string", "enum": ["modify", "replace"]}}, ["pack"]),
-    ("add_asset", t_add_asset, "Place an asset by exact name from list_assets in a comp at a time (default: playhead): sfx or music (audio, gain_db), overlay (full frame, looped, blend + opacity), or vfx (a free CC0 image sequence with alpha: fire, smoke, explosion; blend default add, scale %).",
+    ("add_asset", t_add_asset, "Place an asset by exact name from list_assets in a comp at a time (default: playhead): sfx or music (audio, gain_db), overlay (full frame, looped, blend + opacity), or vfx (a free CC0 image sequence with alpha: fire, smoke, explosion; blend default add, scale %). name 'freesound:<id>' downloads that Freesound sound into the project's folder (sound/freesound: its HQ preview as WAV, all an API key gets), refusing NonCommercial (license='cc0' also refuses CC-BY), or reuses the copy downloaded before when offline. Every placement is recorded in the project's credits.json.",
      {"name": {"type": "string"}, "type": {"type": "string", "enum": ["sfx", "music", "overlay", "vfx"]}, "time_s": {"type": "number"}, "gain_db": {"type": "number"},
-      "opacity": {"type": "number"}, "blend": {"type": "string"}, "scale": {"type": "number"}, "comp": {"type": "string"}}, ["name"]),
+      "opacity": {"type": "number"}, "blend": {"type": "string"}, "scale": {"type": "number"}, "comp": {"type": "string"},
+      "license": {"type": "string", "enum": ["cc0", "by"], "description": "Freesound only: by (default) accepts CC0 and CC-BY (credited), cc0 only CC0"}}, ["name"]),
     ("apply_spring", t_apply_spring, "Springs and named eases from open-source motion libraries (react-spring 10 presets default, gentle, wobbly, stiff, slow, molasses; anime.js 4 springs by bounce and its outBack, outElastic, outBounce, outExpo, inOutCirc), applied as an expression that plays the curve between a property's first two keyframes. Use it when a brief asks for a real spring, wobble, elastic or bounce, which the token curves do not reach (they overshoot about 8 % at most). Call with no name to list them with overshoot, settle time and the closest token. props default position, scale, rotation (2+ keys each).",
      {"name": {"type": "string"}, "layers": {"type": "array", "items": {"type": "string"}}, "comp": {"type": "string"}, "props": {"type": "array", "items": {"type": "string"}}}),
     ("physics", t_physics, "Real 2D physics for layers (matter.js, simulated then baked to Position and Rotation keyframes, so the comp needs nothing to play): mode fall (the layers fall from where they are and pile on the floor, the comp's bottom edge), drop_in (they start above the frame one after another and land in a pile), burst (they fly out from the group's centre, spinning, and fall out of frame). Each layer is a box the size of its visible content (circles: names to treat as circles). t = start (default playhead), duration s, gravity (1 = Earth-like at 1080p), bounce 0-1, stagger s between drops, every = key every N frames. Replaces the layers' Position and Rotation keys; 2D layers without a parent.",
@@ -1627,12 +2178,32 @@ TOOLS_DEF = [
     ("add_fx", t_add_fx, "Effects made with open-source web libraries, rendered on this machine frame by frame (with alpha) and placed in the comp: confetti cannons and particle fireworks (tsParticles; add_shape confetti / fireworks are the native, editable versions), sparks (PixiJS), scribble (paper.js hand-drawn circle/underline/cross/arrow/box around a target layer), flow field (p5.js generative lines, background), living gradient (OGL, background), helix 3d (three.js: the DNA helix in 3D, or a glTF product turntable with opts.model), drop 3d (three.js + Rapier: 3D shapes rain and pile up). target = a layer the effect aims at (scribble draws around it, sparks and confetti burst from it). opts = the page's options (see the list), colors or brand for colours. Call with no kind to list them. Renders are cached, so the same call is instant the second time.",
      {"kind": {"type": "string"}, "comp": {"type": "string"}, "at_s": {"type": "number"}, "duration": {"type": "number"}, "target": {"type": "string"},
       "opts": {"type": "object"}, "colors": {"type": "array", "items": {"type": "string"}}, "brand": {"type": "string"}}),
+    ("render_3d", t_render_3d, "3D (phase 8): build and render a scene in Blender in the background (no Blender window): GLB models or primitives, a look-dev rig (studio, softbox, dramatic, flat), materials (matte, soft, gloss, metal, chrome, glass, frosted, emissive, keep), a camera rig moved on a token curve (static, push, dolly_in, dolly_out, orbit, truck, crane, reveal), objects keyed on token curves. Writes RGBA frames, depth and one matte per anchored object, and anchors: points fixed on objects (origin, center, top, bottom, front, left, right or [x,y,z]) with their screen position per frame (sub-pixel), depth, size, in-frame and occluded flags, plus the camera in After Effects space. spec = the scene (format: research/platforms/blender/mdna_3d.py; written to renders/3d/<name>/scene.json) or spec_path; frames = '1-12' to render part; still = one frame. With markers in the spec it also measures the pin error in px. Call with nothing to list the presets.",
+     {"spec": {"type": "object"}, "spec_path": {"type": "string"}, "name": {"type": "string"}, "frames": {"type": "string"}, "still": {"type": "integer"}}),
+    ("import_3d", t_import_3d, "3D (phase 8): bring a render_3d folder into a comp (default active, same aspect as the render): the frames, one 2D null per anchor ('<name> @<anchor>', with Depth, Radius and Visible), one 3D null per anchor and the matched camera ('<name> CAMERA', so 3D layers sit in the scene with its perspective), the object mattes ('<name> MATTE <object>'), the floor shadow ('<name> SHADOW': shadow = opacity, default 85, shadow_color) and the glow ('<name> GLOW': Add + blur, glow = opacity, default 70) when the render wrote them. pins = [{layer, anchor, dx, dy, scale (grow with the object), hide (default true: hidden when off frame or occluded), mode: '2d' | '3d' (a 3D layer that faces the camera), behind: object (passes behind it through its matte), side: 'auto' | 'left' | 'right' (turntables: the label sits on its part's side of the axis, at least clear px from it, and fades out to switch sides; axis = an anchor on the turning axis or an x in px, fade = px), soften (frames: visibility fades instead of cutting)}]: the layers stay live text/shapes, their position follows by expression with a 'Pin offset' effect to drag.",
+     {"dir": {"type": "string"}, "comp": {"type": "string"}, "name": {"type": "string"}, "start": {"type": "number"}, "camera": {"type": "boolean"}, "shadow": {"type": "number"}, "glow": {"type": "number"}, "shadow_color": {"type": "string"},
+      "pins": {"type": "array", "items": {"type": "object"}}}, ["dir"]),
+    ("add_model", t_add_model, "3D (phase 8): place a GLB/glTF/OBJ model in the comp with After Effects' Advanced 3D renderer (AE 2024+; the comp is switched to it), an environment light lit by the same studio HDRI render_3d reflects (hdri = a file of library/3d.json hdris or a path; false = AE's default), and the library's camera rig on a token curve: move static | push | dolly_in | dolly_out | orbit (angle) | truck (amount m) | crane (amount m) | reveal, ease = a two-key token, frames, start (s), distance / height / azimuth / lens / target as in render_3d (metres; 1 m = 100 px). A GLB is placed with its own origin on the world origin (AE centres models on their bounds; this puts them back), at 1 m = 100 px, so the same rig in render_3d and here frames the model the same way. The rig is a null (orbit, truck) and its child camera (dolly, crane): two keys each, editable.",
+     {"hdri": {"type": ["string", "boolean"]}, "path": {"type": "string"}, "comp": {"type": "string"}, "name": {"type": "string"}, "move": {"type": "string"}, "ease": {"type": "string"},
+      "frames": {"type": "integer"}, "start": {"type": "number"}, "angle": {"type": "number"}, "amount": {"type": "number"}, "distance": {"type": "number"},
+      "height": {"type": "number"}, "azimuth": {"type": "number"}, "lens": {"type": "number"}, "target": {"type": "array", "items": {"type": "number"}},
+      "scale_pct": {"type": "number"}, "env": {"type": "boolean"}, "camera": {"type": "boolean"}}, ["path"]),
     ("record_screen", t_record_screen, "Record the screen with OBS Studio, only when the user asks for a recording (OBS must be open with Tools > WebSocket Server Settings enabled): action status | start | stop | scenes; scene switches the OBS scene first. stop saves the recording and imports it into the comp (default: active) at time_s, for UI demos and tutorials.",
      {"action": {"type": "string", "enum": ["status", "start", "stop", "scenes"]}, "scene": {"type": "string"}, "comp": {"type": "string"}, "time_s": {"type": "number"}}),
-    ("add_character", t_add_character, "A pixel character, ready to animate, built in After Effects from its file (library/characters/<slug>/character.json; default the-agent, The Agent robot): one crisp layer per emotion (neutral, happy, excited, curious, surprised, love, sad, focused, thinking, proposing, confused, proud, blink; the one asked for is on) and one per mouth shape. Give audio (a voice line, any format) and it is lipsynced: the mouth layers are keyed from the line's word timings (Rhubarb shapes A-H, X at rest) and the voice is added. The same character is drawn as editable pixel art in Figma (motion-adn, 11 · Characters; python tools/character_kit.py figma <slug>). Builds comp CHAR__<slug>; put it in a scene with a precomp layer.",
-     {"slug": {"type": "string"}, "emotion": {"type": "string"}, "audio": {"type": "string"}, "text": {"type": "string"}, "scale": {"type": "number"}}),
-    ("lipsync", t_lipsync, "Mouth shapes over time for a voice line, from its word timings (faster-whisper), Rhubarb set A-H and X at rest, held 2 frames or more. add_character with audio uses it; call it alone to time another rig.",
-     {"audio": {"type": "string"}, "text": {"type": "string"}, "slug": {"type": "string"}}, ["audio"]),
+    ("add_character", t_add_character, "A pixel character, ready to animate, built in After Effects from its file (library/characters/<slug>/character.json; default the-agent, The Agent robot): one crisp layer per emotion (neutral, happy, excited, curious, surprised, love, sad, focused, thinking, proposing, confused, proud, blink; the one asked for is on) and one per mouth shape. Give audio (a voice line, any format) and it is lipsynced: the mouth layers are keyed from the line's word timings (Rhubarb shapes A-H, X at rest) and the voice is added. The same character is drawn as editable pixel art in Figma (motion-adn, 11 · Characters; python tools/character_kit.py figma <slug>). Builds comp CHAR__<slug>; put it in a scene with a precomp layer. The same character as a vector rig (style vector, or any call with perform) is built instead as a live, editable shape-layer rig on one controller null in comp 'CHAR__<slug> · vector' (or comp): drawn from the pixel parts, so it stays on model; move the null and it rolls on its base without skidding (hubs turn by distance / wheel radius) and leans into the move, settling at each stop; perform is a list of actions: roll {t, to, speed}, hop {t, height, name}, gesture {t, kind: a pose of the file (wave, point, cheer, think, present), hold}, mood {t, name, hold}, look {t, x, y in screen pixels}, say (from audio); its QA (slip_px, 0 means it rolls) comes back. x, y: the ground point; scale in % (100 = 4 px per sprite pixel).",
+     {"slug": {"type": "string"}, "emotion": {"type": "string"}, "audio": {"type": "string"}, "text": {"type": "string"}, "scale": {"type": "number"},
+      "style": {"type": "string", "enum": ["pixel", "vector"]}, "perform": {"type": "array", "items": {"type": "object"}}, "comp": {"type": "string"},
+      "x": {"type": "number"}, "y": {"type": "number"}, "at_s": {"type": "number"}}),
+    ("lipsync", t_lipsync, "Mouth shapes over time for a voice line, from its word timings (faster-whisper), Rhubarb set A-H and X at rest, held 2 frames or more, then fitted to the voice and scored: openness vs loudness correlation, best lag (positive = the mouth trails the sound; 0 or -1 is right), mouth shut while loud, flutter (shapes held under 2 frames). The fit shifts the keys by the lag, opens a shut mouth on loud frames and rests it on silences, and is kept only when the score improves. add_character with audio uses it; call it alone to time another rig.",
+     {"audio": {"type": "string"}, "text": {"type": "string"}, "slug": {"type": "string"}, "score": {"type": "boolean"}}, ["audio"]),
+    ("zoom_chain", t_zoom_chain, "An infinite zoom chain, native and editable: scenes that zoom into each other seamlessly and loop (the last opens into the first). Each scene is its own comp (placeholder scenes 'ZOOM · Scene i · <label>' unless you pass comps) holding a PORTAL guide layer: move or scale it inside the scene and the dive aims there, live. A camera null drives it (Depth keys on a token curve, Roundness: rounded portals that square off as they fill the frame, Loop). hold/dive in seconds per scene; creep keeps the camera moving during holds. Check the loop of a render with python tools/motion_qa.py --loop.",
+     {"comp": {"type": "string"}, "scenes": {"type": "number"}, "comps": {"type": "array", "items": {"type": "string"}}, "labels": {"type": "array", "items": {"type": "string"}},
+      "colors": {"type": "array", "items": {"type": "string"}}, "hold": {"type": "number"}, "dive": {"type": "number"}, "round": {"type": "number"},
+      "creep": {"type": "number"}, "ease": {"type": "string"}, "name": {"type": "string"}, "at_s": {"type": "number"}}),
+    ("screen_replace", t_screen_replace, "Screen replacement inside footage (shot or generated): tracks the screen's four corners in perspective (KLT + RANSAC homography, edges re-found on the screen colour; a hand over an edge does not move it), then pins a live comp into it, hands and heads in front (the plate keyed with Keylight inside the screen quad and laid over the content, so blurred fingers blend; or matte = a person matte file) and the glass reflection on top. Corner nulls stay editable. Give clip (a file) or layer (a footage layer in comp); corners [ulx,uly,urx,ury,llx,lly,lrx,lry] on frame 0 when the screen is not a flat green/blue (then key 'none'). content = the comp to show (default a 'PLACEHOLDER · screen' comp).",
+     {"clip": {"type": "string"}, "comp": {"type": "string"}, "layer": {"type": "string"}, "corners": {"type": "array", "items": {"type": "number"}},
+      "key": {"type": "string"}, "content": {"type": "string"}, "matte": {"type": "string"}, "tolerance": {"type": "number"}, "bleed": {"type": "number"},
+      "reflection": {"type": "number"}, "name": {"type": "string"}}),
     ("add_sound", t_add_sound, "Sound effects for a comp, made in code with Motion DNA's sound kit (Tone.js; whoosh, swish, pop, tick, click, hit, riser, sub, chime, shimmer, type, glitch), so they are ours to ship. Default (auto): it reads the comp and gives each visible action its sound, few and exact: a cut or a large fast move whooshes, a medium move swishes, a scale-up pops, a text arriving ticks, and a layer or comp marker 'sfx: <name>' is obeyed; a cue lands one frame after its picture and a repeated sound rotates takes. Or pass cues [{t, sfx, dur, gain, pitch, pan}] (t = the moment it lands). bed {bpm, mood: pulse|tick|ambient} is only a temp bed: real music goes in with add_asset. Writes one WAV next to the project (sound/) and adds it as the layer 'Motion DNA sound', replacing the last one. Run it when the animation is final and again after any retiming; chime and shimmer read as synthetic, keep them for a single payoff.",
      {"cues": {"type": "array", "items": {"type": "object"}}, "comp": {"type": "string"}, "auto": {"type": "boolean"}, "bed": {"type": "object"},
       "gain_db": {"type": "number"}, "density": {"type": "string", "enum": ["few", "all"]}, "replace": {"type": "boolean"}}),
@@ -1645,19 +2216,27 @@ TOOLS_DEF = [
      {"audio": {"type": "string"}, "layers": {"type": "array", "items": {"type": "string"}}, "property": {"type": "string"},
       "mode": {"type": "string", "enum": ["level", "hits", "beats"]}, "rest": {"type": "number"}, "peak": {"type": "number"}, "smooth": {"type": "number"},
       "decay_s": {"type": "number"}, "every": {"type": "number"}, "threshold_db": {"type": "number"}, "comp": {"type": "string"}}, ["audio", "layers"]),
-    ("render_frame", t_render_frame, "Look at a comp: one frame (time_s; default the playhead) or several (times = [s, …]) come back as images, also saved as PNG in research/mcp. max_width caps the longest side (default 960 px; 0 = full size).",
-     {"time_s": {"type": "number"}, "times": {"type": "array", "items": {"type": "number"}}, "comp": {"type": "string"}, "max_width": {"type": "number"}}),
+    ("render_frame", t_render_frame, "Look at a comp: one frame (time_s; default the playhead) or several (times = [s, …]) come back as images, also saved as PNG in research/mcp. max_width caps the longest side (default 960 px; 0 = full size). analyze=true (full size) adds numbers per frame: content bounds, empty margins, flat edge bands (black bars) per side, coverage %, and the sides where content touches the frame edge (an element running off frame).",
+     {"time_s": {"type": "number"}, "times": {"type": "array", "items": {"type": "number"}}, "comp": {"type": "string"}, "max_width": {"type": "number"}, "analyze": {"type": "boolean"}}),
     ("contact_sheet", t_contact_sheet, "Look at a whole animation in one image: frames (default 9, max 36) sampled evenly between start_s and end_s (default the whole comp), or at times = [s, …], in a labelled grid (time and frame on each cell, left to right, top to bottom). Use it to judge timing, easing, holds and staggers before rendering, for a fraction of the cost of separate frames.",
      {"comp": {"type": "string"}, "frames": {"type": "number"}, "start_s": {"type": "number"}, "end_s": {"type": "number"}, "times": {"type": "array", "items": {"type": "number"}},
       "cols": {"type": "number"}, "cell_width": {"type": "number"}}),
     ("compare_frame", t_compare_frame, "Compare a frame of the comp with a reference image (a design frame from Figma, a still of the video being matched, an earlier approved render): render | reference | difference side by side, black where they match, plus the mean difference in %. Use it to converge on a match.",
      {"reference": {"type": "string"}, "time_s": {"type": "number"}, "comp": {"type": "string"}, "cell_width": {"type": "number"}}, ["reference"]),
+    ("pace_check", t_pace_check, "Score a render's pace and motion against real reels (library/pace_norms.json: 54 studio reels measured by MotionMaxxing X plus our 20 references): real cuts/min (flicker runs counted once), median shot, share of shots of 2 s or more, picture changes/min (cuts plus big changes inside a shot), dead holds (nothing moving for hold s), freezes (a move stopping dead for a frame), flashes and, with sound, loudness, hit lift (cuts landing on strong hits more than chance) and how motion follows the music. Rule 16 (key-word lead): words + keys measure how far each key word's picture change leads the spoken word. Each number comes with the group's median, p25-p75 and the render's percentile; profile adds our targets for the kind of piece (brand-reel, vo-explainer, calm-film). group: all | source:mmx | source:ours | category:brand identity | category:UI/SaaS | category:kinetic type | category:2D character | category:studio mix | category:mixed media | energy:1..4. Give video (a file) or comp (rendered first with render_comp, which blocks AE). strip = times to show 8 consecutive frames from. Writes pace.json, timeline.png and strips.png in _pace/<name>/ next to the video: read the timeline, then fix holds, pace or sync and check again.",
+     {"video": {"type": "string"}, "comp": {"type": "string"}, "group": {"type": "string"}, "profile": {"type": "string", "enum": ["brand-reel", "vo-explainer", "calm-film"]},
+      "strip": {"type": "array", "items": {"type": "number"}}, "hold": {"type": "number"}, "stopmotion": {"type": "boolean"},
+      "words": {"type": "string", "description": "rule 16: runs when given with keys: the VO's word times (vo_words.py JSON)"},
+      "keys": {"type": "array", "items": {"type": "string"}, "description": "rule 16: the key words whose picture should change lead[0]-lead[1] s before they are said"},
+      "lead": {"type": "array", "items": {"type": "number"}, "description": "rule 16: [lo, hi] seconds, default [0.1, 0.3]"}}),
+    ("mix_audio", t_mix_audio, "Mix the soundtrack from one JSON file (tools/audio_mix.py documents every key): voice-over phrases placed and levelled (fx phone for a call voice), VO peaks held near its speech level (vo_crest_db), music placed (or slid so its last hit lands on end_hit, the end-card cut), lengthened by repeating whole bars (repeat), stopped for a beat before a drop or the logo (stops), ducked under the speech (duck.db: -9 light bed, -12..-15 dense music), sound effects on their frames, then mastered to target_lufs (-14 VO film or social, -16 web, -10/-11 music-only reel) under a true-peak ceiling (-1 dBTP). Writes vo/music/sfx stems and the mix in a new out folder per round and, unless place=false, puts the stems in the comp as 'Motion DNA mix · …' layers (replacing the last ones). Reports the loudness reached and 'VO over music on speech' (aim for a median of 10 dB or more). The stems are rendered audio (ducking and stops baked in): for ducking you can edit as keyframes use audio_markers duck= instead. It replaces add_sound's and audio_markers' ducking for that comp; the raw VO and music layers it mixed are muted, not removed: mute the 'Motion DNA sound' layer if the same cues are in sfx, and do not also duck with audio_markers.",
+     {"spec": {"type": "string"}, "comp": {"type": "string"}, "place": {"type": "boolean"}}, ["spec"]),
     ("render_comp", t_render_comp, "Render a comp to MP4 through AE's render queue (renders/mcp/<comp>.mp4). Blocks AE while rendering.",
      {"comp": {"type": "string"}, "wait_s": {"type": "number"}}),
     ("list_brands", t_list_brands, "List brand profiles (library/brands): custom styles that learn from every review, each with its base style, curve, tones and how many rules it has learned.", {}),
     ("get_brand", t_get_brand, "Read a brand profile before animating for that brand: identity (colours, fonts, logo), feel (energy, tones, base style, curve, transition), preferred and avoided presets, and every rule learned in its reviews, by category. Follow it.",
      {"slug": {"type": "string"}}, ["slug"]),
-    ("add_brand_note", t_add_brand_note, "Save a review note as a rule in a brand profile, so the next piece for that brand starts with it. Write one instruction anyone can follow without context, plus why. category: layout | typography | motion | effects | color | audio | edit | process.",
+    ("add_brand_note", t_add_brand_note, "Save a review note as a rule in a brand profile, so the next piece for that brand starts with it. Write one instruction anyone can follow without context, plus why. category: layout | typography | motion | effects | color | audio | edit | process (left out: read from the note's words). project = the production (case slug or folder): the note also lands in its open review round.",
      {"slug": {"type": "string"}, "rule": {"type": "string"}, "category": {"type": "string"}, "why": {"type": "string"},
       "project": {"type": "string"}, "by": {"type": "string"}}, ["slug", "rule"]),
     ("apply_brand", t_apply_brand, "Animate a comp (or the named layers) in a brand's style: its base style, layer role by layer role, on the brand's own curve.",
@@ -1668,26 +2247,41 @@ TOOLS_DEF = [
       "duration": {"type": "number"}, "intensity": {"type": "number"}}, ["preset", "outgoing", "incoming"]),
     ("matte", t_matte, "Cut the subject (person, product, car) out of a still or a video on this computer's GPU (InSPyReNet, no cost): a still gives a PNG with alpha (<name>_cutout.png), a video a ProRes 4444 .mov with alpha (<name>_matte.mov). import_to_comp: a comp name to add it to as a layer, fitted to the frame. Use it for text behind a subject, product cutouts, and contour strokes.",
      {"source": {"type": "string"}, "out": {"type": "string"}, "size": {"type": "string"}, "fps": {"type": "number"}, "import_to_comp": {"type": "string"}}, ["source"]),
-    ("audio_markers", t_audio_markers, "Timing from sound, so cuts and keys land on it: reads the file of an audio or video layer and puts markers on it. mode beats = a steady beat grid with the tempo (every = 2 or 4 for every 2nd or 4th beat), hits = the strong accents, phrases = the spoken spans of a voice-over (markers with their length, and a timing table). duck = a music layer to lower duck_db (default -9) under the phrases, with a short attack and a 0.35 s release. Runs on any computer (ffmpeg + numpy).",
-     {"layer": {"type": "string"}, "mode": {"type": "string", "enum": ["beats", "hits", "phrases"]}, "comp": {"type": "string"}, "duck": {"type": "string"},
+    ("audio_markers", t_audio_markers, "Timing from sound, so cuts and keys land on it: reads the file of an audio or video layer and puts markers on it. mode beats = a steady beat grid with the tempo (every = 2 or 4 for every 2nd or 4th beat), bars = the bar starts (downbeats), drops = where the music lands at full level after a quieter stretch (plan the big moments there: generated music rarely drops where the prompt asked), hits = the strong accents, cuts = the strong hits pulled 2 frames early (the cut list for an edit locked to the music: cut on these, never after the hit), phrases = the spoken spans of a voice-over (markers with their length, and a timing table). Pick one lock per piece and say it in the pitch: grid (every shot a whole number of beats), hit (cuts on the strong hits) or phrase (cuts on the voice-over). duck = a music layer to lower duck_db (default -9) under the phrases, with a short attack and a 0.35 s release. Runs on any computer (ffmpeg + numpy).",
+     {"layer": {"type": "string"}, "mode": {"type": "string", "enum": ["beats", "bars", "drops", "hits", "cuts", "phrases"]}, "comp": {"type": "string"}, "duck": {"type": "string"},
       "duck_db": {"type": "number"}, "every": {"type": "integer"}, "threshold_db": {"type": "number"}, "limit": {"type": "integer"}, "replace": {"type": "boolean"}}, ["layer"]),
     ("text_behind", t_text_behind, "Technique 'Text behind people': puts a text layer behind the person or product of a footage layer (still or video). It mattes the subject on this computer's GPU (matte), adds the cut-out above the text, parented to the subject so it follows its moves. Animate the text as usual; render a frame to check.",
      {"subject": {"type": "string"}, "text": {"type": "string"}, "comp": {"type": "string"}}, ["subject", "text"]),
     ("check_layout", t_check_layout, "Layout QA on built comps (default: the active comp), before you report a build as done: text overlapping text, text outside the 40 px safe area, text under 32 px, low contrast, graphics on faces, substituted fonts. Fix every warning or say why it stays.",
      {"comps": {"type": "array", "items": {"type": "string"}}}),
-    ("resize_comp", t_resize_comp, "Social resizes of a comp (default: the active one): duplicates it once per size — 9:16 (1080x1920), 1:1 (1080x1080) and 4:5 (1080x1350) by default; also 16:9, 4:3, 2:3 or any WxH such as 1200x628 — keeping every keyframe and expression (nothing is re-keyed), and reframes it inside the size's title-safe area (9:16 stays clear of the Reels/TikTok/Shorts interface). Full-frame backgrounds (plates, solids, footage, adjustment layers) cover the new frame. mode reflow (default): layers that rest on or next to each other, or read each other by expression (kit elements and their boxes), move as a group, each group keeps its own size where it fits (never above the source size) and is placed round the frame centre, groups that would collide are stacked in reading order, so a 16:9 title stays legible in 9:16; mode fit: the whole layout scales as one block, and a text that would still rest outside the safe area gets its own fit null. Every placement is a null ('SS resize · content', 'SS resize · bg', 'SS fit · <layer>': shy guide layers) to adjust by hand. New comps are named '<comp> · 9x16' etc. Runs check_layout on each (check=false skips it); then look at each with render_frame. Layers inside precomps are not reframed. safe = title-safe insets [top, right, bottom, left] as fractions to override the default.",
+    ("resize_comp", t_resize_comp, "Social resizes of a comp (default: the active one): duplicates it once per size — 9:16 (1080x1920), 1:1 (1080x1080) and 4:5 (1080x1350) by default; also 16:9, 4:3, 2:3 or any WxH such as 1200x628 — keeping every keyframe and expression (nothing is re-keyed), and reframes it inside the size's title-safe area (9:16 stays clear of the Reels/TikTok/Shorts interface). Full-frame backgrounds (plates, solids, footage, adjustment layers) cover the new frame. mode reflow (default): layers that rest on or next to each other, or read each other by expression (kit elements and their boxes), move as a group, each group keeps its own size where it fits (never above the source size) and is placed round the frame centre, groups that would collide are stacked in reading order, so a 16:9 title stays legible in 9:16; mode fit: the whole layout scales as one block, and a text that would still rest outside the safe area gets its own fit null. Every placement is a null ('SS resize · content', 'SS resize · bg', 'SS fit · <layer>': shy guide layers) to adjust by hand. New comps are named '<comp> · 9x16' etc. Runs check_layout on each (check=false skips it); then look at each with render_frame. Layers inside precomps are not reframed. safe = title-safe insets [top, right, bottom, left] as fractions to override the default. mode boxed (the boxed social cut): instead of reframing, the finished film plays as a rounded screen with a shadow inside each size (default 9:16, 4:5, 1:1) on a branded background, with karaoke captions above it lit word by word (words = [[start, end, 'word'], …] in film time, or words_path = a words JSON), a chapter label below it (marks = [[t, 'LABEL'], …], default the comp's markers), a progress bar, inside the platform safe zones (9:16 keeps the top 14 % and bottom 20 % clear); colors = [bg, text, highlight] or brand.",
      {"comp": {"type": "string"}, "sizes": {"type": "array", "items": {"type": "string"}, "description": "9:16 | 1:1 | 4:5 | 16:9 | 4:3 | 2:3 | WxH; default 9:16, 1:1, 4:5"},
-      "mode": {"type": "string", "enum": ["reflow", "fit"]}, "safe": {"type": "array", "items": {"type": "number"}}, "suffix": {"type": "string"}, "check": {"type": "boolean"}}),
+      "mode": {"type": "string", "enum": ["reflow", "fit", "boxed"]}, "safe": {"type": "array", "items": {"type": "number"}}, "suffix": {"type": "string"}, "check": {"type": "boolean"},
+      "words": {"type": "array", "description": "boxed: [[start, end, \"word\"], …] or [{\"w\", \"s\", \"e\"}, …] in film time"}, "words_path": {"type": "string"},
+      "marks": {"type": "array", "description": "boxed: [[t, \"LABEL\"], …] chapter marks (default: the comp's markers)"}, "colors": {"type": "array", "items": {"type": "string"}},
+      "brand": {"type": "string"}, "caption_size": {"type": "number"}, "glow": {"type": "boolean"}}),
+    ("build_film", t_build_film, "Film as data: build a film JSON (schema library/films/film.schema.json, example library/films/example_launch.json) into one native, editable comp per format x region ('<name> · 9x16 · EU'). The film holds the timing (VO words, music bars/beats/cuts from audio_markers, named keys: '@word', '@bar3', '@cut2-2f'), positions as fractions of the content zone (the format's safe area: 9:16 keeps clear of the platform UI), copy and legal per region ('$key', '$legal'), brand colours and fonts by role, and elements built from the kit: bg, text (text presets), element (any add_element kind), shape, transition (solid_transition looks), look, media (a PLACEHOLDER precomp when the file is missing), captions, audio, each with an optional library preset and per-format overrides. The film is linted first (missing words or copy, unknown kit names, text under 32 px or wider than the zone): an error stops that variant. On a rebuild only the elements whose data changed are rebuilt, back between the same layers; layers added by hand stay, and the comp comment keeps any note above the film's registry line (full=true rebuilds all, and is how a new element order reaches kept elements). An end_card needs the brand's own logo. Then every comp gets the content-zone check and check_layout. A review note = edit the JSON, build_film again. dry_run=true lints only.",
+     {"film": {"type": "string", "description": "path to the film JSON (absolute or from the repo root)"},
+      "formats": {"type": "array", "items": {"type": "string"}, "description": "subset of the film's formats (16:9, 9:16, 1:1, 4:5, WxH); default all"},
+      "regions": {"type": "array", "items": {"type": "string"}, "description": "subset of the film's regions; default all"},
+      "full": {"type": "boolean", "description": "rebuild every element, not only the changed ones"}, "check": {"type": "boolean"},
+      "dry_run": {"type": "boolean", "description": "lint and resolve only, nothing in AE"}, "slice": {"type": "integer", "description": "elements per AE job (default 6)"}}, ["film"]),
     ("import_media", t_import_media, "Bring media into After Effects: a local file or an https URL (a Krea or Flora generation, a Figma export…), downloaded first into dest (default: a 'generated' folder next to the open .aep, else renders/generated). Imports it and, unless layer=false, adds it to the comp (default: active) at time_s (default: playhead), scaled to cover the frame (fit=false keeps 100%). Use it for every generated still, clip or audio instead of downloading by hand.",
      {"source": {"type": "string", "description": "file path or https URL"}, "comp": {"type": "string"}, "time_s": {"type": "number"},
       "dest": {"type": "string", "description": "folder to save downloads in (the project's folder, e.g. <project>/generated)"},
-      "name": {"type": "string", "description": "file and item name"}, "fit": {"type": "boolean"}, "layer": {"type": "boolean"}}, ["source"]),
+      "name": {"type": "string", "description": "file and item name"}, "fit": {"type": "boolean"}, "layer": {"type": "boolean"},
+      "credit": {"type": "object", "description": "what the import is, for credits.json: {source (Flora, Krea, ComfyUI, ElevenLabs, a stock site…), model, prompt, author, license, title, url, kind}. Pass model and prompt for every generation; the URL or a ComfyUI PNG fills what it can"}}, ["source"]),
+    ("credits", t_credits, "The project's credits.json (next to the .aep), written by every tool that brings outside material in (add_asset, Freesound, import_media, add_sound, mix_audio, gl_transition, add_fx, matte). check (default): flags what a license forbids for the use (commercial: NonCommercial is an error; NoDerivatives, ShareAlike, Sampling+, licensed packs and generated media with no model are notes; an unknown license or a CC-BY with no author is an error) and every footage file used in the AE project that has no entry; then prints the end credits. text: the end-credits block (Title, Author, Source, License; all=true also lists AI models, CC0 sources and the rest). add: record by hand something made outside these tools (entry {file or title, source, license, author, model, prompt, url, kind}). list: every entry. Run check before every delivery.",
+     {"action": {"type": "string", "enum": ["check", "text", "add", "list"]}, "use": {"type": "string", "enum": ["commercial", "personal", "internal"]},
+      "entry": {"type": "object"}, "project_dir": {"type": "string", "description": "a project folder other than the open .aep's"}, "all": {"type": "boolean"}}),
     ("run_jsx", t_run_jsx, "Advanced: run ExtendScript in AE with the library loaded (SSM, SSP, SSA available). The code is a function body: use `return` for the result.",
      {"code": {"type": "string"}, "timeout_s": {"type": "number"}}, ["code"]),
     ("flora_queue", t_flora_queue, "The Flora queue of the active comp: every layer marked as AI video, with its id, name, optional prompt/model notes, duration (s), status (suggested | marked | in flora | done | failed), Flora job (canvas/node), generated clip, source image file and placeholder size and timing. Only layers in this queue go to Flora.", {}),
     ("flora_mark", t_flora_mark, "Mark layers as AI video for Flora (by name, or the selected layers): sets the Flora label colour and stores the shot in the layer. Figma layers named 'AI · …' are the ones to mark (any text after it is a hint for the prompt). New layers are 'marked'. For now the marks only record which layers become AI video: nothing is sent to Flora from here. Use status 'suggested' for layers you propose yourself (the user ticks them before anything is sent).",
      {"layers": {"type": "array", "items": {"type": "string"}}, "prompt": {"type": "string"}, "model": {"type": "string"}, "duration": {"type": "number"}, "status": {"type": "string"}}),
 ]
+TOOLS_DEF += ss_ae_ops.register(globals())   # fonts, project_tidy, project_dump, list_effects, apply_ffx, essential_graphics, job_result
+TOOLS_DEF += ss_production.register(globals())   # production_status, production_set, approve_phase, prerender_check
 
 
 def tool_list():
@@ -1703,7 +2297,7 @@ def tool_list():
 # A brand set to "Codex only" (brand.json "assistant_only": "codex") keeps Claude off its projects. While one is active
 # in After Effects the panel writes bridge/policy.json (it follows the open project) and every tool refuses a client
 # that is not Codex, library tools included: nothing of that client's work reaches Claude.
-POLICY = ROOT / "bridge" / "policy.json"
+POLICY = BRIDGE / "policy.json"   # the clone AE polls (MDNA_BRIDGE), where the panel writes it
 CLIENT = {"name": ""}   # from the initialize request: Codex says "codex-mcp-client", Claude Code "claude-code"
 
 
@@ -1739,6 +2333,10 @@ def handle(req):
                                 "(CONTRIBUTING.md section 8). Apply with apply_preset (duration, intensity, direction, ease), apply_pack, add_asset; undo "
                                 "with remove_animation; check with render_frame and, before calling a build done, check_layout; then add_sound (sound effects made in code, by default unless silence is asked for). Never save the AE project unless asked. Working for a brand or a project? Read it first with get_brand and "
                                 "save every review note with add_brand_note: each brand profile learns and keeps its own rules. "
+                                "A whole piece (spot, reel, explainer) keeps its state in production.json: production_status says what is open; "
+                                "record a gate only after the user's OK, with their words (approve_phase); a 'Production flow' warning in a tool's "
+                                "answer means a gate was skipped or a round mixes kinds of change: tell the user; prerender_check runs the "
+                                "pre-render list. "
                                 "EDITABLE BY DEFAULT: build what you make as native, editable After Effects layers (text, shapes, solids, "
                                 "precomps, 3D layers and a camera, keyframes on the library's curves), never as one rendered MP4, unless the user "
                                 "asks for a render or a piece cannot be built in AE (shader, particles, physics: render only that piece, with alpha, "
@@ -1758,9 +2356,12 @@ def handle(req):
             return {"content": [{"type": "text", "text": blocked}], "isError": True}
         try:
             text = fn(**(p.get("arguments") or {}))
+            note = ss_production.consult(p.get("name"), p.get("arguments"))   # warns on a skipped gate, never blocks
             if isinstance(text, dict) and "content" in text:   # a tool that answers with images (render_frame, contact_sheet…)
+                if note:
+                    text["content"].append({"type": "text", "text": note.strip()})
                 return text
-            return {"content": [{"type": "text", "text": str(text)}]}
+            return {"content": [{"type": "text", "text": str(text) + note}]}
         except Exception as e:  # tool errors go back to the model, not as protocol errors
             return {"content": [{"type": "text", "text": f"Error: {e}"}], "isError": True}
     if method == "ping":

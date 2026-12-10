@@ -1,0 +1,72 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "$id": "film.schema.json",
+ "title": "Motion DNA film",
+ "description": "One film as data: tools/film.py compiles it per format and region, the MCP tool build_film builds it in After Effects with the kit (tools/ss_film.jsx). Values: times are seconds or '@key' / '@word' / '@word#2' / '@word.end' / '@bar3' / '@beat12' / '@cut4' / '@phrase2' / '@phrase2.end' / '@<id>.in' / '@<id>.out' / '@end', each with an optional +0.2 / -2f offset; positions are [x, y] fractions of the content zone (or '0.5w', '0.5h', '40u', '12px', and lists that sum); sizes are px at 1080 lines (x u = min(W, H) / 1080) or '0.1w' / '0.8z'; colours are palette roles, brand colour names or #hex; text is literal, '$key', '$legal' or '...${key}...'.",
+ "type": "object",
+ "required": ["name", "elements"],
+ "properties": {
+  "$schema": {"type": "string"},
+  "name": {"type": "string", "description": "comp names are '<name> · 9x16 · EU'"},
+  "fps": {"type": "number", "default": 30},
+  "duration": {"type": "number", "default": 10},
+  "formats": {"type": "array", "items": {"type": "string", "pattern": "^(16:9|9:16|1:1|4:5|\\d+x\\d+)$"}, "default": ["16:9"]},
+  "regions": {"type": "array", "items": {"type": "string"}, "description": "each region gets its own comp, copy and legal line"},
+  "brand": {"type": "string", "description": "a brand slug (list_brands): its colours and fonts by role"},
+  "palette": {"type": "object", "additionalProperties": {"type": "string"}, "description": "role -> brand colour name or #hex (roles bg, ink, accent, alt and any of your own)"},
+  "fonts": {"type": "object", "additionalProperties": {"type": "string"}, "description": "role -> brand font role or PostScript name"},
+  "safe": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
+           "description": "format (or '*') -> content-zone insets [top, right, bottom, left] as fractions; default 9:16 [0.12, 0.08, 0.20, 0.08], 4:5 [0.08, 0.08, 0.10, 0.08], others 0.10"},
+  "timeline": {
+   "oneOf": [{"type": "string"}, {"type": "object", "properties": {
+    "words": {"oneOf": [{"type": "string", "description": "tools/vo_words.py output"}, {"type": "array"}]},
+    "music": {"oneOf": [{"type": "string", "description": "a track: measured with tools/audio_markers.py"},
+                        {"type": "object", "properties": {"bpm": {"type": "number"}, "offset": {"type": "number"}, "beats_per_bar": {"type": "integer"},
+                                                          "beats": {"type": "array"}, "bars": {"type": "array"}}}]},
+    "cuts": {"oneOf": [{"type": "string"}, {"type": "array"}]},
+    "phrases": {"oneOf": [{"type": "string"}, {"type": "array"}]},
+    "keys": {"type": "object", "additionalProperties": {"type": ["number", "string"]}}}}]
+  },
+  "copy": {"type": "object", "description": "'*' for every region, then one object per region (its 'legal' line); a region's keys win",
+           "additionalProperties": {"type": "object"}},
+  "markers": {"type": "array", "items": {"type": "array", "minItems": 2, "maxItems": 2}},
+  "elements": {"type": "array", "items": {"$ref": "#/definitions/element"}}
+ },
+ "definitions": {
+  "time": {"type": ["number", "string"]},
+  "position": {"type": "array", "minItems": 2, "maxItems": 2},
+  "element": {
+   "type": "object",
+   "required": ["id", "type"],
+   "properties": {
+    "id": {"type": "string", "pattern": "^[\\w-]+$"},
+    "type": {"enum": ["bg", "text", "element", "shape", "transition", "look", "media", "captions", "audio"]},
+    "in": {"$ref": "#/definitions/time"},
+    "out": {"$ref": "#/definitions/time"},
+    "at": {"description": "position; for a transition, its time", "oneOf": [{"$ref": "#/definitions/position"}, {"$ref": "#/definitions/time"}]},
+    "anchor": {"type": "array", "minItems": 2, "maxItems": 2, "description": "which point of the element's box sits on at (0-1, default centre)"},
+    "size": {"description": "type size, shape size, or [w, h] for media"},
+    "kind": {"type": "string", "description": "element: an add_element kind; shape: an add_shape kind; transition: a type; look: an add_look kind"},
+    "look": {"type": "string", "description": "transition: a solid_transition look name"},
+    "text": {"type": "string"}, "sub": {"type": "string"}, "items": {},
+    "of": {"type": "string", "description": "underline / highlight / logo_grid: the id of the element they mark"},
+    "times": {"description": "swap_fields / sentence_cards: a list of times, or '@bars' / '@beats' / '@cuts' / '@words' / '@phrases'"},
+    "font": {"type": "string"}, "color": {"type": "string"}, "colors": {},
+    "width": {"description": "text: wraps inside this width"},
+    "align": {"description": "text: left | center | right; element: false keeps the kit's own placement"},
+    "anim": {"description": "text: a text preset name, 'none', or an animate_text options object"},
+    "exit": {"description": "text: true plays the anim's exit at out, or a text preset name"},
+    "preset": {"type": "string", "description": "a library preset on the element's main layer"},
+    "preset_phase": {"enum": ["in", "out", "both"]},
+    "src": {"type": "string", "description": "media / audio file, relative to the film"},
+    "what": {"type": "string", "description": "media: what the PLACEHOLDER precomp stands for"},
+    "fit": {"enum": ["cover", "contain"]},
+    "gain_db": {"type": "number"},
+    "formats": {"type": "object", "additionalProperties": {"type": "object"}, "description": "format -> keys that override the element there"},
+    "only": {"type": "array", "items": {"type": "string"}},
+    "skip": {"type": "boolean"},
+    "notes": {"type": "array", "items": {"type": "string"}, "description": "review notes kept with the data that answers them"}
+   }
+  }
+ }
+}

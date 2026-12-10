@@ -1,5 +1,6 @@
 """Characters, ready to animate: a pixel character (library/characters/<slug>/character.json, style "pixel") as layers
-for Figma and After Effects, and lipsync from a voice line. Everything comes from the character file, so Figma, After
+for Figma and After Effects, the same character as a live After Effects vector rig (style "vector", tools/ss_mascot.jsx,
+drawn from the pixel parts), and lipsync from a voice line with a score for it. Everything comes from the character file, so Figma, After
 Effects and the videos never drift apart. No GPU, nothing to install beyond Playwright and ffmpeg.
 
   python tools/character_kit.py export the-agent
@@ -14,6 +15,14 @@ Effects and the videos never drift apart. No GPU, nothing to install beyond Play
   python tools/character_kit.py ae the-agent [--audio voice.wav --text "..."] [--emotion happy]
       -> builds "CHAR__<slug>" in the open After Effects: the body layers (one visible), the mouth layers keyed by the
          lipsync, the voice, blinks; nearest-neighbour scaling so the pixels stay crisp
+  python tools/character_kit.py ae the-agent --style vector [--audio voice.wav --text "..."] [--perform acts.json]
+      -> the vector rig: editable shape layers on one controller null in "CHAR__<slug> · vector" (or --comp): it rolls
+         on its base by the distance the null travels (the base never skids), leans into the move and settles, faces,
+         mouths and visemes are pixel grids on its screen; acts.json is a list of actions (roll, hop, gesture, mood,
+         look, say). --perform alone picks the vector rig
+  python tools/character_kit.py lipsync voice.wav --text "the words" --score
+      -> also scores the keys against the voice: how mouth openness follows loudness (correlation at lag 0 and the best
+         lag), how much of the loud time the mouth is shut, how many shapes flutter (held under 2 frames)
 The MCP tools add_character and lipsync call the same functions.
 """
 import argparse
@@ -164,7 +173,115 @@ def lipsync(audio, text=""):
     return out
 
 
+OPEN = {"X": 0, "A": 0, "B": .35, "C": .7, "D": 1, "E": .7, "F": .35, "G": .35, "H": .7}   # how open each Rhubarb shape is
+
+
+def score(visemes, audio, fps=FPS, open_of=None):
+    """How well mouth keys follow a voice: openness (from the held shape) against loudness, per frame.
+    corr: Pearson at lag 0 (above ~0.4 reads as synced); best_lag_frames: the shift that correlates best, positive when
+    the mouth trails the sound (0 or -1 is right: the mouth may lead by a frame; late by 2+ frames looks dubbed); shut_while_loud: share of loud frames with a closed mouth (keep it
+    under ~15%); flutter: share of shapes held under 2 frames (keep it near 0)."""
+    import numpy as np
+    open_of = open_of or OPEN
+    e = loudness(audio, fps); n = len(e)
+    keys = sorted(visemes, key=lambda k: k["t"]); o = np.zeros(n); j = 0; cur = 0.0
+    for f in range(n):
+        while j < len(keys) and keys[j]["t"] <= f / fps + 1e-6: cur = open_of.get(keys[j]["v"], 0); j += 1
+        o[f] = cur
+    def corr(a, b):
+        if a.std() < 1e-9 or b.std() < 1e-9: return 0.0
+        return float(np.corrcoef(a, b)[0, 1])
+    lags = {L: corr(o[max(0, L):n + min(0, L)], e[max(0, -L):n - max(0, L)]) for L in range(-6, 7)}
+    best = max(lags, key=lags.get); loud = e > .35
+    held = [keys[i + 1]["t"] - keys[i]["t"] for i in range(len(keys) - 1)]
+    return {"corr": round(lags[0], 3), "best_lag_frames": best, "best_corr": round(lags[best], 3),
+            "shut_while_loud": round(float((o[loud] < .2).mean()) if loud.any() else 0.0, 3),
+            "flutter": round(sum(1 for h in held if h < 2 / fps - 1e-6) / max(1, len(held)), 3), "frames": n}
+
+
+def fit(visemes, audio, fps=FPS):
+    """Corrects mouth keys against the voice they belong to, and keeps the change only when the score improves:
+    shifts them by the measured lag (the mouth may lead the sound by one frame, never trail it), opens a shut mouth on
+    loud frames and shuts it on every quiet stretch of 3+ frames. Returns (keys, score before, score after)."""
+    before = score(visemes, audio, fps); e = loudness(audio, fps); n = len(e)
+    lag = before["best_lag_frames"] + 1 if before["best_corr"] > before["corr"] + .05 else 0   # land at -1: a frame early
+    keys = [{"t": round(max(0.0, k["t"] - lag / fps), 3), "v": k["v"]} for k in visemes]
+    def at(t): return e[min(n - 1, max(0, int(round(t * fps))))]
+    keys = [dict(k, v="B") if k["v"] == "X" and at(k["t"]) > .35 else k for k in keys]
+    f = 0
+    while f < n:   # quiet stretches: the mouth rests
+        if e[f] < .08:
+            g = f
+            while g < n and e[g] < .08: g += 1
+            if g - f >= 3: keys = [k for k in keys if not (f / fps - 0.5 / fps <= k["t"] < g / fps)] + [{"t": round(f / fps, 3), "v": "X"}]   # a key on the edge goes too, or the de-dup would drop the X
+            f = g
+        else: f += 1
+    keys.sort(key=lambda k: k["t"]); out = []
+    for k in keys:
+        if out and (k["v"] == out[-1]["v"] or k["t"] - out[-1]["t"] < 2 / fps - 1e-6): continue
+        out.append(k)
+    after = score(out, audio, fps)
+    good = after["corr"] >= before["corr"] and after["shut_while_loud"] <= before["shut_while_loud"]
+    return (out if good else visemes), before, (after if good else before)
+
+
 # ---------------------------------------------------------------- after effects
+def style_of(slug, style=None):
+    st = char(slug).get("styles", {})
+    if style: return style
+    return "pixel" if "pixel" in st else ("vector" if "vector" in st else "pixel")
+
+
+def acts_end(acts, x0):
+    """When the last of these perform actions ends, as SSMC.perform plays them: a roll starts when the previous one has
+    ended and lasts |dx| / speed (at least 0.5 s); a gesture holds, then returns (0.34 s); a mood with hold swaps back."""
+    end, x, roll_end = 0.0, x0, 0.0
+    for a in sorted(acts, key=lambda a: float(a.get("t", 0) or 0)):
+        t, kind = float(a.get("t", 0) or 0), a.get("do")
+        if kind in ("roll", "walk") and isinstance(a.get("to"), (int, float)):
+            ts = max(t, roll_end); d = max(0.5, abs(a["to"] - x) / float(a.get("speed") or 520))
+            roll_end, x = ts + d, a["to"]; end = max(end, roll_end)
+        elif kind in ("hop", "react"):
+            end = max(end, t + float(a.get("len") or 0.36) + 0.3)
+        elif kind == "gesture":
+            end = max(end, t + max(float(a.get("hold") or 1.0), 0.5) + 0.8)
+        elif kind == "mood":
+            end = max(end, t + float(a.get("hold") or 0) + 0.3)
+        elif kind == "look":
+            end = max(end, t + 0.3)
+        elif kind == "say":
+            cues = a.get("cues") or []
+            if cues:
+                c = cues[-1]; end = max(end, float(c["t"] if isinstance(c, dict) else c[0]) + float(a.get("offset") or 0) + 0.2)
+    return end
+
+
+def vector_jsx(slug, emotion="neutral", visemes=None, audio=None, perform=None, comp=None, x=None, y=None, scale=100, at=0.0):
+    """ExtendScript that builds a vector character rig (tools/ss_mascot.jsx) and performs its actions."""
+    acts = list(perform or [])
+    if visemes: acts.append({"do": "say", "cues": visemes, "offset": at})
+    if emotion and emotion != "neutral": acts.insert(0, {"do": "mood", "t": at, "name": emotion})
+    path = (ROOT / "library/characters" / slug / "character.json").as_posix()
+    dur = max([4.0] + [(visemes[-1]["t"] + at + 1.0) if visemes else 0] + [acts_end(acts, 960.0 if x is None else float(x)) + 1.0])
+    return f"""
+var f = new File({json.dumps(path)}); f.encoding = "UTF-8"; f.open("r"); var CH = eval("(" + f.read() + ")"); f.close();
+var CN = {json.dumps(comp)}, c = null, AUDIO = {json.dumps(str(audio).replace(chr(92), '/') if audio else None)};
+if (CN) {{ for (var i = 1; i <= app.project.numItems; i++) if (app.project.item(i) instanceof CompItem && app.project.item(i).name === CN) c = app.project.item(i); }}
+if (!c) {{ var nm = CN || ("CHAR__" + CH.slug + " · vector"); for (var k = 1; k <= app.project.numItems; k++) if (app.project.item(k) instanceof CompItem && app.project.item(k).name === nm) c = app.project.item(k);
+  if (!c) c = app.project.items.addComp(nm, 1920, 1080, 1, {dur:.3f}, 24); }}
+if (c.duration < {dur:.3f}) c.duration = {dur:.3f};
+app.beginUndoGroup("Motion DNA character " + CH.slug);
+try {{
+var rig = SSMC.build(c, CH, {{x: {json.dumps(x)}, y: {json.dumps(y)}, scale: {scale}}});
+var r = SSMC.perform(rig.root, CH, {json.dumps(acts)});
+if (AUDIO) {{ var file = new File(AUDIO), it = null; for (var j = 1; j <= app.project.numItems; j++) {{ var q = app.project.item(j); if (q instanceof FootageItem && q.file && q.file.fsName === file.fsName) it = q; }}
+  if (!it) it = app.project.importFile(new ImportOptions(file)); var A = c.layers.add(it); A.name = "Voice · " + CH.name; A.startTime = {at}; A.moveToEnd(); }}
+var qa = SSMC.check(rig.root, CH, 0, c.duration - c.frameDuration);
+return c.name + " · " + rig.name + " (" + rig.layers.length + " layers) · " + r + " · QA " + qa.toSource();
+}} finally {{ app.endUndoGroup(); }}
+"""
+
+
 def ae_jsx(slug, emotion="neutral", visemes=None, audio=None, scale=6, at=None, dur=None):
     d = kit_dir(slug); meta = json.loads((d / "kit.json").read_text(encoding="utf-8"))
     dur = dur or ((visemes[-1]["t"] + 1.0) if visemes else 4.0)
@@ -189,21 +306,34 @@ return name + " · " + VIS.length + " mouth keys";
 """
 
 
-def ae(slug, emotion="neutral", audio=None, text="", scale=6):
+def ae(slug, emotion="neutral", audio=None, text="", scale=6, style=None, perform=None, comp=None, x=None, y=None, at=0.0):
     sys.path.insert(0, str(ROOT / "tools/mcp")); import ss_motion_mcp as m
+    if style_of(slug, style or ("vector" if perform else None)) == "vector":
+        audio = pathlib.Path(audio).resolve() if audio else None
+        vis = fit(lipsync(audio, text), audio)[0] if audio else []
+        sc = scale if scale and scale != 6 else 100   # 6 is the pixel default (sprite upscale); a vector rig is 100 %
+        return m.run_jsx(vector_jsx(slug, emotion, vis, audio, perform, comp, x, y, sc, at), timeout=300, includes=("ss_presets.jsx", "ss_mascot.jsx"))
     if not (kit_dir(slug) / "kit.json").exists(): export(slug)
     audio = pathlib.Path(audio).resolve() if audio else None   # After Effects needs a full path
-    vis = lipsync(audio, text) if audio else []
-    return m.run_jsx(ae_jsx(slug, emotion, vis, audio, scale), timeout=300, includes=())
+    vis = fit(lipsync(audio, text), audio)[0] if audio else []
+    out = m.run_jsx(ae_jsx(slug, emotion, vis, audio, scale), timeout=300, includes=())
+    return out + ("\nperform was not applied: the pixel style has one body layer; use style vector to act." if perform else "")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("cmd"); ap.add_argument("arg"); ap.add_argument("--text", default="")
     ap.add_argument("--audio"); ap.add_argument("--emotion", default="neutral"); ap.add_argument("--out")
+    ap.add_argument("--score", action="store_true"); ap.add_argument("--perform"); ap.add_argument("--comp"); ap.add_argument("--style")
     a = ap.parse_args()
     if a.cmd == "export": print(export(a.arg))
     elif a.cmd == "figma": print(figma(a.arg))
     elif a.cmd == "lipsync":
         v = lipsync(a.arg, a.text); s = json.dumps(v, indent=1)
         (pathlib.Path(a.out).write_text(s) if a.out else print(s))
-    elif a.cmd == "ae": print(ae(a.arg, a.emotion, a.audio, a.text))
+        if a.score:
+            v2, b, f2 = fit(v, a.arg)
+            print(json.dumps({"raw": b, "fitted": f2}))
+            if a.out: pathlib.Path(a.out).write_text(json.dumps(v2, indent=1))
+    elif a.cmd == "ae":
+        acts = json.loads(pathlib.Path(a.perform).read_text(encoding="utf-8")) if a.perform else None
+        print(ae(a.arg, a.emotion, a.audio, a.text, style=a.style, perform=acts, comp=a.comp))

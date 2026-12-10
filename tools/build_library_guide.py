@@ -140,6 +140,14 @@ def data():
                      visemes=[v for v in C.get("visemes", {}) if v not in ("note", "X")], video="characters/the-agent/examples/lipsync.webm",
                      poster="characters/the-agent/examples/lipsync.jpg", figma="characters/the-agent/examples/figma_kit.jpg",
                      poses=C.get("poses", []), acts=C.get("acts", []))
+    character["cast"] = [dict(name=C["name"], kind="pixel", video=character["video"], poster=character["poster"])]
+    for d in sorted((LIB / "characters").iterdir()):   # the same characters as a live vector rig in After Effects (tools/ss_mascot.jsx)
+        f = d / "character.json"; v = d / "examples/vector.webm"
+        if not f.exists() or not v.exists(): continue
+        X = json.loads(f.read_text(encoding="utf-8"))
+        if "vector" not in X.get("styles", {}): continue
+        character["cast"].append(dict(name=X["name"], kind="vector", video=f"characters/{d.name}/examples/vector.webm", poster=rel(f"characters/{d.name}/examples/vector.jpg"),
+                                      ask=f"Add {X['name']} as a vector rig to the open comp: it rolls in, waves and says the voice line I give you (MCP add_character slug={d.name} style=vector, perform, audio)."))
 
     A = lambda g, n, w, u, v, ask: dict(name=n, group=g, what=w, use=u, video=f"prompts/{v}.webm", poster=rel(f"prompts/{v}.jpg"), ask=ask, call=w)
     apps = [A("Agent", "Ask the agent", "Agent · chat", "One sentence in the chat; it runs the steps in After Effects and reports time and cost.", "agent-ask", "Grab this storyboard from Figma and animate it in an editorial style."),
@@ -157,8 +165,10 @@ def data():
             A("Agent", "Connect your apps", "Project · Connect", "Claude, Figma, Krea and Flora in one click; Drive and Slack come from your Claude account.", "connect", "Connect Figma and Flora."),
             A("Agent", "Resize to every format", "resize_comp", "16:9, 1:1, 9:16 and 4:5 from one comp.", "resize", "Resize this comp into every social format."),
             A("Blender", "Block out a 3D scene", "Blender · Motion DNA add-on", "The Agent's head in Blender: it drops in on Pop while the camera moves on Land, the library's curves on Blender keys.", "blender", "Connect to Blender and block out this scene with a camera move."),
+            A("Agent", "Film as data", "build_film", "One JSON per film: copy, legal, timing on words and bars, every format and region. A review note is a data edit; only what changed is rebuilt.", "film-as-data", "Build this film JSON in 16:9 and 9:16 for the US and the EU."),
             A("Agent", "Show it a video", "+ Image / video", "Drop a clip: Claude gets 8 frames with their times, its length, size and frame rate.", "video-ref", "Here is a reference video: make our intro move like it."),
-            A("Agent", "Check before render", "check_layout + render_frame", "Safe area, faces, overlaps; then the key frames to look at.", "check", "Check the layout and render the key frames.")]
+            A("Agent", "Check before render", "check_layout + render_frame", "Safe area, faces, overlaps; then the key frames to look at.", "check", "Check the layout and render the key frames."),
+            A("Agent", "Gates that hold", "production_status · approve_phase · prerender_check", "Pitch, storyboard and review wait for your OK; a skipped step or a mixed round is flagged, and the pre-render checks run as one.", "production-gates", "Start the production for this spot and tell me what is still open before we render.")]
     apps = [a for a in apps if a["poster"]]
 
     prompts = [dict(name=x["prompt"], group=x["group"], what=x["uses"], use=x["uses"], video=x["preview"], poster=x["poster"], ask=x["prompt"], call=x["uses"])
@@ -328,6 +338,9 @@ def panel_create():
     items.append(dict(name=c["name"] + " talks", sub="Character · lipsync", desc="A pixel character from its file: drawn in Figma, built in After Effects, its mouth keyed to a voice line.",
                       thumb="library/" + c["poster"], img="library/" + c["video"],
                       order="Add The Agent to the open comp, saying the voice line I give you, with lipsync (MCP add_character with audio). If I have not given you the line or an audio file, ask me for it first."))
+    for x in c.get("cast", [])[1:]:
+        items.append(dict(name=x["name"] + " rolls and talks", sub="Character · vector rig", desc="The same character as a live vector rig in After Effects, drawn from its file: it rolls on its base without skidding, leans into the move, gestures, changes mood and lipsyncs on its screen.",
+                          thumb="library/" + x["poster"], img="library/" + x["video"], order=x["ask"] + " If I have not given you the line or an audio file, ask me for it first."))
     for x in D["code"]:   # a template acted by a character sits next to the character; the others show their format
         if x["group"] == "HyperFrames blocks":
             block = pathlib.Path(x["video"]).stem

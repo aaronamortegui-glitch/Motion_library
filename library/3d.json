@@ -1,0 +1,67 @@
+{
+  "version": 2,
+  "notes": "Phase 8 (3D). Look-dev presets shared by the Blender background renderer (research/platforms/blender/mdna_3d.py) and the After Effects 3D builder (tools/ss_3d.jsx). Units: metres in Blender, 1 m = px_per_m pixels in After Effects. Camera moves are rigs, not baked paths: a rig empty (null) at the target turns for orbit and slides for truck; the camera is its child, keyed along its local axes for dolly and crane, always aimed at the rig. Every move is keyed on a token curve (tokens/superside_motion_tokens.json), so it reads like the rest of the library. Two-key tokens only for moves (Pop, Recoil, Nudge, Wind-up and Snap do not fit a camera). Look (v2, 2026-12-10): AgX view with a Medium High Contrast look, lights placed relative to the camera's azimuth, a studio HDRI (library hdris, CC0 from Poly Haven; Blender's bundled studio.exr if missing) for reflections only (never seen by the camera; the same file lights GLBs in AE's Advanced 3D), the floor's shadow and contact AO as their own pass (a shadow-coloured alpha layer in AE; in EEVEE rim and top strip cast no shadow, in Cycles every light does, or it would shine through the object), emission on its own pass for an editable glow. Colours are Motion DNA's (pine, sea, cloud, spark, grey, the Agent's palette); light tints stay near-white except the mint rim. Provisional: the owner is reviewing the look.",
+  "px_per_m": 100,
+  "qualities": {
+    "draft": {"use": "EEVEE, no raytracing: fast previews and timing", "engine": "eevee", "samples": 16},
+    "high": {"use": "Default for motion: EEVEE with raytracing, 64 samples", "engine": "eevee", "samples": 64},
+    "hero": {"use": "Hero stills: Cycles path tracing on Metal (Mac) or the CPU, never CUDA/OptiX; OpenImageDenoise; about 1-3 min a 1080p frame on a laptop CPU", "engine": "cycles", "samples": 192, "denoise": true, "noise_threshold": 0.01, "max_bounces": 8, "glossy_bounces": 4, "diffuse_bounces": 3, "transmission_bounces": 8}
+  },
+  "hdri_folder": "research/platforms/assets/hdri",
+  "hdri_default": "studio_small_09_2k.hdr",
+  "hdris": {
+    "studio_small_09_2k.hdr": "Default: a small studio with soft boxes; even, clean reflections (Poly Haven, CC0)",
+    "studio_small_08_2k.hdr": "Small studio, warmer and a little more contrast (Poly Haven, CC0)",
+    "studio_small_03_2k.hdr": "Small studio with one big soft window: calm, editorial (Poly Haven, CC0)",
+    "photo_studio_01_2k.hdr": "Photo studio, darker with distinct light panels: launches, night looks (Poly Haven, CC0)",
+    "studio.exr": "Fallback bundled with Blender (datafiles/studiolights/world): no file needed"
+  },
+  "rigs": {
+    "studio": {"use": "Premium product light: warm key at 40 deg / 35 deg up, a long top strip, a mint rim from behind, a quarter-power fill; HDRI reflections", "world": "#0A211F", "world_strength": 0.3, "hdri": "studio_small_09_2k.hdr", "hdri_strength": 0.4, "lights": [
+               {"name": "Key", "dir": [40, 0, 35], "dist": 2.6, "size": 1.4, "power": 150, "color": "#FFF4E6"},
+               {"name": "Top strip", "dir": [0, 0, 82], "dist": 2.4, "size": 4.0, "size_y": 0.4, "power": 80, "color": "#FFFFFF", "shadow": false},
+               {"name": "Rim", "dir": [150, 0, 28], "dist": 2.6, "size": 0.8, "power": 1400, "color": "#8DFDBA", "shadow": false},
+               {"name": "Fill", "dir": [-55, 0, 8], "dist": 3.2, "size": 3.0, "power": 40, "color": "#F7F9F2"}]},
+    "softbox": {"use": "One big soft top light and a gentle mint rim: calm, editorial, soft shadows", "world": "#174A46", "world_strength": 0.3, "hdri": "studio_small_03_2k.hdr", "hdri_strength": 0.5, "lights": [
+               {"name": "Top", "dir": [10, 0, 75], "dist": 2.6, "size": 3.0, "power": 420, "color": "#FFFFFF"},
+               {"name": "Rim", "dir": [170, 0, 20], "dist": 2.8, "size": 1.5, "power": 260, "color": "#8DFDBA"}]},
+    "dramatic": {"use": "Hard side key and a strong mint rim on pine: dynamic launches, night looks", "world": "#0A211F", "world_strength": 0.3, "hdri": "photo_studio_01_2k.hdr", "hdri_strength": 0.15, "lights": [
+               {"name": "Key", "dir": [80, 0, 20], "dist": 2.4, "size": 0.5, "power": 300, "color": "#FFF4E6"},
+               {"name": "Rim", "dir": [150, 0, 30], "dist": 2.6, "size": 0.8, "power": 600, "color": "#8DFDBA"}]},
+    "flat": {"use": "No lights, world only: emission and toon looks, UI chips in 3D, masks and tests", "world": "#FFFFFF", "world_strength": 1.0, "hdri": false, "lights": []}
+  },
+  "materials": {
+    "matte": {"use": "Clay: matte, a soft sheen", "roughness": 0.75, "specular": 0.3, "color": "#E6D6B3"},
+    "soft": {"use": "Soft-touch plastic", "roughness": 0.45, "specular": 0.5, "coat": 0.0, "color": "#F7F9F2"},
+    "gloss": {"use": "Lacquer with a clear coat", "roughness": 0.25, "specular": 0.5, "coat": 1.0, "coat_roughness": 0.05, "color": "#E2402F"},
+    "metal": {"use": "Brushed metal", "roughness": 0.3, "metallic": 1.0, "color": "#818C88"},
+    "chrome": {"use": "Mirror metal: needs a lit world to read", "roughness": 0.04, "metallic": 1.0, "color": "#F7F9F2"},
+    "glass": {"use": "Clear glass (Cycles reads it best)", "roughness": 0.02, "transmission": 1.0, "ior": 1.45, "color": "#FFFFFF"},
+    "frosted": {"use": "Frosted glass", "roughness": 0.35, "transmission": 1.0, "ior": 1.45, "color": "#F7F9F2"},
+    "emissive": {"use": "Self-lit: screens, UI chips, markers", "emission": 1.0, "color": "#8DFDBA"},
+    "soft_plastic": {"use": "The Agent's cream plastic: soft sheen, a thin coat, a little subsurface, fine grain", "color": "#E6D6B3", "roughness": 0.38, "coat": 0.25, "coat_roughness": 0.12, "subsurface": 0.08, "subsurface_scale": 0.015, "bump": 0.03, "bump_scale": 800},
+    "crt": {"use": "A CRT screen: dark glass with green scanlines and a dark edge (object space)", "color": "#123328", "roughness": 0.35, "crt": 0.3, "glow": "#2E6B4A", "scanlines": 30},
+    "screen_glass": {"use": "A thin glass sheet over a screen that only catches highlights", "color": "#000000", "roughness": 0.02, "coat": 1.0, "coat_roughness": 0.02, "ior": 1.5, "specular": 0.6, "alpha": 0.12},
+    "pixel_glow": {"use": "Emissive pixels (eyes, symbols): bright under AgX, glowed in AE from the emit pass", "color": "#8DF59A", "emission": 0.35, "emission_color": "#8DF59A"},
+    "keep": {"use": "Keep the model's own materials (GLB)"}
+  },
+  "camera_moves": {
+    "static": {"use": "Locked camera", "ease": "Flat"},
+    "push": {"use": "The living hold: a slow push of ~3.5 % toward the subject", "amount": 0.035, "ease": "Cruise", "duration": "whole shot"},
+    "dolly_in": {"use": "Dolly toward the subject", "amount": 0.3, "ease": "Cruise"},
+    "dolly_out": {"use": "Dolly away, a reveal of context", "amount": 0.3, "ease": "Settle"},
+    "orbit": {"use": "Turn around the subject (degrees, + = counter-clockwise seen from above)", "angle": 40, "ease": "Surge"},
+    "truck": {"use": "Slide sideways with the subject in frame (metres, + = right)", "amount": 1.0, "ease": "Cruise"},
+    "crane": {"use": "Rise (or drop) while staying aimed at the subject (metres)", "amount": 1.5, "ease": "Cruise"},
+    "reveal": {"use": "Arrive: orbit in from -angle and dolly in from 1 + amount, landing on the hero framing", "angle": 35, "amount": 0.4, "ease": "Whip"}
+  },
+  "anchor_points": {
+    "origin": "the object's own origin",
+    "center": "centre of its rest-pose bounding box",
+    "top": "top centre of its rest-pose bounding box (labels above)",
+    "bottom": "bottom centre",
+    "front": "front centre (the face toward -Y, the camera at azimuth 0)",
+    "left": "left centre",
+    "right": "right centre"
+  }
+}

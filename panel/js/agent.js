@@ -103,6 +103,20 @@ function findClaude() {
   else for (const p of [path.join(os.homedir(), ".local", "bin", "claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]) if (fs.existsSync(p)) return p;
   return "claude";
 }
+// The desktop app updates its Claude Code (sometimes several times a day) and deletes the older builds, so a path found
+// when the panel opened can be gone hours later: "Connect Claude" then opened a terminal that said "The system cannot
+// find the path specified". AG.exe is checked on every use and looked up again when its file is gone.
+(function () {
+  let exe = null;
+  Object.defineProperty(AG, "exe", {
+    get() {
+      if (exe && exe !== "claude") { try { if (!nodeReq()("fs").existsSync(exe)) exe = null; } catch (e) {} }
+      if (!exe && nodeReq()) exe = findClaude();
+      return exe;
+    },
+    set(v) { exe = v; },
+  });
+})();
 // header dots for Claude and Figma: checked when the panel opens, every 10 minutes, and after Setup's Check again
 function setDot(id, state, tip) {   // state: true (ok) | false (needs action) | null (checking / unknown)
   const b = document.getElementById(id); if (!b) return;

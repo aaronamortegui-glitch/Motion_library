@@ -39,6 +39,7 @@
     {"group": "Other apps", "prompt": "Resize this comp into every social format.", "uses": "resize_comp (16:9, 1:1, 9:16, 4:5)", "preview": "prompts/resize.webm", "poster": "prompts/resize.jpg"},
     {"group": "Other apps", "prompt": "Make this ad in English, Spanish and Arabic.", "uses": "versions (one comp per row: texts, fonts, colours; Arabic right to left)", "preview": "prompts/versions.webm", "poster": "prompts/versions.jpg"},
     {"group": "Check", "prompt": "Check the layout and render the key frames before we render.", "uses": "check_layout + render_frame", "preview": "prompts/check.webm", "poster": "prompts/check.jpg"},
+    {"group": "Check", "prompt": "Find a CC0 whoosh on Freesound, add it, and give me the end credits before we deliver.", "uses": "list_assets source=freesound + add_asset + credits", "preview": "prompts/credits.webm", "poster": "prompts/credits.jpg"},
     {"group": "Other apps", "prompt": "Connect to Blender and block out this scene with a camera move.", "uses": "Blender (Motion DNA add-on)", "preview": "prompts/blender.webm", "poster": "prompts/blender.jpg"},
     {"group": "Other apps", "prompt": "Here is a reference video: make our intro move like it.", "uses": "+ Image / video (8 frames to Claude)", "preview": "prompts/video-ref.webm", "poster": "prompts/video-ref.jpg"}
   ]

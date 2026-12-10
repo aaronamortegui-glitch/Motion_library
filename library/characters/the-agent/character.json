@@ -59,6 +59,11 @@
       ],
       "prompt_traits": "a friendly retro office robot, one cream plastic capsule body with a dome head, a CRT screen face with dark green glass and two green pixel eyes, a small red dome light and a thin antenna on top, vent slots on the side, jointed arms with round shoulder joints, rolling on a round pedestal base, no legs"
     },
+    "vector": {
+      "what": "The same character as native After Effects shape layers on one controller null (tools/ss_mascot.jsx, SSMC), drawn from the pixel style's part list at px pixels per sprite pixel, so it never drifts from the sheet. It rolls on its pedestal: the wheel hubs turn by the distance travelled over the wheel radius, so the base never skids; the body leans into the move through a damped spring and settles back upright at every stop; the face (emotions, mouths, visemes) is pixel grids on the screen, switched by sliders.",
+      "builder": "tools/ss_mascot.jsx", "geometry": "styles.pixel (parts, arms, screen)", "px": 4, "wheel_r": 2, "hubs": [24, 32, 40], "lean_gain": 0.45,
+      "units": "px at scale 100; origin = the ground point under the base; y up is negative"
+    },
     "pixel": {
       "what": "Code-drawn pixel art: every part is a primitive in sprite pixels, rasterized without anti-aliasing, lit from the top-left, outlined, and animated on twos (12 fps poses inside a 30 fps video). The sheet and every video come from this data, so the character can never drift.",
       "renderer": "research/video_prompts/runtime/pixel_rig.js",

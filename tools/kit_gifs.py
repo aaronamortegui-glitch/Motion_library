@@ -135,8 +135,49 @@ TEXT = {
 }
 
 
+# edit devices: times as options, like the cuts of audio_markers
+def _swap(kind, name):
+    cn = setup(kind, name, 3.0, None)
+    return cn, m.t_add_element(kind=name, comp=cn, t=0.0, text="DNA", times=[0.5, 0.83, 1.17, 1.5, 1.83, 2.17, 2.5], fields=[PINE, SPARK, CLOUD, TEAL],
+                               flash=True, colors=[PINE, SPARK, CLOUD], size=190)
+
+
+def _cards(kind, name):
+    cn = setup(kind, name, 3.2, None)
+    return cn, m.t_add_element(kind=name, comp=cn, items=["Motion", "with", "its", "own", "DNA"], times=[0.15, 0.6, 1.0, 1.4, 1.95], end=3.2, italic=[3],
+                               pairs=[[PINE, CLOUD], [SPARK, PINE], [CLOUD, PINE], [TEAL, CLOUD]])
+
+
+def _grid(kind, name):
+    cn = setup(kind, name, 3.0, PINE, SAMPLE)
+    return cn, m.t_add_element(kind=name, comp=cn, layer="Sample", t=0.15, colors=[PINE, SPARK, CLOUD])
+
+
+def _social(kind, name):
+    """A short 16:9 film (two rooms, chapter markers) boxed into 9:16, 4:5 and 1:1, shown side by side."""
+    cn = comp_name(kind, name)
+    jsx(f"""for (var i = app.project.numItems; i >= 1; i--) {{ var it = app.project.item(i); if (it instanceof CompItem && (it.name === "KIT film" || it.name.indexOf("KIT film ·") === 0)) it.remove(); }}
+var A = kscene("KIT room A", "#0A211F", "MOTION", "#F7F9F2", false, "tech.jpg"), B = kscene("KIT room B", "#174A46", "DNA", "#D8FF85", false, "elegant.jpg");
+var f = kcomp("KIT film", 3.6, null), LA = f.layers.add(A); LA.outPoint = 1.8; var LB = f.layers.add(B); LB.inPoint = 1.8;
+f.markerProperty.setValueAtTime(0, new MarkerValue("Intro")); f.markerProperty.setValueAtTime(1.8, new MarkerValue("The reveal"));
+return "ok";""")
+    words = [[0.2, 0.5, "Motion"], [0.5, 0.7, "with"], [0.7, 0.9, "its"], [0.9, 1.1, "own"], [1.1, 1.5, "DNA."], [1.9, 2.2, "Built"], [2.2, 2.4, "for"], [2.4, 2.7, "After"], [2.7, 3.1, "Effects."]]
+    ans = m.t_resize_comp(comp="KIT film", mode="boxed", sizes=["9:16", "4:5", "1:1"], words=words, colors=[PINE, CLOUD, SPARK], check=False)
+    setup(kind, name, 3.6, "#04120F", """var hs = 500, x = 30, gap = 30, names = ["KIT film · 9:16 boxed", "KIT film · 4:5 boxed", "KIT film · 1:1 boxed"], ws = [];
+for (var i = 0; i < 3; i++) { var it = null; for (var j = 1; j <= app.project.numItems; j++) if (app.project.item(j).name === names[i]) it = app.project.item(j);
+  var L = c.layers.add(it), k = hs / it.height; ws.push(it.width * k); L.property("ADBE Transform Group").property("ADBE Scale").setValue([k * 100, k * 100]); L.collapseTransformation = true; }
+var tot = ws[0] + ws[1] + ws[2] + 2 * gap, x0 = (KW - tot) / 2;
+for (var q = 0; q < 3; q++) { var LL = c.layer(3 - q); LL.property("ADBE Transform Group").property("ADBE Position").setValue([x0 + ws[q] / 2, KH / 2]); x0 += ws[q] + gap; }""")
+    return cn, ans
+
+
+EDIT_DEVICES = {"swap_fields": _swap, "sentence_cards": _cards, "logo_grid": _grid, "social_box": _social}
+
+
 def build_one(kind, name, rows):
     """Creates the preview comp for one piece and applies it. Returns (comp name, answer)."""
+    if kind == "element" and name in EDIT_DEVICES:
+        return EDIT_DEVICES[name](kind, name)
     if kind == "element":
         bg_extra = (MESH if name == "glass_card" else "") + (SAMPLE.replace("120", "110") if name in ("underline", "highlight") else "")
         cn = setup(kind, name, {"end_card": 4.0, "cursor": 4.6, "selection": 3.8}.get(name, 3.5), None if name == "glass_card" else PINE, (photo(name) if name != "glass_card" else "") + bg_extra)
@@ -187,7 +228,8 @@ def build_one(kind, name, rows):
              'var LA = c.layers.add(A); LA.name = "A"; LA.outPoint = 1.25; var LB = c.layers.add(B); LB.name = "B"; LB.startTime = 0; LB.inPoint = 1.25; LB.moveToBeginning();'
         cn = setup(kind, name, 2.5, None, ab)
         clip = row["type"] in CLIP_TYPES
-        return cn, m.t_solid_transition(look=name, at_s=1.25, comp=cn, outgoing="A" if clip else None, incoming="B" if clip else None,
+        grow = bool((row.get("options") or {}).get("shape") or (row.get("options") or {}).get("torn"))   # the next scene grows in over the outgoing one and owns the frame at the cut
+        return cn, m.t_solid_transition(look=name, at_s=1.25, comp=cn, outgoing="A" if clip else None, incoming="B" if clip or grow else None,
                                         colors=None if clip else [SPARK])
     raise ValueError(kind)
 

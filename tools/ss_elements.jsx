@@ -1111,12 +1111,213 @@ var SSE = (function () {
         return res;
     }
 
+    // ---------------------------------------------------------------- edit devices (hold-and-swap, sentence cards, logo grid)
+    // A precomp that stands in for a picture we do not have: "PLACEHOLDER · <what>", a labelled solid in the brand colours.
+    // Reused when it exists, so the user replaces its content once and every use updates.
+    function placeholder(comp, what, size, o) {
+        var nm = "PLACEHOLDER \u00B7 " + what, c = o && o.colors || {};
+        for (var i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i); if (it instanceof CompItem && it.name === nm) return comp.layers.add(it); }
+        var P = app.project.items.addComp(nm, Math.round(size[0]), Math.round(size[1]), 1, Math.max(comp.duration, 10), 1 / comp.frameDuration);
+        P.layers.addSolid(rgb(c.accent || DEF.accent), "Replace me: " + what, P.width, P.height, 1);
+        var T = P.layers.addText(what.toUpperCase()), p = T.property("ADBE Text Properties").property("ADBE Text Document"), d = p.value;
+        d.resetCharStyle(); d.font = font(FONTS.title); d.fontSize = Math.round(Math.min(P.height * 0.32, P.width / Math.max(what.length, 4) * 1.4));
+        d.applyFill = true; d.fillColor = rgb(c.box || DEF.box); d.justification = ParagraphJustification.CENTER_JUSTIFY; p.setValue(d);
+        var r = T.sourceRectAtTime(0, false);
+        T.property("ADBE Transform Group").property("ADBE Position").setValue([P.width / 2 - r.left - r.width / 2, P.height / 2 - r.top - r.height / 2]);
+        return comp.layers.add(P);
+    }
+    function lumExpr(colorExpr) { return '(function (k) { return 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2]; })(' + colorExpr + ')'; }
+    // index of the last marker at or before the playhead on the controller (0 before the first one)
+    var MARK_IDX = 'var M = C.marker, k = 0, hf = thisComp.frameDuration / 2;\nfor (var i = 1; i <= M.numKeys; i++) if (M.key(i).time <= time + hf) k = i;\n';
+    function times(list, o, fps, n0) {   // the swap / shot times, shifted `lead` frames earlier (default: every 12 frames)
+        var lead = (o.lead || 0) / fps, out = [];
+        if (!list || !list.length) { list = []; for (var i = 0; i < (n0 || 6); i++) list.push((o.t || 0) + (i + 1) * 12 / fps); }
+        else if (n0 && list.length < n0) {   // fewer times than words: the rest follow at the last gap, none is dropped
+            list = list.slice(0); var g = list.length > 1 ? list[list.length - 1] - list[list.length - 2] : 12 / fps;
+            while (list.length < n0) list.push(Number(list[list.length - 1]) + g);
+        }
+        for (var j = 0; j < list.length; j++) out.push(Math.max(0, Number(list[j]) - lead));
+        return out;
+    }
+
+    // Hold-and-swap: a full-frame field changes colour on each time (one marker per swap on the controller: move them to
+    // retime) while a held word, logo or icon stays still on top; the word takes Text or Box, whichever reads on the field.
+    // Feed it the `cuts` (or `bars`) markers from audio_markers. Options: fields (hex list, cycled), text (the held word) or
+    // layer (an existing layer to hold), flash (1-frame flash per swap; Flash % on the controller, capped at 40 on light
+    // fields), flashColor, lead (frames earlier), t (field in), out.
+    function swapFields(comp, list, o) {
+        o = o || {};
+        var fps = 1 / comp.frameDuration, W = comp.width, H = comp.height, ts = times(list, o, fps);
+        var fields = o.fields && o.fields.length ? o.fields : ["#0A211F", "#D8FF85", "#F7F9F2", "#2E8B80"];
+        var t = o.t === undefined ? 0 : o.t, tEnd = o.out || comp.duration;
+        var ctrl = controller(comp, "swap_fields", { t: t, colors: o.colors, dur: "Arrive", ease: "Pop", padding: [0, 0] }), n = ctrl.name;
+        for (var f = 0; f < Math.min(fields.length, 12); f++) control(ctrl, "ADBE Color Control", "Field " + (f + 1), rgb(fields[f]));
+        control(ctrl, "ADBE Slider Control", "Flash %", o.flash ? (o.flashOpacity === undefined ? 70 : o.flashOpacity) : 0);
+        control(ctrl, "ADBE Color Control", "Flash", rgb(o.flashColor || "#FFFFFF"));
+        var mk = ctrl.property("ADBE Marker");
+        for (var i = 0; i < ts.length; i++) mk.setValueAtTime(ts[i], new MarkerValue("swap " + (i + 1)));
+        var N = Math.min(fields.length, 12), C = 'var C = thisComp.layer(' + q(n) + ');\n';
+        var FIELD = C + MARK_IDX + 'var fc = C.effect("Field " + (k % ' + N + ' + 1))("Color");\n';
+        var F = comp.layers.addSolid([1, 1, 1], n + " field", W, H, 1, tEnd);
+        F.property("ADBE Effect Parade").addProperty("ADBE Fill").property("ADBE Fill-0002").expression = FIELD + 'fc;';
+        var layers = [F], FL = null;
+        if (o.flash) {
+            FL = comp.layers.addSolid([1, 1, 1], n + " flash", W, H, 1, tEnd);
+            FL.property("ADBE Effect Parade").addProperty("ADBE Fill").property("ADBE Fill-0002").expression = C + 'C.effect("Flash")("Color");';
+            FL.property("ADBE Transform Group").property("ADBE Opacity").expression = FIELD +
+                'var on = k > 0 && time - M.key(k).time < thisComp.frameDuration - hf;   // the swap frame only\n' +
+                'var a = C.effect("Flash %")("Slider"); if (' + lumExpr('fc') + ' > 0.6) a = Math.min(a, 40);\non ? a : 0;';
+            layers.push(FL);
+        }
+        var held = null;
+        if (o.layer) {
+            held = comp.layer(o.layer); if (!held) throw new Error("Layer not found: " + o.layer);
+        } else if (o.text !== false) {
+            held = comp.layers.addText(o.text || "DNA"); var p = held.property("ADBE Text Properties").property("ADBE Text Document"), d = p.value;
+            d.resetCharStyle(); d.font = font([].concat((o.fonts && o.fonts.title) || [], FONTS.title)); d.fontSize = o.size || Math.round(H * 0.2);
+            d.applyFill = true; d.fillColor = [1, 1, 1]; d.tracking = -20; d.justification = ParagraphJustification.CENTER_JUSTIFY; p.setValue(d);
+            held.name = n + " text";
+            var r = held.sourceRectAtTime(0, false), HT = held.property("ADBE Transform Group");
+            HT.property("ADBE Anchor Point").setValue([r.left + r.width / 2, r.top + r.height / 2]);
+            HT.property("ADBE Position").setValue(o.position || [W / 2, H / 2]);
+            held.property("ADBE Effect Parade").addProperty("ADBE Fill").property("ADBE Fill-0002").expression = FIELD +
+                '// the word reads on every field: Text on dark fields, Box on light ones\n' + lumExpr('fc') + ' > 0.55 ? C.effect("Box")("Color") : C.effect("Text")("Color");';
+            HT.property("ADBE Scale").expression = 'var s = Math.max(thisComp.layer(' + q(n) + ').effect("Reveal")("Slider"), 0); [s, s];';
+            layers.push(held);
+        }
+        for (var j = 0; j < layers.length; j++) { if (layers[j] === held && o.layer) continue; layers[j].inPoint = t; layers[j].outPoint = tEnd; layers[j].comment = "SS element: " + n; }
+        // stack: the field sits where the piece is built (under a given layer, never sent below the comp's plates),
+        // the flash above it, the held word or logo on top
+        if (held && o.layer) F.moveAfter(held);
+        if (FL) FL.moveBefore(F);
+        if (held && !o.layer) held.moveBefore(FL || F);
+        ctrl.inPoint = t; ctrl.outPoint = tEnd; ctrl.moveToBeginning();
+        return ctrl;
+    }
+
+    // Sentence cards: one word per shot, each on its own field, fitted to Fit % of the width (86), slamming Slam %→100 in
+    // 4 frames (Tick, Land). Indexes in italic take the serif italic (the accent word). Words are live text: the fit is
+    // an expression, so new copy refits itself. Options: times (one per word; default every 12 frames from t), pairs
+    // ([[field, word], ...] hex, cycled), italic ([indexes]), end (s, end of the last card), slam (112), fit (86), lead.
+    function sentenceCards(comp, words, list, o) {
+        o = o || {};
+        if (typeof words === "string") words = words.replace(/^\s+|\s+$/g, "").split(/\s+/);
+        var fps = 1 / comp.frameDuration, W = comp.width, H = comp.height, ts = times(list, o, fps, words.length);
+        var pairs = o.pairs && o.pairs.length ? o.pairs : [["#0A211F", "#F7F9F2"], ["#D8FF85", "#0A211F"], ["#F7F9F2", "#0A211F"], ["#2E8B80", "#F7F9F2"]];
+        var gap = ts.length > 1 ? (ts[ts.length - 1] - ts[0]) / (ts.length - 1) : 0.5, end = o.end || ts[Math.min(words.length, ts.length) - 1] + Math.max(gap, 0.6);
+        var ctrl = controller(comp, "sentence_cards", { t: ts[0], colors: o.colors, padding: [0, 0] }), n = ctrl.name;
+        for (var p = 0; p < pairs.length; p++) {
+            control(ctrl, "ADBE Color Control", "Field " + (p + 1), rgb(pairs[p][0]));
+            control(ctrl, "ADBE Color Control", "Word " + (p + 1), rgb(pairs[p][1]));
+        }
+        control(ctrl, "ADBE Slider Control", "Fit %", o.fit || 86);
+        var ital = {}; for (var k = 0; k < (o.italic || []).length; k++) ital[o.italic[k]] = true;
+        var slam = o.slam || 112, last = null;
+        for (var i = 0; i < words.length && i < ts.length; i++) {
+            var a = ts[i], b = i + 1 < ts.length && i + 1 < words.length ? ts[i + 1] : end, pi = i % pairs.length + 1;
+            var F = comp.layers.addSolid([1, 1, 1], n + " \u00B7 " + (i + 1) + " field", W, H, 1, Math.max(b, comp.duration));
+            F.property("ADBE Effect Parade").addProperty("ADBE Fill").property("ADBE Fill-0002").expression = 'thisComp.layer(' + q(n) + ').effect("Field ' + pi + '")("Color")';
+            var T = comp.layers.addText(words[i]), tp = T.property("ADBE Text Properties").property("ADBE Text Document"), d = tp.value;
+            var fl = ital[i] ? [].concat((o.fonts && o.fonts.display) || [], ["InstrumentSerif-Italic"], FONTS.display, ["Georgia-Italic"])
+                             : [].concat((o.fonts && o.fonts.title) || [], FONTS.title);
+            d.resetCharStyle(); d.font = font(fl); d.fontSize = 200; d.applyFill = true; d.fillColor = [1, 1, 1]; d.tracking = ital[i] ? 0 : -25;
+            d.justification = ParagraphJustification.CENTER_JUSTIFY; tp.setValue(d); T.name = n + " \u00B7 " + (i + 1) + " " + words[i];
+            T.property("ADBE Effect Parade").addProperty("ADBE Fill").property("ADBE Fill-0002").expression = 'thisComp.layer(' + q(n) + ').effect("Word ' + pi + '")("Color")';
+            var TT = T.property("ADBE Transform Group");
+            TT.property("ADBE Anchor Point").expression = 'var r = sourceRectAtTime(time, false); [r.left + r.width / 2, r.top + r.height / 2];';
+            TT.property("ADBE Position").setValue([W / 2, H / 2]);
+            SSM.animate(TT.property("ADBE Scale"), a, [slam, slam, 100], [100, 100, 100], "Tick", "Land", fps);
+            TT.property("ADBE Scale").expression = '// fitted to Fit % of the width (and 60 % of the height), times the slam keys\n' +
+                'var r = sourceRectAtTime(time, false), f = thisComp.layer(' + q(n) + ').effect("Fit %")("Slider") / 100 * thisComp.width / Math.max(r.width, 1);\n' +
+                'f = Math.min(f, 0.6 * thisComp.height / Math.max(r.height, 1)); [value[0] * f, value[1] * f];';
+            F.inPoint = T.inPoint = a; F.outPoint = T.outPoint = b;
+            F.comment = T.comment = "SS element: " + n;
+            if (last) { F.moveBefore(last); T.moveBefore(F); } else T.moveBefore(F);
+            last = T;
+        }
+        ctrl.inPoint = ts[0]; ctrl.outPoint = end; ctrl.moveToBeginning();
+        return ctrl;
+    }
+
+    // Logo construction grid: guides through the logo's edges and centre, the diagonals and inscribed / end / outer circles
+    // draw on with Trim Paths (Reveal, Stage · Surge, staggered), then the logo wipes (Linear Wipe) or pops in and the
+    // guides fade (Guides %). layer = the logo layer; without one a "PLACEHOLDER · logo" precomp stands in.
+    // Options: t, style (wipe | pop), extend (px past the logo; 0 = full frame), circles (true), stroke (2), hold (s), size.
+    function logoGrid(comp, layerName, o) {
+        o = o || {};
+        var W = comp.width, H = comp.height, fps = 1 / comp.frameDuration, t = o.t || 0;
+        var L = layerName ? comp.layer(layerName) : null;
+        if (layerName && !L) throw new Error("Layer not found: " + layerName);
+        var psz = typeof o.size === "number" ? [Math.round(o.size), Math.round(o.size * 0.6)] : o.size;   // size: px (width) or [w, h]
+        if (!L) { L = placeholder(comp, "logo", psz || [Math.round(W * 0.36), Math.round(H * 0.22)], o); L.property("ADBE Transform Group").property("ADBE Position").setValue([W / 2, H / 2]); }
+        var LT = L.property("ADBE Transform Group"), r = L.sourceRectAtTime(t, false), an = LT.property("ADBE Anchor Point").valueAtTime(t, false),
+            ps = LT.property("ADBE Position").valueAtTime(t, false), sc = LT.property("ADBE Scale").valueAtTime(t, false);
+        var x0 = ps[0] + (r.left - an[0]) * sc[0] / 100, x1 = ps[0] + (r.left + r.width - an[0]) * sc[0] / 100;
+        var y0 = ps[1] + (r.top - an[1]) * sc[1] / 100, y1 = ps[1] + (r.top + r.height - an[1]) * sc[1] / 100;
+        if (x1 < x0) { var sw = x0; x0 = x1; x1 = sw; } if (y1 < y0) { var sw2 = y0; y0 = y1; y1 = sw2; }
+        var w = x1 - x0, h = y1 - y0, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, ext = o.extend === undefined ? Math.round(Math.min(W, H) * 0.12) : o.extend;
+        var ctrl = controller(comp, "logo_grid", { t: t, colors: o.colors, dur: "Stage", ease: "Surge", padding: [0, 0] }), n = ctrl.name;
+        control(ctrl, "ADBE Slider Control", "Stroke", o.stroke || 2);
+        control(ctrl, "ADBE Slider Control", "Guides %", 100);
+        var draw = SSM.seconds("Stage", fps), tl = t + draw * 0.8, hold = o.hold === undefined ? 0.6 : o.hold;
+        var gp = ctrl.property("ADBE Effect Parade").property("Guides %").property(1);
+        gp.setValueAtTime(t, 100); SSM.animate(gp, tl + hold, 100, 0, "Sweep", "Launch", fps);
+        var lx0 = ext ? x0 - ext : 0, lx1 = ext ? x1 + ext : W, ly0 = ext ? y0 - ext : 0, ly1 = ext ? y1 + ext : H;
+        var segs = [[[lx0, y0], [lx1, y0]], [[lx0, cy], [lx1, cy]], [[lx0, y1], [lx1, y1]], [[x0, ly0], [x0, ly1]], [[cx, ly0], [cx, ly1]], [[x1, ly0], [x1, ly1]],
+                    [[x0, y0], [x1, y1]], [[x1, y0], [x0, y1]]];
+        var circ = [];
+        if (o.circles !== false) {
+            circ.push([cx, cy, Math.min(w, h)]);
+            if (w > h * 1.5) { circ.push([x0 + h / 2, cy, h]); circ.push([x1 - h / 2, cy, h]); }
+            else if (h > w * 1.5) { circ.push([cx, y0 + w / 2, w]); circ.push([cx, y1 - w / 2, w]); }
+            circ.push([cx, cy, Math.sqrt(w * w + h * h)]);
+        }
+        var S = shapeLayer(comp, n + " guides"), total = segs.length + circ.length, idx = 0, root = S.property("ADBE Root Vectors Group");
+        var C = 'thisComp.layer(' + q(n) + ')';
+        function trimmed(g, k) {
+            var tr = g.property("ADBE Vectors Group").addProperty("ADBE Vector Filter - Trim");
+            tr.property("ADBE Vector Trim End").expression = 'var R = ' + C + '.effect("Reveal")("Slider") / 100, k = ' + (k / Math.max(total - 1, 1)).toFixed(4) + ', st = 0.45;\n' +
+                'clamp((R - k * st) / (1 - st), 0, 1) * 100;';
+        }
+        function stroke(g, op) {
+            var s = g.property("ADBE Vectors Group").addProperty("ADBE Vector Graphic - Stroke");
+            s.property("ADBE Vector Stroke Color").expression = C + '.effect("Accent")("Color")';
+            s.property("ADBE Vector Stroke Width").expression = C + '.effect("Stroke")("Slider")';
+            s.property("ADBE Vector Stroke Opacity").setValue(op);
+        }
+        for (var i = 0; i < segs.length; i++, idx++) {
+            var g = root.addProperty("ADBE Vector Group"); g.name = "guide " + (i + 1);
+            var pth = g.property("ADBE Vectors Group").addProperty("ADBE Vector Shape - Group"), sh = new Shape();
+            sh.vertices = segs[i]; sh.closed = false; pth.property("ADBE Vector Shape").setValue(sh);
+            stroke(g, i >= 6 ? 55 : 100); trimmed(g, idx);
+        }
+        for (var j = 0; j < circ.length; j++, idx++) {
+            var gc = root.addProperty("ADBE Vector Group"); gc.name = "circle " + (j + 1);
+            var el = gc.property("ADBE Vectors Group").addProperty("ADBE Vector Shape - Ellipse");
+            el.property("ADBE Vector Ellipse Size").setValue([circ[j][2], circ[j][2]]); el.property("ADBE Vector Ellipse Position").setValue([circ[j][0], circ[j][1]]);
+            stroke(gc, 70); trimmed(gc, idx);
+        }
+        S.property("ADBE Transform Group").property("ADBE Opacity").expression = C + '.effect("Guides %")("Slider")';
+        if (o.style === "pop") {
+            var s0 = LT.property("ADBE Scale").valueAtTime(t, false);
+            SSM.animate(LT.property("ADBE Scale"), tl, [0, 0, s0.length > 2 ? s0[2] : 100], s0, "Arrive", "Pop", fps);
+        } else {
+            var wp = L.property("ADBE Effect Parade").addProperty("ADBE Linear Wipe");
+            wp = L.property("ADBE Effect Parade").property(L.property("ADBE Effect Parade").numProperties);
+            wp.property(2).setValue(270); wp.property(3).setValue(Math.round(w * 0.12));
+            SSM.animate(wp.property(1), tl, 100, 0, "Sweep", "Surge", fps);
+        }
+        S.inPoint = t; S.outPoint = tl + hold + SSM.seconds("Sweep", fps) + 0.05; S.comment = "SS element: " + n; S.moveBefore(L);
+        if (L.inPoint > tl) L.inPoint = tl;
+        ctrl.inPoint = t; ctrl.outPoint = S.outPoint; ctrl.moveToBeginning();
+        return ctrl;
+    }
     return {
-        kinds: ["label", "lower_third", "title", "underline", "highlight", "callout", "counter", "timer", "price_tag", "handle", "bubble",
-                "sticker", "quote", "list", "progress", "button", "kinetic", "tiles", "text_box", "media", "scale_title", "cinematic", "chat", "rating", "ring", "end_card", "cursor", "selection",
-                "oversize", "word_cuts", "bento", "masonry", "count_drop"],
+        kinds: ["label", "lower_third", "title", "underline", "highlight", "callout", "counter", "timer", "price_tag", "handle", "bubble", "sticker",
+                "quote", "list", "progress", "button", "kinetic", "tiles", "text_box", "media", "scale_title", "cinematic", "chat", "rating",
+                "ring", "end_card", "cursor", "selection", "swap_fields", "sentence_cards", "logo_grid", "oversize", "word_cuts", "bento", "masonry", "count_drop"],
+        cursor: cursor, selection: selection, swapFields: swapFields, sentenceCards: sentenceCards, logoGrid: logoGrid, placeholder: placeholder,
         oversize: oversize, wordCuts: wordCuts, bento: bento, masonry: masonry, countDrop: countDrop,
-        cursor: cursor, selection: selection,
         label: label, lowerThird: lowerThird, title: title, callout: callout, counter: counter, timer: timer, priceTag: priceTag,
         handle: handle, bubble: bubble, sticker: sticker, quote: quote, list: list, progress: progress, button: button,
         kinetic: kinetic, tiles: tiles, textbox: textbox, media: media, scaleTitle: scaleTitle, cinematic: cinematic, chat: chat, rating: rating, ring: ring, endCard: endCard,
