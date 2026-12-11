@@ -151,7 +151,7 @@ def t_look(objects=None, size=512, camera=True, hero=None):
     """Four views + geometry checks; returns the contact sheet as an image."""
     import base64
     d = BRIDGE / "frames" / f"look_{int(time.time() * 1000)}"
-    r = run(f"import mdna_look\nresult = mdna_look.look({js(d.as_posix())}, {js(objects)}, {js(int(size))}, camera={js(bool(camera))}, hero={js(hero)})", timeout=600)
+    r = run(f"import importlib, mdna_look\nimportlib.reload(mdna_look)\nresult = mdna_look.look({js(d.as_posix())}, {js(objects)}, {js(int(size))}, camera={js(bool(camera))}, hero={js(hero)})", timeout=600)
     png = sheet(r["views"], d / "sheet.png", cell=int(size))
     txt = (f"{r['metrics']['objects']} objects checked. " + ("Issues:\n- " + "\n- ".join(r["issues"]) if r["issues"] else "No geometry issues found.")
            + f"\nViews: {png or r['views']}. Look at the sheet: silhouettes, gaps, interpenetration, framing.")

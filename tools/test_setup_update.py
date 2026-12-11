@@ -157,12 +157,14 @@ with tempfile.TemporaryDirectory() as tmp:   # 11. own changes and the remote ca
     ok, out = update(clone)
     check("own changes and no way to ask the remote: stops (it cannot tell if something is waiting)", [ok, read(clone, "panel/js/agent.js")], [False, "agent MY WORK\n"])
 
-with tempfile.TemporaryDirectory() as tmp:   # 12. own changes and no upstream branch
-    origin, clone = scenario(tmp)
+with tempfile.TemporaryDirectory() as tmp:   # 12. own changes and no upstream branch: compared with origin's main line
+    origin, clone = scenario(tmp)                # (c57bd04); level with it, so it reinstalls and keeps the changes
     g(clone, "pull", "-q", "--ff-only"); g(clone, "branch", "--unset-upstream")
     write(clone, "panel/js/agent.js", "agent MY WORK\n")
+    before = g(clone, "rev-parse", "HEAD")
     ok, out = update(clone)
-    check("own changes and no upstream branch: stops", [ok, read(clone, "panel/js/agent.js")], [False, "agent MY WORK\n"])
+    check("own changes, no upstream, level with origin/main: continues, file and commit untouched",
+          [ok, read(clone, "panel/js/agent.js"), g(clone, "rev-parse", "HEAD") == before], [True, "agent MY WORK\n", True])
 
 with tempfile.TemporaryDirectory() as tmp:   # 8. not a git clone
     ok, out = update(tmp)
