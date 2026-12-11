@@ -16,6 +16,12 @@ metrics; VIGA, MIT, render -> compare -> fix loop; see docs/OPEN_SOURCE.md):
 - off_camera: objects whose bounds fall fully outside the scene camera's frame;
 - tiny / huge: objects under 1 cm or over 100 m (a unit mistake);
 - overlapping: pairs whose bounds coincide almost exactly (z-fighting duplicates).
+Shot checks on the scene camera (idea from Jolteon's render oracle, MIT, rebuilt here; research/platforms/AGENT_3D_ENGINES.md):
+- camera_inside: the camera sits inside an object's bounds or closer than its clip start (a wall cutting the frame);
+- hero_hidden: the hero (named, or every character) is covered by another object: the share of its sample points
+  hidden from the camera and the object that hides them;
+- hero_fill: the hero's share of the frame (under 2 % lost, over 90 % or touching two edges cropped);
+- exposure on the camera render: median luminance, % near black, % blown.
 """
 import math
 import pathlib
@@ -75,9 +81,12 @@ def metrics(objs, scene, gap=0.02):
             lo, hi = B[o.name]
             corners = [Vector((x, y, z)) for x in (lo.x, hi.x) for y in (lo.y, hi.y) for z in (lo.z, hi.z)]
             uv = [world_to_camera_view(scene, cam, c) for c in corners]
-            if all(p.z <= 0 for p in uv) or max(p.x for p in uv) < 0 or min(p.x for p in uv) > 1 or \
-                    max(p.y for p in uv) < 0 or min(p.y for p in uv) > 1:
+            if all(p.z <= 0 for p in uv):
                 m["off_camera"].append(o.name)
+            elif all(p.z > 0 for p in uv) and (max(p.x for p in uv) < 0 or min(p.x for p in uv) > 1 or
+                                               max(p.y for p in uv) < 0 or min(p.y for p in uv) > 1):
+                m["off_camera"].append(o.name)   # (corners behind the camera project mirrored: a big wall that crosses
+                                                 # the camera plane is not judged from its corners)
     return m
 
 
@@ -91,6 +100,84 @@ def issues(m):
         if m.get(k):
             names = [" + ".join(x) if isinstance(x, list) else x for x in m[k]]
             out.append(f"{len(names)} object(s) {text}: {', '.join(names[:8])}" + (" …" if len(names) > 8 else ""))
+    return out
+
+
+def shot_checks(scene, hero_names=None, gap=0.02):
+    """Camera-side faults a still hides: camera inside geometry, the hero covered or badly framed."""
+    from bpy_extras.object_utils import world_to_camera_view
+    cam = scene.camera
+    out = {"camera_inside": [], "hero_hidden": [], "hero_fill": {}}
+    if not cam:
+        return out
+    meshes = [o for o in scene.objects if o.type in ("MESH", "CURVE", "FONT") and o.visible_get() and not o.name.startswith("MDNA look")]
+    cpos = cam.matrix_world.translation
+    near = cam.data.clip_start + 0.01
+    for o in meshes:
+        lo, hi = _bounds(o)
+        if all(lo[i] - near <= cpos[i] <= hi[i] + near for i in range(3)):
+            out["camera_inside"].append(o.name)
+    roots = [scene.objects[n] for n in (hero_names or []) if n in scene.objects] or \
+        [o for o in scene.objects if o.get("mdna_points") is not None]
+    dg = bpy.context.evaluated_depsgraph_get()
+    for h in roots:
+        own = {h} | set(h.children_recursive)
+        parts = [o for o in own if o in meshes] or [h]
+        pts = []
+        for o in parts:
+            lo, hi = _bounds(o)
+            c = (lo + hi) / 2
+            pts += [c] + [c + (Vector((x, y, z)) - c) * 0.6 for x in (lo.x, hi.x) for y in (lo.y, hi.y) for z in (lo.z, hi.z)]
+        hidden, by = 0, {}
+        for p in pts:
+            d = p - cpos; dist = d.length
+            hit, loc, _n, _i, ob, _m = scene.ray_cast(dg, cpos, d.normalized(), distance=max(dist - 1e-3, 0))
+            if hit and ob is not None and ob.original not in own and not ob.original.name.startswith("MDNA look"):
+                hidden += 1; by[ob.original.name] = by.get(ob.original.name, 0) + 1
+        share = hidden / max(len(pts), 1)
+        if share > 0.25:
+            out["hero_hidden"].append({"hero": h.name, "hidden": round(share, 2), "by": max(by, key=by.get)})
+        uv = [world_to_camera_view(scene, cam, p) for p in pts if world_to_camera_view(scene, cam, p).z > 0]
+        if uv:
+            x0, x1 = max(0, min(u.x for u in uv)), min(1, max(u.x for u in uv))
+            y0, y1 = max(0, min(u.y for u in uv)), min(1, max(u.y for u in uv))
+            edges = sum((min(u.x for u in uv) < 0, max(u.x for u in uv) > 1, min(u.y for u in uv) < 0, max(u.y for u in uv) > 1))
+            out["hero_fill"][h.name] = {"fill": round(max(0, x1 - x0) * max(0, y1 - y0), 3), "cut_edges": edges}
+    return out
+
+
+def exposure(png):
+    """Median luminance, % near black and % blown of a rendered PNG (Rec. 709 luma on display values)."""
+    img = bpy.data.images.load(str(png), check_existing=False)
+    try:
+        px = list(img.pixels); n = len(px) // 4
+        step = max(1, n // 40000)
+        Y = sorted(0.2126 * px[i * 4] + 0.7152 * px[i * 4 + 1] + 0.0722 * px[i * 4 + 2] for i in range(0, n, step))
+    finally:
+        bpy.data.images.remove(img)
+    k = len(Y)
+    return {"median": round(Y[k // 2], 3), "black_pct": round(100 * sum(y < 0.02 for y in Y) / k, 1),
+            "blown_pct": round(100 * sum(y > 0.98 for y in Y) / k, 1)}
+
+
+def shot_issues(sh, ex):
+    out = []
+    if sh.get("camera_inside"):
+        out.append(f"the camera is inside or touching {', '.join(sh['camera_inside'][:5])}: it cuts the frame (move it out or hide those from the camera)")
+    for h in sh.get("hero_hidden", []):
+        out.append(f"{h['hero']} is {int(h['hidden'] * 100)} % hidden from the camera, mostly by {h['by']}")
+    for name, f in sh.get("hero_fill", {}).items():
+        if f["fill"] < 0.02:
+            out.append(f"{name} fills only {f['fill'] * 100:.1f} % of the frame (lost in the shot)")
+        elif f["fill"] > 0.9 or f["cut_edges"] >= 2:
+            out.append(f"{name} is cropped (fills {f['fill'] * 100:.0f} %, cut on {f['cut_edges']} edges)")
+    if ex:
+        if ex["median"] < 0.06:
+            out.append(f"the shot is very dark (median luminance {ex['median']})")
+        if ex["blown_pct"] > 5:
+            out.append(f"{ex['blown_pct']} % of the shot is blown to white")
+        if ex["black_pct"] > 60:
+            out.append(f"{ex['black_pct']} % of the shot is near black")
     return out
 
 
@@ -108,11 +195,12 @@ def _frame_cam(cam, direction, lo, hi, ortho):
     cam.data.clip_end = r * 20 + 100
 
 
-def look(out_dir, objects=None, size=512, gap=0.02, camera=True):
+def look(out_dir, objects=None, size=512, gap=0.02, camera=True, hero=None):
     sc = bpy.context.scene
     out = pathlib.Path(out_dir); out.mkdir(parents=True, exist_ok=True)
     objs = [sc.objects[n] for n in objects if n in sc.objects] if objects else list(sc.objects)
     m = metrics(objs, sc, gap)
+    shot = shot_checks(sc, hero, gap) if (camera and sc.camera) else {}
     shown = [o for o in objs if o.type in ("MESH", "CURVE", "FONT", "SURFACE", "META") and o.visible_get()]
     r = sc.render
     keep = dict(engine=r.engine, x=r.resolution_x, y=r.resolution_y, pct=r.resolution_percentage, fp=r.filepath,
@@ -156,7 +244,10 @@ def look(out_dir, objects=None, size=512, gap=0.02, camera=True):
         r.image_settings.file_format = keep["fmt"]; r.film_transparent = keep["transp"]
         if eevee_samples is not None:
             sc.eevee.taa_render_samples = eevee_samples
-    return {"views": views, "metrics": m, "issues": issues(m)}
+    ex = exposure(views["camera"]) if views.get("camera") else None
+    if shot or ex:
+        m["shot"] = dict(shot, exposure=ex)
+    return {"views": views, "metrics": m, "issues": issues(m) + shot_issues(shot, ex)}
 
 
 if __name__ == "__main__":

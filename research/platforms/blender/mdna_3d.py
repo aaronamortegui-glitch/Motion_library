@@ -28,6 +28,8 @@ Scene spec (metres, degrees, frames from 1, colours hex sRGB; look-dev presets f
                                          (research/platforms/blender/agent_3d.py): it stands on z = 0 of its "loc";
                                          anchors can name its parts: dome_light, antenna_tip, screen, eye_L, eye_R, seam,
                                          vents_head, vents_body, shoulder_L/R, claw_L/R, pedestal
+     + "motion": "motion.glb" (rigged motion from tools/bonedry.py, played on our own parts; "motion_start" frame,
+       "motion_speed", "motion_height" 2.2); named anchors ride on their part, so they follow the motion
   ],
   "camera": {"target": [0, 0, 0] | "OBJECT", "distance": 6, "height": 1.0, "azimuth": 0, "lens": 50,
              "fit": true | ["OBJECT", ...] (85 mm, azimuth 30, "tilt" 12 deg above, "margin" 0.25 around the bounding sphere),
@@ -61,7 +63,7 @@ import time
 
 import bpy
 from bpy_extras.object_utils import world_to_camera_view
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -410,6 +412,89 @@ def animate(o, spec, fps):
         key_path(o, "rotation_euler", 2, [(f0, z0), (f1, z0 + math.radians(spec["spin"]) * (f1 - f0) / fps)], ["linear"])
 
 
+# ---------------------------------------------------------------- rigged motion from a GLB (BoneDry)
+def read_glb_motion(path):
+    """Per-node animation of a GLB as {node: {"t": [s], "T": [Vector], "R": [Quaternion]}} in Blender axes (Z up).
+    BoneDry writes one node per rigid part, mesh at rest and TRS = the part's motion from rest (tools/bonedry.py)."""
+    import struct
+    b = pathlib.Path(path).read_bytes()
+    n = struct.unpack("<I", b[12:16])[0]
+    j = json.loads(b[20:20 + n])
+    off = 20 + n
+    binlen = struct.unpack("<I", b[off:off + 4])[0]
+    blob = b[off + 8:off + 8 + binlen]
+    width = {"SCALAR": 1, "VEC3": 3, "VEC4": 4}
+
+    def acc(i):
+        a = j["accessors"][i]; bv = j["bufferViews"][a["bufferView"]]
+        w = width[a["type"]]; start = bv.get("byteOffset", 0) + a.get("byteOffset", 0)
+        stride = bv.get("byteStride") or 4 * w
+        return [struct.unpack_from("<" + "f" * w, blob, start + k * stride) for k in range(a["count"])]
+    out = {}
+    anims = j.get("animations") or []
+    if not anims:
+        raise ValueError(f"motion {path}: the GLB has no animation")
+    for ch in anims[0]["channels"]:
+        smp = anims[0]["samplers"][ch["sampler"]]
+        node = j["nodes"][ch["target"]["node"]].get("name", str(ch["target"]["node"]))
+        t, v = [x[0] for x in acc(smp["input"])], acc(smp["output"])
+        d = out.setdefault(node, {"t": t})
+        if ch["target"]["path"] == "translation":
+            d["T"] = [Vector((x, -z, y)) for x, y, z in v]          # glTF Y up -> Blender Z up
+        elif ch["target"]["path"] == "rotation":
+            d["R"] = [Quaternion((w, x, -z, y)) for x, y, z, w in v]
+    return out
+
+
+def _sample(t, ts, vals, slerp=False):
+    if t <= ts[0]:
+        return vals[0]
+    if t >= ts[-1]:
+        return vals[-1]
+    k = next(i for i in range(1, len(ts)) if ts[i] >= t)
+    u = (t - ts[k - 1]) / max(ts[k] - ts[k - 1], 1e-9)
+    return vals[k - 1].slerp(vals[k], u) if slerp else vals[k - 1].lerp(vals[k], u)
+
+
+def play_motion(root, spec, base, fps):
+    """Keys The Agent's parts with a rigged motion (spec "motion": GLB path). Each rigid group of agent_3d.RIGID_GROUPS
+    gets its node's motion, applied in the character's own space; our meshes, materials and anchors stay ours.
+    "motion_start": first frame (default the scene's), "motion_speed": 1.0, "motion_height": the height the parts were
+    exported at (2.2 m, tools/bonedry.py parts)."""
+    from agent_3d import RIGID_GROUPS
+    mot = read_glb_motion(find_file(spec["motion"], base))
+    sc = bpy.context.scene
+    f0 = int(spec.get("motion_start", sc.frame_start)); speed = float(spec.get("motion_speed", 1.0))
+    k = float(spec.get("size", 2.2)) / float(spec.get("motion_height", 2.2))
+    missing = [g for g in RIGID_GROUPS if g not in mot]
+    if missing:
+        raise ValueError(f"motion {spec['motion']}: no track for {', '.join(missing)} (nodes: {', '.join(mot)})")
+    for g, names in RIGID_GROUPS.items():
+        m = mot[g]; ts = m["t"]
+        T = m.get("T") or [Vector()] * len(ts); R = m.get("R") or [Quaternion()] * len(ts)
+        for i in range(1, len(R)):   # keep quaternions on one side, no flips between samples
+            R[i].make_compatible(R[i - 1])
+        for nm in names:
+            o = bpy.data.objects.get(f"{root.name} {nm}")
+            if o is None:
+                continue
+            rest = o.matrix_basis.copy()
+            o.rotation_mode = "QUATERNION"
+            prev = None
+            for f in range(sc.frame_start, sc.frame_end + 1):
+                t = max(0.0, (f - f0) / fps * speed)
+                D = Matrix.Translation(_sample(t, ts, T) * k) @ _sample(t, ts, R, slerp=True).to_matrix().to_4x4()
+                loc, q, scl = (D @ rest).decompose()
+                if prev is not None:
+                    q.make_compatible(prev)
+                prev = q
+                o.location, o.rotation_quaternion, o.scale = loc, q, scl
+                o.keyframe_insert("location", frame=f); o.keyframe_insert("rotation_quaternion", frame=f)
+            for fc in fcurves_of(o):
+                for kp in fc.keyframe_points:
+                    kp.interpolation = "LINEAR"
+
+
 # ---------------------------------------------------------------- camera rig on token curves
 def camera_rig(sc, spec, objects):
     c = dict(spec.get("camera") or {})
@@ -496,6 +581,11 @@ def anchor_specs(spec, objects):
             a["local"] = Vector((0, 0, 0))
         elif pt in named:
             a["local"] = Vector(named[pt])
+            part = ((o.get("mdna_point_parts") or {}).get(pt) or [None])[0]
+            if part and part in bpy.data.objects:   # the point rides on its own part, so it follows rigged motion
+                bpy.context.view_layer.update()
+                a["carrier"] = bpy.data.objects[part]
+                a["local"] = a["carrier"].matrix_world.inverted() @ (o.matrix_world @ a["local"])
         elif pt in POINTS:
             a["local"] = POINTS[pt](lo, hi)
         else:
@@ -504,6 +594,7 @@ def anchor_specs(spec, objects):
         a["radius_m"] = float(a.get("radius", ((hi - lo).length / 2) * max(o.matrix_world.to_scale())))
         a["self_occlude"] = bool(a.get("self_occlude", pt not in ("origin", "center")))   # inside points would always hit their own mesh
         a["obj"], a["lo"], a["hi"] = o, lo, hi
+        a.setdefault("carrier", o)
         out.append(a)
     return out
 
@@ -584,7 +675,7 @@ def write_anchors(sc, cam, anchors, frames, out, W, H, s, rig_info, qa=False):
             C[k].append([round(x, 4) for x in v] if isinstance(v, list) else round(v, 5))
         for a in anchors:
             o, R = a["obj"], A[a["name"]]
-            p = o.matrix_world @ a["local"]
+            p = a["carrier"].matrix_world @ a["local"]
             v = world_to_camera_view(sc, cam, p)
             e = world_to_camera_view(sc, cam, p + right * a["radius_m"])
             x, y = v.x * W, (1 - v.y) * H
@@ -751,15 +842,20 @@ def build(spec, base):
     anchors = anchor_specs(spec, objects)   # measured at rest, before any key moves or shrinks the objects
     for o in spec.get("objects", []):
         animate(objects[o["name"]], o, fps)
+    for o in spec.get("objects", []):
+        if o.get("motion"):
+            if o.get("type") != "character":
+                raise ValueError(f"{o['name']}: motion plays on a character (The Agent's rigid parts)")
+            play_motion(objects[o["name"]], o, base, fps)
     cam, rig, rig_info = camera_rig(sc, spec, objects)
     if spec.get("markers"):
         mk = material({"preset": "emissive", "color": "#000000", "emission_color": "#FF00FF", "roughness": 1, "specular": 0}, "MDNA marker")   # unlit magenta
         for a in anchors:
             bpy.ops.mesh.primitive_uv_sphere_add(radius=float(spec["markers"]), segments=24, ring_count=12)
             m = bpy.context.active_object; m.name = "MARKER " + a["name"]; m.data.materials.append(mk)
-            m.parent = a["obj"]; m.matrix_parent_inverse = Matrix.Identity(4)
+            m.parent = a["carrier"]; m.matrix_parent_inverse = Matrix.Identity(4)
             m.location = a["local"]
-            m.scale = [1 / max(x, 1e-6) for x in a["obj"].scale]   # constant world size whatever the object's scale
+            m.scale = [1 / max(x, 1e-6) for x in a["carrier"].matrix_world.to_scale()]   # constant world size whatever the object's scale
         if spec.get("markers_only"):   # position QA: only the markers reach the camera, so a marker on a convex tip is never
             # half buried in its own surface; visibility is checked on a normal markers render
             for ob in sc.objects:

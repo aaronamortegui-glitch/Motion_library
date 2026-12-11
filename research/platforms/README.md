@@ -86,7 +86,7 @@ this branch's folder.
 **Use it with Claude** (Blender open, `motion-dna-blender` registered): *"in Blender, apply Scale Pop to the selected
 objects"*, *"bring this Figma frame to Blender and animate it by role"*, *"render frame 40 and show me"*. Tools:
 `blender_status`, `list_objects`, `list_presets`, `apply_preset`, `add_kit`, `figma_build`, `figma_animate`,
-`remove_animation`, `render_frame` (Claude looks at the PNG), `look` (front, side, top and camera views in one sheet plus geometry checks: floating parts, unapplied scale, off camera, unit mistakes; run it before calling 3D work done), `render_3d` (`wait=false` starts a long render as a background job; `render_status` follows it), `run_python`. Needs Blender 5.0+ for `render_3d`. Without an open Blender, Claude can still
+`remove_animation`, `render_frame` (Claude looks at the PNG), `look` (front, side, top and camera views in one sheet plus geometry checks: floating parts, unapplied scale, off camera, unit mistakes; and shot checks: camera inside geometry, the hero hidden and by what, the hero's share of the frame, exposure; run it before calling 3D work done), `render_3d` (`wait=false` starts a long render as a background job; `render_status` follows it), `run_python`. Needs Blender 5.0+ for `render_3d`. Without an open Blender, Claude can still
 build headless and hand over a `.blend` (`blender -b -P …`, below).
 
 ## Figma frames in Cavalry and Blender
@@ -169,6 +169,17 @@ mesh-gradient backgrounds, time remap / speed ramps, layout check, 9:16 resize (
 motion blur did not show in scripted renders on Starter (check it in the app). Blender shows motion blur only in
 renders; its Blur In uses depth of field, so objects off the focus plane blur too.
 
+## Related 3D tools (outside Motion DNA)
+Projects worth knowing when a 3D job is about building geometry rather than animating it. Linked for reference only:
+nothing from them is installed, bundled or copied into the repo.
+The full analysis of Sculta and its sibling engines (BoneDry for rigging and animation, Hullyeah for mesh cleanup,
+Jolteon for rendering) against our 3D, camera, tracking and motion tools, with a proof plan, is in
+[`AGENT_3D_ENGINES.md`](AGENT_3D_ENGINES.md).
+
+| Tool | What it is | How it relates to Motion DNA | Licence |
+|---|---|---|---|
+| [Sculta](https://github.com/wrong-nebula/sculta) (wrong-nebula) | A small pure-Rust headless 3D modelling engine for AI agents: a declarative pipe language (`box \| bevel \| cut`), watertight booleans, a no-GPU four-view preview renderer, a CLI and an MCP server; exports `.glb`, `.obj`, `.stl`, `.step`, `.3mf` | A possible way for Claude to model props and set pieces (crates, desks, devices) as `.glb` without opening Blender, to then light, animate and render with Motion DNA in Blender (`mdna_3d.py`) or bring into After Effects' Advanced 3D. Its "agent writes a script, renders a check view, fixes" loop is the same idea as our `look` step. Tested 2026-12-11: four workshop props for the 3D Blocker in about a second each (`AGENT_3D_ENGINES.md`, *Results*). | **GPL-3.0**: use it as a separate tool a person installs; never vendor its code into Motion DNA |
+
 ## How it works
 1. **Portable recipes.** `export_portable.jsx` runs inside After Effects: it applies every motion preset to a test
    solid with the engine's animation calls wrapped, and writes what each animates as data (`portable_presets.json`):
@@ -190,7 +201,7 @@ renders; its Blur In uses depth of field, so objects off the focus plane blur to
 | `kit_portable.json` | the 15 kit pieces both tools offer |
 | `figma/` | the Figma bridge: `read_frame.figma.js`, `figma_bridge.py`, its README |
 | `cavalry/` | `mdna_cavalry.js` (library), `mdna_figma.js` (importer), `Motion DNA.js` (panel), `install.py`, `demo_kit.js`, `tests/` (15 capability tests) |
-| `blender/` | `mdna_3d.py` (phase 8: a scene JSON rendered in the background with anchors, depth and mattes; MCP `render_3d` here and in `motion-dna`), `mdna_blender.py` (library), `mdna_figma.py` (importer), `mdna_look.py` (four views + geometry checks), `motion_dna_addon.py` (panel + bridge), `mcp_blender.py` (MCP server), `install.py`, `fix_fonts.py`, `test_blender.py`, `test_kit.py`, `tests/` |
+| `blender/` | `mdna_3d.py` (phase 8: a scene JSON rendered in the background with anchors, depth and mattes; MCP `render_3d` here and in `motion-dna`), `mdna_blender.py` (library), `mdna_figma.py` (importer), `mdna_look.py` (four views + geometry checks + shot checks: camera inside geometry, hero hidden, hero fill, exposure), `agent_parts.py` (The Agent's rigid parts as `.glb` for BoneDry; driven by `tools/bonedry.py`, motion played back with the character's `"motion"` key), `motion_dna_addon.py` (panel + bridge), `mcp_blender.py` (MCP server), `install.py`, `fix_fonts.py`, `test_blender.py`, `test_kit.py`, `tests/` |
 | `assets/curves/` | the token curve icons (both panels) |
 
 Git-ignored, made on each machine: `blender/out/`, `blender/fonts/`, `blender/bridge/`, `cavalry/out/`, `out/`.

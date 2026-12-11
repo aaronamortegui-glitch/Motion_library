@@ -147,11 +147,11 @@ def sheet(views, out, cell=512):
     return out
 
 
-def t_look(objects=None, size=512, camera=True):
+def t_look(objects=None, size=512, camera=True, hero=None):
     """Four views + geometry checks; returns the contact sheet as an image."""
     import base64
     d = BRIDGE / "frames" / f"look_{int(time.time() * 1000)}"
-    r = run(f"import mdna_look\nresult = mdna_look.look({js(d.as_posix())}, {js(objects)}, {js(int(size))}, camera={js(bool(camera))})", timeout=600)
+    r = run(f"import mdna_look\nresult = mdna_look.look({js(d.as_posix())}, {js(objects)}, {js(int(size))}, camera={js(bool(camera))}, hero={js(hero)})", timeout=600)
     png = sheet(r["views"], d / "sheet.png", cell=int(size))
     txt = (f"{r['metrics']['objects']} objects checked. " + ("Issues:\n- " + "\n- ".join(r["issues"]) if r["issues"] else "No geometry issues found.")
            + f"\nViews: {png or r['views']}. Look at the sheet: silhouettes, gaps, interpenetration, framing.")
@@ -199,8 +199,8 @@ TOOLS_DEF = [
     ("render_3d", t_render_3d, "Phase 8: render a 3D scene spec (research/platforms/blender/mdna_3d.py: GLB or primitives, look-dev rig, materials, a camera rig on a token curve) in a background Blender, without touching the open one: RGBA frames, depth, one matte per anchored object and anchors.json (points fixed on objects: screen position per frame, depth, size, occlusion, and the camera in After Effects space). Bring it into AE with the motion-dna server's import_3d.",
      {"spec_path": S, "frames": S, "still": N, "wait": {"type": "boolean", "description": "false: start it and return a job id (follow it with render_status); default true"}}, ["spec_path"]),
     ("render_status", t_render_status, "Progress of a render_3d started with wait=false: running/done/failed, frames written, elapsed s, and the summary when done.", {"job": S}, ["job"]),
-    ("look", t_look, "Check the open scene before calling 3D work done: front, side and top views plus the scene camera (or a 3/4 view) in one contact sheet, and geometry checks (unapplied or negative scale, floating objects, below the floor, off camera, unit mistakes, duplicated objects). Nothing in the scene changes.",
-     {"objects": A, "size": N, "camera": {"type": "boolean"}}),
+    ("look", t_look, "Check the open scene before calling 3D work done: front, side and top views plus the scene camera (or a 3/4 view) in one contact sheet, and geometry checks (unapplied or negative scale, floating objects, below the floor, off camera, unit mistakes, duplicated objects) and shot checks on the scene camera (camera inside geometry, the hero hidden and by what, the hero's share of the frame, exposure). hero: object names (default: every character). Nothing in the scene changes.",
+     {"objects": A, "size": N, "camera": {"type": "boolean"}, "hero": A}),
     ("run_python", t_run_python, "Advanced: run Python in the open Blender (bpy; M = mdna_blender; F = mdna_figma). Set `result` to return a value.", {"code": S, "timeout_s": N}, ["code"]),
 ]
 

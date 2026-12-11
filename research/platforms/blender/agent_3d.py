@@ -133,6 +133,16 @@ def _pixels(name, rows, cx, cy, X, Z, u, y, sc, parent, mirror=False):
     return _mesh(name, V, F, sc, parent, smooth=False) if V else None
 
 
+# Rigid groups for rigged motion (BoneDry, research/platforms/AGENT_3D_ENGINES.md): the parts that move as one piece.
+# The head and the body are one capsule (character.json), so they turn together on the pedestal.
+RIGID_GROUPS = {"base": ["Pedestal", "Pedestal seam", "Wheels"],
+                "body": ["Body", "Seam", "Vents body", "Vents head", "Bezel", "Glass", "Screen", "Eye L", "Eye R", "Collar", "Dome light"],
+                "antenna": ["Antenna", "Antenna tip"]}
+for _s in "LR":
+    RIGID_GROUPS["upper_" + _s] = [f"Shoulder {_s}", f"Upper arm {_s}", f"Elbow {_s}"]
+    RIGID_GROUPS["lower_" + _s] = [f"Forearm {_s}", f"Wrist {_s}"] + [f"Claw {_s}{k}{h}" for k in range(3) for h in "ab"]
+
+
 def build_agent(sc, name, height, material_fn, emotion="neutral", pose="tray", light=None):
     C = json.loads(CHAR.read_text(encoding="utf-8"))
     pal = {k: v["hex"] for k, v in C["palette"].items()}

@@ -26,6 +26,8 @@ block-out and the result still looks like the 3D (v1 and v2 tests below).
    - Close the set: a back wall wide and tall enough that no shot sees the empty world (it leaks into the result as a
      grey sky). Keep side walls out of the camera's path.
    - Give the props their real silhouettes (crates, desk, display), not just cubes, when you can: the model keeps shapes.
+     Props can also be modelled outside Blender as `.glb`, for example with [Sculta](https://github.com/wrong-nebula/sculta)
+     (see `research/platforms/README.md`, *Related 3D tools*; GPL, not bundled, not tested here yet).
    - Cut early and often if you want energy: the example has cuts at 1 s, 2 s and 3 s, then a 2 s hero shot.
 2. **Render**: `python research/platforms/blender/blocker/blocker.py <shotlist.json>` → `blocker.mp4` (24 fps, hard
    cuts), `keyframes/shotNN.png`, `shots.json` (every shot's seconds). Look at every keyframe before going on.

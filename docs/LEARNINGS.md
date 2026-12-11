@@ -1124,6 +1124,16 @@ with our tokens; the numbers are theirs.
 - **Affinity** has an MCP server of its own (Settings › Model Context Protocol, `localhost:6767`), off by default.
 
 ## 12. 3D: Blender in the background, anchors, GLB in Advanced 3D (phase 8)
+- **Rigged motion from BoneDry (glTF) landed sideways and the anchors stayed behind** → its GLB is Y-up with one node
+  per rigid part (rest identity, world-space TRS from rest): convert vectors (x, y, z) → (x, −z, y) and quaternions
+  (x, y, z, w) → (w, x, −z, y), apply D @ rest to each part, keep each quaternion on the previous one's side
+  (`make_compatible`), and read times from the input accessor (a 3 s transition clip came out as 91 samples). Named
+  anchors sat on the root, so they ignored moving arms → each named point rides on its own part (`mdna_point_parts`):
+  0.045 px max pin error on a lifting claw. BoneDry's strict lint flags parts that rest against each other by design
+  (arms on the body) as swept interpenetration → `contact_exclude` pairs in the rig header (`tools/bonedry.py`).
+- **`look` called every wall "off camera"** → bound-box corners behind the camera project mirrored; judge off-camera
+  only when every corner is in front (or every corner behind). Shot checks need the scene evaluated at a frame
+  (`frame_set` + `view_layer.update()`) or a camera rig reads as sitting inside the floor.
 - **Labels pinned to a bounding-box centre drift** → an asymmetric object that turns moves its bbox centre even when
   the point you meant does not (5.3 px at 960 wide on our robot head, about 10 px at 1080p) → anchors are fixed points
   in the object's own space (`origin`, `center`, `top`, `front`… from the rest-pose bounds, or `[x, y, z]`), projected
